@@ -1,0 +1,51 @@
+{
+  // The documentation website: built by Net.Code.Csv.Site from this folder, published by .github/workflows/pages.yml.
+  // Every Markdown page must be listed in a section or match an "unlisted" pattern; the build fails otherwise.
+  "title": "Net.Code.Csv",
+  "description": "A CSV reader and writer for .NET: read into an IDataReader or straight into your own types, and write them back.",
+  "repository": "https://github.com/jhgbrt/netcsv",
+  "branch": "master",
+  "siteUrl": "https://jhgbrt.github.io/netcsv/",
+  "tabs": [
+    { "title": "Get started", "section": "start" },
+    { "title": "Guide", "section": "guide" },
+    { "title": "Reference", "section": "reference" },
+    { "title": "NuGet", "url": "https://www.nuget.org/packages/Net.Code.Csv" },
+    { "title": "GitHub", "url": "https://github.com/jhgbrt/netcsv" }
+  ],
+  "sections": [
+    {
+      "id": "start",
+      "title": "Get started",
+      "pages": [
+        { "path": "index.md", "title": "Overview" },
+        "INSTALL.md",
+        "QUICKSTART.md"
+      ]
+    },
+    {
+      "id": "guide",
+      "searchWeight": 1.3,
+      "title": "Guide",
+      "pages": [
+        { "path": "READING.md", "title": "Reading with a data reader" },
+        { "path": "TYPED_READING.md", "title": "Reading into your own types" },
+        { "path": "WRITING.md", "title": "Writing" },
+        { "path": "OPTIONS.md", "title": "Layout and behaviour" },
+        { "path": "SCHEMAS.md", "title": "Schemas" },
+        { "path": "CUSTOM_TYPES.md", "title": "Custom types" },
+        { "path": "MULTIPLE_RESULT_SETS.md", "title": "Multiple result sets" },
+        { "path": "ERRORS.md", "title": "Errors" }
+      ]
+    },
+    {
+      "id": "reference",
+      "searchWeight": 0.8,
+      "title": "Reference",
+      "pages": [
+        { "path": "README.md", "title": "All pages" }
+      ]
+    }
+  ],
+  "unlisted": [ "design/*" ]
+}

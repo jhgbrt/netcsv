@@ -1,5 +1,6 @@
 [![CI](https://github.com/jhgbrt/netcsv/actions/workflows/ci.yml/badge.svg)](https://github.com/jhgbrt/netcsv/actions/workflows/ci.yml)
 [![Downloads](https://img.shields.io/nuget/dt/Net.Code.Csv.svg)](https://www.nuget.org/packages/Net.Code.Csv)
+[![Docs](https://img.shields.io/badge/docs-jhgbrt.github.io%2Fnetcsv-blue)](https://jhgbrt.github.io/netcsv/)
 
 This CSV parser is a from-the-ground-up rewrite of the 
 LumenWorks.Framework.IO parser. There were a few itches:
@@ -74,5 +75,5 @@ and whether the file has a header line. Behaviour parameters control trimming, m
 fields, empty lines and quotes inside quoted fields. `CsvBehaviour.Strict()` and
 `CsvBehaviour.Forgiving()` are ready-made presets.
 
-For more documentation, check the [wiki](https://github.com/jhgbrt/netcsv/wiki).
+The full documentation, with installation instructions, is at [jhgbrt.github.io/netcsv](https://jhgbrt.github.io/netcsv/).
 Background on the design is in [docs/design](docs/design/README.md).

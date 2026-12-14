@@ -5,4 +5,6 @@
   </Project>
   <Project Path="Net.Code.Csv/Net.Code.Csv.csproj">
   </Project>
+  <Project Path="Net.Code.Csv.Site/Net.Code.Csv.Site.csproj">
+  </Project>
 </Solution>

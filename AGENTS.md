@@ -4,8 +4,10 @@
 - `Net.Code.Csv/`: Core library (targets `netstandard2.1`); public entry points in `ReadCsv.cs` and `WriteCsv.cs`; internal engines under `Impl/` (parser, state machine, layout).
 - `Net.Code.Csv.Tests.Unit/`: xUnit tests targeting `net10.0`; sample inputs under `SampleFiles/`.
 - `CsvTest/`: Small console app/benchmarks using the library; run locally for manual checks and benchmarks.
-- `.github/workflows/`: CI for build, tests, and publishing.
-- `docs/design/`: Historical design notes (specs written during the span/parser rework); not kept in sync with the code.
+- `.github/workflows/`: CI for build, tests, and publishing; `pages.yml` publishes the documentation site.
+- `docs/`: Source of the documentation site (https://jhgbrt.github.io/netcsv/). `docs/site.json` sets the navigation; every page must be listed there or match an `unlisted` pattern.
+- `Net.Code.Csv.Site/`: Builds the site from `docs/` (Markdig, theme under `Theme/`); fails on broken links and unlisted pages. Ported from the sibling `graph` repository.
+- `docs/design/`: Historical design notes (specs written during the span/parser rework); not kept in sync with the code. Published but not in the navigation.
 
 ## Build, Test, and Development Commands
 - Prerequisite: .NET SDK 10.0 or later (`dotnet --version`).
@@ -15,6 +17,8 @@
   `dotnet test -c Release`
 - Sample run: `dotnet run --project CsvTest -c Release` (uses `CsvTest/test.csv`).
 - Pack (NuGet): `dotnet pack Net.Code.Csv -c Release -o ./artifacts`.
+- Docs site: `dotnet run --project Net.Code.Csv.Site -c Release -- docs _site`, then serve `_site` over HTTP (e.g. `python -m http.server -d _site`).
+- Docs examples: `DocumentationSnippetTests` compiles every ```` ```csharp ```` block in `docs/` and runs those that state their output in `// ...` comments; mark a block ```` ```csharp fragment ```` to skip it.
 
 ## Coding Style & Naming Conventions
 - Language: C#; indent with 4 spaces; file‑scoped namespaces.
