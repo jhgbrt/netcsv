@@ -43,6 +43,7 @@
       "searchWeight": 0.8,
       "title": "Reference",
       "pages": [
+        { "path": "RELEASE_NOTES.md", "title": "Release notes" },
         { "path": "README.md", "title": "All pages" }
       ]
     }

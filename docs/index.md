@@ -8,7 +8,7 @@ description: A CSV reader and writer for .NET. Read into an IDataReader or strai
 <section class="hero">
 <div class="wrap">
 <div>
-<span class="badge"><b>6.0</b> · .NET Standard 2.1 · MIT</span>
+<span class="badge"><b>6.1</b> · .NET Standard 2.1 · MIT</span>
 <h1>CSV for .NET, <em>without surprises</em>.</h1>
 <p>Read a CSV file into records or classes in one call, or step through it with an <code>IDataReader</code>. Write a list of objects back as CSV. Quotes, embedded delimiters and line breaks, missing fields and odd encodings are handled the same way every time, and you choose what happens when the input breaks the rules.</p>
 <div class="actions">

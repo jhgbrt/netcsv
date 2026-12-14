@@ -62,7 +62,7 @@ Console.WriteLine(string.Join(", ", reader.GetFieldHeaders())); // Name, Age
 Console.WriteLine(reader.FieldCount); // 2
 ```
 
-`GetFieldHeaders` is an extension method on `IDataReader` in the `Net.Code.Csv` namespace.
+`GetOrdinal` and the indexer find a column by its exact name first, then ignoring case, and throw an `ArgumentException` for a name that is not there. `GetFieldHeaders` is an extension method on `IDataReader` in the `Net.Code.Csv` namespace.
 
 ## Read rows as dynamic objects
 

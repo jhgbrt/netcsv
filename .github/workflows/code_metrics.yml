@@ -15,7 +15,7 @@ jobs:
         pull-requests: write
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
 
     # Analyze repositories source metrics:
     # Create (or update) CODE_METRICS.md file.
@@ -30,8 +30,8 @@ jobs:
 
     # Create a pull request if there are changes.
     - name: Create pull request
-      uses: peter-evans/create-pull-request@v3.4.1
-      if: ${{ steps.dotnet-code-metrics.outputs.updated-metrics }} == 'true'
+      uses: peter-evans/create-pull-request@v8
+      if: steps.dotnet-code-metrics.outputs.updated-metrics == 'true'
       with:
         title: '${{ steps.dotnet-code-metrics.outputs.summary-title }}'
         body: '${{ steps.dotnet-code-metrics.outputs.summary-details }}'

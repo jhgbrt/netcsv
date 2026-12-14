@@ -6,6 +6,7 @@ namespace Net.Code.Csv.Impl;
 interface ICsvParser
 {
     CsvHeader Header { get; }
+    bool IsAtEnd { get; }
     int FieldCount { get; }
     IEnumerator<CsvLineSlice> GetEnumerator();
     void Dispose();
@@ -40,6 +41,7 @@ internal class CsvDataReader : IDataReader
     private bool _eof;
     internal CsvSchema Schema => _schema;
     internal CsvHeader Header => _header;
+    internal Converter Converter => _converter;
     internal CsvLineSlice CurrentLine => _line;
     public CsvDataReader(TextReader reader, CsvLayout csvLayout, CsvBehaviour csvBehaviour, CultureInfo cultureInfo)
     {
@@ -208,11 +210,8 @@ internal class CsvDataReader : IDataReader
 
     public int GetOrdinal(string name)
     {
-        if (_schema != null)
-        {
-            return _schema.GetOrdinal(name);
-        }
-        if (!_header.TryGetIndex(name, out var index))
+        var index = -1;
+        if (_schema != null ? (index = _schema.GetOrdinal(name)) < 0 : !_header.TryGetIndex(name, out index))
         {
             throw new ArgumentException($"'{name}' field header not found", nameof(name));
         }
@@ -435,7 +434,18 @@ internal class CsvDataReader : IDataReader
 
         if (_line.IsEmpty && _behaviour.EmptyLineAction == EmptyLineAction.NextResult)
         {
-            InitializeResultSet();
+            // Further empty lines separate nothing; the end of the input starts no result set
+            // (a file that ends with a line break would otherwise report an empty last one).
+            do
+            {
+                InitializeResultSet();
+            }
+            while (_header.Length == 0 && !_parser.IsAtEnd);
+
+            if (_parser.IsAtEnd)
+            {
+                _eof = true;
+            }
             return false;
         }
 

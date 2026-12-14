@@ -39,7 +39,7 @@ while (reader.Read())
 // line of order 2: Item 2
 ```
 
-With `hasHeaders: true`, the first line of each result set is its header line.
+With `hasHeaders: true`, the first line of each result set is its header line. Several empty lines in a row separate two result sets just like one, and a line break at the end of the file does not start another result set.
 
 ## Into your own types
 

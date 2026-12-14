@@ -71,7 +71,7 @@ public static class ReadCsv
     /// <param name="encoding">The encoding of the file.</param>
     /// <param name="quote">The quote character. Set to null to disable quoting. Default '"'</param>
     /// <param name="delimiter">Field delimiter. Default ','</param>
-    /// <param name="escape">Quote escape character (for quotes inside fields). Default '\'</param>
+    /// <param name="escape">Quote escape character (for quotes inside fields). Default '"', which means quotes are doubled</param>
     /// <param name="comment">Comment marker. Set to null to disable comments. Default '#'</param>
     /// <param name="hasHeaders">Is the first line a header line (default false)?</param>
     /// <param name="trimmingOptions">How should fields be trimmed?</param>
@@ -133,7 +133,7 @@ public static class ReadCsv
     /// <param name="encoding">The encoding. Default is auto-detected.</param>
     /// <param name="quote">The quote character. Set to null to disable quoting. Default '"'</param>
     /// <param name="delimiter">Field delimiter. Default ','</param>
-    /// <param name="escape">Quote escape character (for quotes inside fields). Default '\'</param>
+    /// <param name="escape">Quote escape character (for quotes inside fields). Default '"', which means quotes are doubled</param>
     /// <param name="comment">Comment marker. Set to null to disable comments. Default '#'</param>
     /// <param name="hasHeaders">Is the first line a header line (default false)?</param>
     /// <param name="trimmingOptions">How should fields be trimmed?</param>
@@ -188,7 +188,7 @@ public static class ReadCsv
     /// <param name="input">The CSV input</param>
     /// <param name="quote">The quote character. Set to null to disable quoting. Default '"'</param>
     /// <param name="delimiter">Field delimiter. Default ','</param>
-    /// <param name="escape">Quote escape character (for quotes inside fields). Default '\'</param>
+    /// <param name="escape">Quote escape character (for quotes inside fields). Default '"', which means quotes are doubled</param>
     /// <param name="comment">Comment marker. Set to null to disable comments. Default '#'</param>
     /// <param name="hasHeaders">Is the first line a header line (default false)?</param>
     /// <param name="trimmingOptions">How should fields be trimmed?</param>
@@ -228,7 +228,7 @@ public static class ReadCsv
     /// <param name="encoding">The encoding of the file.</param>
     /// <param name="quote">The quote character. Set to null to disable quoting. Default '"'</param>
     /// <param name="delimiter">Field delimiter. Default ','</param>
-    /// <param name="escape">Quote escape character (for quotes inside fields). Default '\'</param>
+    /// <param name="escape">Quote escape character (for quotes inside fields). Default '"', which means quotes are doubled</param>
     /// <param name="comment">Comment marker. Set to null to disable comments. Default '#'</param>
     /// <param name="hasHeaders">Is the first line a header line (default false)?</param>
     /// <param name="trimmingOptions">How should fields be trimmed?</param>
@@ -289,7 +289,7 @@ public static class ReadCsv
     /// <param name="encoding">The encoding to use (default auto-detected)</param>
     /// <param name="quote">The quote character. Set to null to disable quoting. Default '"'</param>
     /// <param name="delimiter">Field delimiter. Default ','</param>
-    /// <param name="escape">Quote escape character (for quotes inside fields). Default '\'</param>
+    /// <param name="escape">Quote escape character (for quotes inside fields). Default '"', which means quotes are doubled</param>
     /// <param name="comment">Comment marker. Set to null to disable comments. Default '#'</param>
     /// <param name="hasHeaders">Is the first line a header line (default false)?</param>
     /// <param name="trimmingOptions">How should fields be trimmed?</param>
@@ -345,7 +345,7 @@ public static class ReadCsv
     /// <param name="encoding">The encoding of the file.</param>
     /// <param name="quote">The quote character. Set to null to disable quoting. Default '"'</param>
     /// <param name="delimiter">Field delimiter. Default ','</param>
-    /// <param name="escape">Quote escape character (for quotes inside fields). Default '\'</param>
+    /// <param name="escape">Quote escape character (for quotes inside fields). Default '"', which means quotes are doubled</param>
     /// <param name="comment">Comment marker. Set to null to disable comments. Default '#'</param>
     /// <param name="hasHeaders">Is the first line a header line (default false)?</param>
     /// <param name="trimmingOptions">How should fields be trimmed?</param>

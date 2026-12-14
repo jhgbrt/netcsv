@@ -12,10 +12,10 @@ public static class WriteCsv
     /// <typeparam name="T"></typeparam>
     /// <param name="items">The items to serialize</param>
     /// <param name="path">Path of the target file</param>
-    /// <param name="encoding">Encoding to use. Default UTF-8</param>
+    /// <param name="encoding">Encoding to use. Default UTF-8, with a byte order mark</param>
     /// <param name="delimiter">The delimiter (default ',')</param>
-    /// <param name="quote">The quote character to use. Fields are always quoted.</param>
-    /// <param name="escape">The escape character to use. Required to escape quotes in string fields.</param>
+    /// <param name="quote">The quote character, written around fields that contain the delimiter, a quote or a line break.</param>
+    /// <param name="escape">The character written before a quote inside a quoted field. Default '"', which doubles quotes.</param>
     /// <param name="hasHeaders">Should a header be written? If true, the property names of the [T] are written to the file as headers. Ignored when append is true and file is not empty.</param>
     /// <param name="append">Append to the file. If true, no headers are written if the file is not empty (regardless of hasHeaders).</param>
     /// <param name="cultureInfo">Culture info to be used when serializing values.</param>
@@ -42,10 +42,10 @@ public static class WriteCsv
     /// <typeparam name="T"></typeparam>
     /// <param name="items">The items to serialize</param>
     /// <param name="stream">Stream to write to. The stream is left open.</param>
-    /// <param name="encoding">Encoding to use. Default UTF-8</param>
+    /// <param name="encoding">Encoding to use. Default UTF-8, with a byte order mark</param>
     /// <param name="delimiter">The delimiter (default ',')</param>
-    /// <param name="quote">The quote character to use. Fields are always quoted.</param>
-    /// <param name="escape">The escape character to use. Required to escape quotes in string fields.</param>
+    /// <param name="quote">The quote character, written around fields that contain the delimiter, a quote or a line break.</param>
+    /// <param name="escape">The character written before a quote inside a quoted field. Default '"', which doubles quotes.</param>
     /// <param name="hasHeaders">Should a header be written? If true, the property names of the [T] are written to the file as headers.</param>
     /// <param name="cultureInfo">Culture info to be used when serializing values.</param>
     public static void ToStream<T>(
@@ -69,10 +69,10 @@ public static class WriteCsv
     /// <typeparam name="T"></typeparam>
     /// <param name="items">The items to serialize</param>
     /// <param name="stream">Stream to write to. The stream is left open.</param>
-    /// <param name="encoding">Encoding to use. Default UTF-8</param>
+    /// <param name="encoding">Encoding to use. Default UTF-8, with a byte order mark</param>
     /// <param name="delimiter">The delimiter (default ',')</param>
-    /// <param name="quote">The quote character to use. Fields are always quoted.</param>
-    /// <param name="escape">The escape character to use. Required to escape quotes in string fields.</param>
+    /// <param name="quote">The quote character, written around fields that contain the delimiter, a quote or a line break.</param>
+    /// <param name="escape">The character written before a quote inside a quoted field. Default '"', which doubles quotes.</param>
     /// <param name="hasHeaders">Should a header be written? If true, the property names of the [T] are written to the file as headers.</param>
     /// <param name="cultureInfo">Culture info to be used when serializing values.</param>
     public static async Task ToStream<T>(
@@ -95,8 +95,8 @@ public static class WriteCsv
     /// <typeparam name="T"></typeparam>
     /// <param name="items">The items to serialize</param>
     /// <param name="delimiter">The delimiter (default ',')</param>
-    /// <param name="quote">The quote character to use. Fields are always quoted.</param>
-    /// <param name="escape">The escape character to use. Required to escape quotes in string fields.</param>
+    /// <param name="quote">The quote character, written around fields that contain the delimiter, a quote or a line break.</param>
+    /// <param name="escape">The character written before a quote inside a quoted field. Default '"', which doubles quotes.</param>
     /// <param name="hasHeaders">Should a header be written? If true, the property names of the [T] are written to the file as headers.</param>
     /// <param name="cultureInfo">Culture info to be used when serializing values.</param>
     public static string ToString<T>(

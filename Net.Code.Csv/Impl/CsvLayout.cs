@@ -33,7 +33,7 @@ internal record CsvLayout(
 {
     /// <summary>
     /// The default CSV layout. Uses double quote, comma as separator,
-    /// backslash as escape character, hash (#) as a comment marker and assumes no header.
+    /// double quote as escape character (quotes are doubled), hash (#) as a comment marker and assumes no header.
     /// </summary>
     public static CsvLayout Default => new();
 

@@ -12,14 +12,14 @@ dotnet add package Net.Code.Csv
 
 ```xml tab="PackageReference"
 <ItemGroup>
-  <PackageReference Include="Net.Code.Csv" Version="6.0.0" />
+  <PackageReference Include="Net.Code.Csv" Version="6.1.0" />
 </ItemGroup>
 ```
 
 ```xml tab="Central package management"
 <!-- Directory.Packages.props -->
 <ItemGroup>
-  <PackageVersion Include="Net.Code.Csv" Version="6.0.0" />
+  <PackageVersion Include="Net.Code.Csv" Version="6.1.0" />
 </ItemGroup>
 
 <!-- In the project file -->
@@ -52,7 +52,7 @@ Console.WriteLine(reader.GetString(0)); // John
 
 ## Versions
 
-This site describes version 6, the version that NuGet installs by default. Earlier versions are on NuGet too; the [repository history](https://github.com/jhgbrt/netcsv/commits/master) says what changed.
+This site describes version 6.1, the version that NuGet installs by default. The [release notes](RELEASE_NOTES.md) say what changed in each version since 6.0.
 
 To build the library from source instead, clone the [repository](https://github.com/jhgbrt/netcsv) and run `dotnet build Net.Code.Csv.slnx -c Release`. You need the .NET 10 SDK or later.
 

@@ -14,6 +14,10 @@ public record CsvSchema(IList<CsvColumn> Columns)
         {
             if (Columns[i].Name == name) return i;
         }
+        for (var i = 0; i < Columns.Count; i++)
+        {
+            if (string.Equals(Columns[i].Name, name, StringComparison.OrdinalIgnoreCase)) return i;
+        }
         return -1;
     }
 

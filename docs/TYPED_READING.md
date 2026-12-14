@@ -20,12 +20,12 @@ The sequence is lazy: each line is read and converted when the loop asks for it.
 
 ## How columns are matched
 
-With `hasHeaders: true`, each property is matched to the column with the same name. The order of the columns does not matter, and columns that `T` does not mention are skipped:
+With `hasHeaders: true`, each property is matched to the column with the same name, ignoring case. The order of the columns does not matter, and columns that `T` does not mention are skipped:
 
 ```csharp
 using Net.Code.Csv;
 
-var csv = "City,Notes,Name,Age\nGhent,x,John,42";
+var csv = "city,notes,name,age\nGhent,x,John,42";
 
 var person = ReadCsv.FromString<Person>(csv, hasHeaders: true).Single();
 Console.WriteLine(person); // Person { Name = John, Age = 42, City = Ghent }
@@ -33,7 +33,7 @@ Console.WriteLine(person); // Person { Name = John, Age = 42, City = Ghent }
 record Person(string Name, int Age, string City);
 ```
 
-Names are compared exactly, so `name` does not match a property `Name`. A property without a column of its name takes the column at its own position instead, which is rarely what you want: when a read fails with a `FormatException`, check the header names first.
+A column whose name matches exactly wins over one that differs only in case. A property without a column of its name takes the column at its own position instead, which is rarely what you want: when a read fails with a `FormatException`, check the header names first.
 
 Without a header line, the columns are matched by position: the first column to the first property, and so on.
 

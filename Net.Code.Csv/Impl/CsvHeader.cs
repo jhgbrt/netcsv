@@ -30,19 +30,18 @@ struct CsvHeader(string[] fields)
     public readonly int Length => fields.Length;
     public readonly string this[int field] => fields[field];
 
+    /// <summary>
+    /// Finds a column by name: the first column with exactly this name, else the first whose name differs only in case.
+    /// </summary>
     public readonly bool TryGetIndex(string name, out int index)
     {
         if (name is null) throw new ArgumentNullException(nameof(name));
-        index = -1;
-        for (int i = 0; i < fields.Length; i++)
+        index = Array.IndexOf(fields, name);
+        if (index < 0)
         {
-            if (fields[i] == name)
-            {
-                index = i;
-                return true;
-            }
+            index = Array.FindIndex(fields, f => string.Equals(f, name, StringComparison.OrdinalIgnoreCase));
         }
-        return false;
+        return index >= 0;
     }
 }
 

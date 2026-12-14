@@ -10,6 +10,9 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
 
     public CsvParser(TextReader textReader, BufferedCharReader bufferedReader, CsvLayout layOut, CsvBehaviour behaviour)
     {
+        // Checked before the first line is read: at the end of the input the state machine still yields one final,
+        // empty line when empty lines are not skipped.
+        IsAtEnd = !bufferedReader.TryGetSpan(out _);
         _csvStateMachine = new CsvStateMachine(bufferedReader, layOut, behaviour);
         _enumerator = _csvStateMachine.Lines().GetEnumerator();
         _textReader = textReader;
@@ -33,6 +36,9 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
     }
 
     public CsvHeader Header { get; }
+
+    /// <summary>Whether the input had nothing left when the parser was created.</summary>
+    public bool IsAtEnd { get; }
 
     public int FieldCount => _csvStateMachine.FieldCount ?? -1;
 

@@ -5,7 +5,10 @@ namespace Net.Code.Csv.Impl;
 
 internal static class TypedLineActivator<T>
 {
-    private static readonly Dictionary<ActivatorCacheKey, Func<CsvLineSlice, T>> Cache = new();
+    // The cached activators take the converter and the schema columns as arguments rather than embedding them:
+    // the cache key describes the shape of the mapping only, and two readers with the same shape can still differ in
+    // culture or in the conversion functions of their schema columns.
+    private static readonly Dictionary<ActivatorCacheKey, Func<CsvLineSlice, Converter, CsvColumn[], T>> Cache = new();
 
     internal static Func<CsvLineSlice, T> Get(CsvSchema schema, CsvHeader header, Converter converter, bool useSchemaConverters)
     {
@@ -14,26 +17,27 @@ internal static class TypedLineActivator<T>
         var mappings = GetPropertyMappings(baseMappings, header);
         var signature = ActivatorMapping.BuildSignature(schema, baseMappings);
         var key = ActivatorCacheKey.Create(signature, header, useSchemaConverters);
+        var columns = mappings.Select(m => m.Column).ToArray();
 
+        Func<CsvLineSlice, Converter, CsvColumn[], T> activator;
         lock (Cache)
         {
-            if (Cache.TryGetValue(key, out var cached))
+            Cache.TryGetValue(key, out activator);
+        }
+
+        if (activator is null)
+        {
+            var properties = mappings.Select(m => m.Property).ToArray();
+            activator = TryBuildFastActivator(typeof(T), mappings, properties, useSchemaConverters)
+                ?? BuildSlowActivator(typeof(T), mappings, properties, useSchemaConverters);
+
+            lock (Cache)
             {
-                return cached;
+                Cache[key] = activator;
             }
         }
 
-        var properties = mappings.Select(m => m.Property).ToArray();
-        var fast = TryBuildFastActivator(typeof(T), mappings, properties, converter, useSchemaConverters);
-        var slow = fast is null ? BuildSlowActivator(typeof(T), mappings, properties, converter, useSchemaConverters) : null;
-        var activator = fast ?? slow;
-
-        lock (Cache)
-        {
-            Cache[key] = activator;
-        }
-
-        return activator;
+        return line => activator(line, converter, columns);
     }
 
     private static PropertyMapping[] GetPropertyMappings(ActivatorPropertyMapping[] baseMappings, CsvHeader header)
@@ -51,11 +55,10 @@ internal static class TypedLineActivator<T>
     private static int ResolveOrdinal(CsvHeader header, string columnName, int fallbackOrdinal)
         => header.TryGetIndex(columnName, out var index) ? index : fallbackOrdinal;
 
-    private static Func<CsvLineSlice, T> BuildSlowActivator(
+    private static Func<CsvLineSlice, Converter, CsvColumn[], T> BuildSlowActivator(
         Type type,
         PropertyMapping[] mappings,
         PropertyInfo[] properties,
-        Converter converter,
         bool useSchemaConverters)
     {
         var constructor = type.GetConstructors()
@@ -65,24 +68,25 @@ internal static class TypedLineActivator<T>
         if (constructor is null)
         {
             constructor = type.GetConstructor([]);
-            return line =>
+            return (line, converter, columns) =>
             {
                 var item = constructor.Invoke([]);
                 for (var i = 0; i < mappings.Length; i++)
                 {
-                    var value = GetValueObject(line, mappings[i], converter, useSchemaConverters);
+                    var value = GetValueObject(line, mappings[i] with { Column = columns[i] }, converter, useSchemaConverters);
                     mappings[i].Property.SetValue(item, value);
                 }
                 return (T)item;
             };
         }
 
-        var values = new object[mappings.Length];
-        return line =>
+        return (line, converter, columns) =>
         {
+            // A new array per line: the activator is cached and may run on several threads at once.
+            var values = new object[mappings.Length];
             for (var i = 0; i < mappings.Length; i++)
             {
-                values[i] = GetValueObject(line, mappings[i], converter, useSchemaConverters);
+                values[i] = GetValueObject(line, mappings[i] with { Column = columns[i] }, converter, useSchemaConverters);
             }
             return (T)constructor.Invoke(values);
         };
@@ -111,11 +115,10 @@ internal static class TypedLineActivator<T>
             : TypedLineValueAccessor.GetObject(line, mapping.SourceOrdinal, converter, underlyingType, mapping.Format);
     }
 
-    private static Func<CsvLineSlice, T> TryBuildFastActivator(
+    private static Func<CsvLineSlice, Converter, CsvColumn[], T> TryBuildFastActivator(
         Type type,
         PropertyMapping[] mappings,
         PropertyInfo[] properties,
-        Converter converter,
         bool useSchemaConverters)
     {
         if (mappings.Length == 0)
@@ -133,17 +136,19 @@ internal static class TypedLineActivator<T>
         }
 
         var lineParameter = Expression.Parameter(typeof(CsvLineSlice), "line");
+        var converterParameter = Expression.Parameter(typeof(Converter), "converter");
+        var columnsParameter = Expression.Parameter(typeof(CsvColumn[]), "columns");
 
         if (constructor is not null)
         {
             var arguments = new Expression[mappings.Length];
             for (var i = 0; i < mappings.Length; i++)
             {
-                arguments[i] = BuildValueExpression(lineParameter, mappings[i], converter, useSchemaConverters);
+                arguments[i] = BuildValueExpression(lineParameter, mappings[i], Column(columnsParameter, i), converterParameter, useSchemaConverters);
             }
 
             var newExpression = Expression.New(constructor, arguments);
-            return Expression.Lambda<Func<CsvLineSlice, T>>(newExpression, lineParameter).Compile();
+            return Expression.Lambda<Func<CsvLineSlice, Converter, CsvColumn[], T>>(newExpression, lineParameter, converterParameter, columnsParameter).Compile();
         }
 
 
@@ -161,23 +166,27 @@ internal static class TypedLineActivator<T>
             Expression.Assign(itemVariable, Expression.New(type))
         };
 
-        foreach (var mapping in mappings)
+        for (var i = 0; i < mappings.Length; i++)
         {
             // item.Prop = GetValue(...);
-            var valueExpression = BuildValueExpression(lineParameter, mapping, converter, useSchemaConverters);
+            var mapping = mappings[i];
+            var valueExpression = BuildValueExpression(lineParameter, mapping, Column(columnsParameter, i), converterParameter, useSchemaConverters);
             var assignExpression = Expression.Assign(Expression.Property(itemVariable, mapping.Property), valueExpression);
             expressions.Add(assignExpression);
         }
 
         expressions.Add(itemVariable);
         var block = Expression.Block([itemVariable], expressions);
-        return Expression.Lambda<Func<CsvLineSlice, T>>(block, lineParameter).Compile();
+        return Expression.Lambda<Func<CsvLineSlice, Converter, CsvColumn[], T>>(block, lineParameter, converterParameter, columnsParameter).Compile();
     }
+
+    private static Expression Column(ParameterExpression columns, int index) => Expression.ArrayIndex(columns, Expression.Constant(index));
 
     private static Expression BuildValueExpression(
         ParameterExpression line,
         PropertyMapping mapping,
-        Converter converter,
+        Expression columnExpression,
+        Expression converterExpression,
         bool useSchemaConverters)
     {
         var propertyType = mapping.Property.PropertyType;
@@ -192,7 +201,6 @@ internal static class TypedLineActivator<T>
 
         if (useSchemaConverters)
         {
-            var columnExpression = Expression.Constant(mapping.Column);
             if (isNullable)
             {
                 var method = Methods.GetSchemaNullable.MakeGenericMethod(underlyingType);
@@ -203,12 +211,6 @@ internal static class TypedLineActivator<T>
             return Expression.Call(schemaMethod, line, ordinalExpression, columnExpression);
         }
 
-        if (converter is null)
-        {
-            throw new ArgumentNullException(nameof(converter));
-        }
-
-        var converterExpression = Expression.Constant(converter);
         var formatExpression = Expression.Constant(mapping.Format, typeof(string));
 
 

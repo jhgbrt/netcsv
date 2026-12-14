@@ -23,7 +23,7 @@ internal static class TypedRowEnumerable
 
         var schema = reader.Schema ?? Schema.From<T>();
         var useSchemaConverters = reader.Schema is not null;
-        var converter = useSchemaConverters ? null : new Converter(CultureInfo.InvariantCulture);
+        var converter = useSchemaConverters ? null : reader.Converter;
         var activator = TypedLineActivator<T>.Get(schema, reader.Header, converter, useSchemaConverters);
 
         while (reader.Read())

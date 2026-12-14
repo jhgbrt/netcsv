@@ -14,9 +14,9 @@ jobs:
     environment: production   # must match the environment in the nuget.org trusted publishing policy
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 10.0.x
     - name: Install dependencies

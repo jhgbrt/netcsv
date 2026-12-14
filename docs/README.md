@@ -19,6 +19,10 @@ The Net.Code.Csv documentation, published at [jhgbrt.github.io/netcsv](https://j
 - [Multiple result sets](MULTIPLE_RESULT_SETS.md): several tables in one file.
 - [Errors](ERRORS.md): what is thrown when, and how to read past bad lines.
 
+## Reference
+
+- [Release notes](RELEASE_NOTES.md): what changed in each version.
+
 ## Design notes
 
 The [design notes](design/README.md) record how the parser was rebuilt. They are historical and not kept in step with the code.
