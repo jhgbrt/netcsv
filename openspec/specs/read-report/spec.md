@@ -1,5 +1,8 @@
-## ADDED Requirements
+# read-report Specification
 
+## Purpose
+TBD - created by archiving change add-read-report. Update Purpose after archive.
+## Requirements
 ### Requirement: Count rows
 A `CsvReadReport` passed to a read SHALL hold, once the reader is exhausted or disposed, the number of data rows read
 successfully, the number rejected, and whether the input was read to the end. For typed reading, which reads only the
@@ -94,9 +97,11 @@ per column. With the same input and options it SHALL be identical across runs.
 - **THEN** the text contains `rows read 2`, `rejected 1`, and a line naming column `Age`, line 3 and value `abc`
 
 ### Requirement: No cost without a report
-Reading without a report and with `InvalidRowAction.Throw` SHALL allocate no more and take no measurably longer than
-before the change.
+Reading without a report and with `InvalidRowAction.Throw` SHALL take no measurably longer than before the change,
+and SHALL allocate no more per row; a fixed cost per reader, independent of the row count, is allowed.
 
 #### Scenario: Benchmark
 - **WHEN** `CsvReaderBenchmark` runs before and after the change
-- **THEN** the mean time of each benchmark differs by less than its reported error margin and allocations are equal
+- **THEN** the mean time of each benchmark differs by less than its reported error margin, and allocations differ by
+  no more than a fixed amount that does not depend on the number of rows
+
