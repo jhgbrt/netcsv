@@ -126,6 +126,20 @@ public class ValidateCommandTests : IDisposable
     }
 
     [Fact]
+    public void Validate_QuotedLineBreak_RejectionLineIsWhereTheRowStarts()
+    {
+        var path = _folder.File("ages.csv", "Id,Age\n\"1\nb\",42\n2,abc\n");
+        var contract = _folder.File("text.schema.json", Contract("""{ "name": "Id", "type": "String" }, { "name": "Age", "type": "Int32" }"""));
+
+        var result = Netcsv.Run("validate", path, "--schema", contract, "--json");
+
+        Assert.Equal(1, result.ExitCode);
+        using var json = JsonDocument.Parse(result.Out);
+        var rejection = Assert.Single(json.RootElement.GetProperty("rejections").EnumerateArray());
+        Assert.Equal([4L], rejection.GetProperty("lines").EnumerateArray().Select(l => l.GetInt64()));
+    }
+
+    [Fact]
     public void Validate_Json_HasTheDocumentedShape()
     {
         var path = _folder.File("ages.csv", Ages);

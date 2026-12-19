@@ -45,7 +45,7 @@ For a file `orders.csv` with the content `Name;Amount`, `Jan;1.234,56`, `Piet;12
 | `dialect` | The dialect the rows were read with: detected, or as given. |
 | `columns` | The column names, as in `csv_inspect`. |
 | `rowsCapped` | `true` when more than 100 rows were asked for; 100 are returned. |
-| `rows[].line` | The line number, counting from 1. Header, empty and comment lines count; line breaks inside quoted fields do not. |
+| `rows[].line` | The line where the row starts, counting from 1. Header, empty and comment lines count, and so do line breaks inside quoted fields. |
 | `rows[].values` | The fields as text. A field missing from a short row is `null`. |
 | `rows[].truncated` | The indexes of the values that were longer than 200 characters and were cut to 200. |
 | `more` | `true` when the file has rows after the last one returned. |

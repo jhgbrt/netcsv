@@ -156,8 +156,8 @@ Measured with `dotnet publish -c Release` (SDK 11.0.101, net10.0, packages 10.0.
 - [Download size, with all globalization data] → 4.2 MiB compressed; netpdf accepts the same trade-off.
 - [Encoding detection in the browser (code pages, Ude)] → verified with the sample files.
 - [Memory on large files] → the row and size limit; the column store; typed columns only when needed.
-- [Line numbers with line breaks inside quoted fields] → `GetLineNumber()` does not count those today (see the
-  mcp-server design); the playground shows what the library reports.
+- [Line numbers with line breaks inside quoted fields] → the playground shows what the library reports; since
+  `count-quoted-line-breaks`, `GetLineNumber()` counts those, so it is the physical line where the row starts.
 - [Own grid instead of a component] → more CSS and JavaScript to write, but the same look as the sister playgrounds and
   no dependency to follow.
 - [Very tall sheets] → `Virtualize` gives the sheet its full height: 28 px × 1 000 000 rows is 28 million pixels.

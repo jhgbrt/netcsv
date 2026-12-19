@@ -64,7 +64,7 @@ catch (CsvConversionException e)
 record Person(string Name, int Age);
 ```
 
-The line number counts every line of the file, including the header, comment lines and skipped empty lines, but a line break inside a quoted field does not start a new line.
+The line number is the line where the record starts. It counts every line of the file, including the header, comment lines, skipped empty lines and the line breaks inside quoted fields, so it is the line an editor shows.
 
 ### Hints
 

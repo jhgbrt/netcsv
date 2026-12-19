@@ -77,9 +77,10 @@ public class MalformedCsvException
     public int ColumnNumber { get; }
 
     /// <summary>
-    /// Gets the current record index.
+    /// Gets the line where the record starts, counting from 1: every line of the input, including header, empty and
+    /// comment lines and line breaks inside quoted fields.
     /// </summary>
-    /// <value>The current record index.</value>
+    /// <value>The line where the record starts.</value>
     public long LineNumber { get; }
 
     /// <summary>

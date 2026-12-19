@@ -72,7 +72,7 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
     public int FieldCount => _csvStateMachine.FieldCount ?? -1;
 
     /// <summary>
-    /// The line number (from 1) of the line last returned, counted like <see cref="MalformedCsvException.LineNumber"/>.
+    /// The line number (from 1) where the record last returned starts, counted like <see cref="MalformedCsvException.LineNumber"/>.
     /// Also right for the first line when it is cached because there is no header: nothing is read after it.
     /// </summary>
     public int LineNumber => _lineEnumerator.LineNumber;

@@ -312,9 +312,9 @@ public static class Extensions
         => reader.GetSchemaTable().Rows.OfType<DataRow>().Select(r => r["ColumnName"]).OfType<string>().ToArray();
 
     /// <summary>
-    /// The line number, counting from 1, of the current record of a reader created by <see cref="ReadCsv"/>, counted
-    /// like <see cref="CsvConversionException.LineNumber"/>: header, empty and comment lines count; line breaks inside
-    /// quoted fields do not.
+    /// The line number, counting from 1, where the current record of a reader created by <see cref="ReadCsv"/> starts,
+    /// counted like <see cref="CsvConversionException.LineNumber"/>: header, empty and comment lines count, and so do
+    /// line breaks inside quoted fields.
     /// </summary>
     /// <param name="reader">A reader created by <see cref="ReadCsv"/>, positioned on a record by <c>Read()</c>.</param>
     /// <exception cref="ArgumentException">The reader was not created by <see cref="ReadCsv"/>.</exception>

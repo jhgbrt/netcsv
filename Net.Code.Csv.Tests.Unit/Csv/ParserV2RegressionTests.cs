@@ -305,7 +305,8 @@ public class ParserV2RegressionTests
     // comments and line endings, long enough to cross BufferedCharReader refills. The expected
     // results were recorded from the original (V1) parser before it was removed (see
     // ParserV2Golden.txt). Each entry holds the line count, the error (if any) and a hash of
-    // the parsed fields.
+    // the parsed fields. The error line numbers of fuzz:3 and fuzz:43 (and of the skip: entries) were regenerated
+    // when line breaks inside quoted fields started to count (count-quoted-line-breaks); the parsed fields did not change.
     private static (List<string[]> Lines, string Error) Parse(string input, Net.Code.Csv.Impl.CsvLayout layout, Net.Code.Csv.Impl.CsvBehaviour behaviour,
         Action<MalformedCsvException, string> onRejected = null)
     {

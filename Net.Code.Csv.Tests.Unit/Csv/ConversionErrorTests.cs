@@ -147,14 +147,14 @@ public class ConversionErrorTests
     }
 
     [Fact]
-    public void LineNumber_QuotedLineBreak_CountsRecordAsOneLine()
+    public void LineNumber_QuotedLineBreak_IsCounted()
     {
-        // As in MalformedCsvException, the parser counts records and skipped lines, not the line breaks inside a
-        // quoted field.
+        // As in MalformedCsvException: the physical line where the record starts, counting the line break inside
+        // the quoted field of the record before.
         var input = "Id,Age,Note\n1,42,\"a\nb\"\n2,abc,c\n";
         var e = Assert.Throws<CsvConversionException>(() =>
             ReadCsv.FromString<RowWithNote>(input, hasHeaders: true).ToList());
-        Assert.Equal(3, e.LineNumber);
+        Assert.Equal(4, e.LineNumber);
     }
 
     private record RowWithNote(int Id, int Age, string Note);

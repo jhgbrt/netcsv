@@ -60,7 +60,7 @@ public class CsvConversionException
         Hint = info.GetString("Hint");
     }
 
-    /// <summary>The line of the record that holds the field, counting from 1, as in <see cref="MalformedCsvException.LineNumber"/>.</summary>
+    /// <summary>The line where the record that holds the field starts, counting from 1, as in <see cref="MalformedCsvException.LineNumber"/>.</summary>
     public long LineNumber { get; }
 
     /// <summary>The position of the field in the line, counting from 0.</summary>

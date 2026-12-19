@@ -8,6 +8,9 @@ internal sealed class CsvLineSliceBuilder(CsvLayout layout, CsvBehaviour behavio
     private bool _fieldStarted;
     private int _fieldStart;
     private Location _location = Location.Origin().NextLine();
+    // Line breaks inside quoted fields of the record being built. Location.Line stays at the line where the record
+    // starts; PrepareNextLine moves it past them.
+    private int _quotedLineBreaks;
 
     private char[] _lineBuffer = new char[256];
     private int _lineLength;
@@ -34,6 +37,12 @@ internal sealed class CsvLineSliceBuilder(CsvLayout layout, CsvBehaviour behavio
     public CsvChar CurrentChar => new(_currentChar, layout, _next);
 
     public Location Location => _location;
+
+    /// <summary>
+    /// The line (from 1) where the record last returned by <see cref="ToLine"/> starts, counting line breaks inside
+    /// quoted fields. Set once per record.
+    /// </summary>
+    public int RecordLine { get; private set; }
 
     public int? FieldCount { get; set; }
 
@@ -75,9 +84,25 @@ internal sealed class CsvLineSliceBuilder(CsvLayout layout, CsvBehaviour behavio
         // A line abandoned mid-field (parse error recovery) may leave a pending direct slice.
         _usingDirectSlice = false;
         _directBuffer = null;
-        _location = _location.NextLine();
+        _location = new Location(_location.Line + 1 + _quotedLineBreaks, 0);
+        _quotedLineBreaks = 0;
         return this;
     }
+
+    /// <summary>Counts the line breaks in a run of a quoted field, which the state machine passes over whole.</summary>
+    internal void CountLineBreaks(ReadOnlySpan<char> run)
+    {
+        var i = run.IndexOf('\n');
+        while (i >= 0)
+        {
+            _quotedLineBreaks++;
+            run = run.Slice(i + 1);
+            i = run.IndexOf('\n');
+        }
+    }
+
+    /// <summary>Counts one line break inside a quoted field (an escaped one).</summary>
+    internal void CountLineBreak() => _quotedLineBreaks++;
 
     internal CsvLineSliceBuilder AddToField()
     {
@@ -193,6 +218,7 @@ internal sealed class CsvLineSliceBuilder(CsvLayout layout, CsvBehaviour behavio
 
     internal CsvLineSlice ToLine(int rawEnd)
     {
+        RecordLine = _location.Line;
         var count = _fieldCount;
         var lineIsEmpty = count == 0 || (count == 1 && _fields[0].Length == 0 && !_fields[0].IsNull);
 

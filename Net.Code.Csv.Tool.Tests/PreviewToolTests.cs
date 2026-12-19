@@ -42,6 +42,19 @@ public class PreviewToolTests : IDisposable
     }
 
     [Fact]
+    public async Task Preview_QuotedLineBreak_LinesAreWhereTheRowsStart()
+    {
+        var path = _folder.File("notes.csv", "Id,Note\n1,\"two\nlines\"\n2,plain\n");
+        await using var mcp = await McpHarness.StartAsync(_folder.Path);
+
+        var json = (await mcp.CallAsync("csv_preview", new { path })).Structured();
+
+        var rows = json["rows"]!.AsArray();
+        Assert.Equal(2, rows[0]!["line"]!.GetValue<long>());
+        Assert.Equal(4, rows[1]!["line"]!.GetValue<long>());
+    }
+
+    [Fact]
     public async Task Preview_Default_Returns20Rows()
     {
         var path = Numbered(50);

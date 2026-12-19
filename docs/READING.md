@@ -50,7 +50,7 @@ Every field is text until you ask for something else. `GetInt32`, `GetDecimal`, 
 
 To get typed values from `GetValue` and the indexer as well, give the reader a [schema](SCHEMAS.md).
 
-`reader.GetLineNumber()` gives the line of the current record, counting from 1, the same way the [errors](ERRORS.md) count: header, empty and comment lines count, line breaks inside quoted fields do not.
+`reader.GetLineNumber()` gives the line where the current record starts, counting from 1, the same way the [errors](ERRORS.md) count: every line of the file counts, including the header, empty and comment lines and the line breaks inside quoted fields.
 
 ```csharp
 using Net.Code.Csv;

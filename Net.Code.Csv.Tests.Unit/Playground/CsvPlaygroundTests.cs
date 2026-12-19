@@ -64,6 +64,8 @@ public class CsvPlaygroundTests
         Assert.Equal(3, playground.Store.RowCount);
         Assert.Equal("two\nlines", playground.Store.Text(0, 1));
         Assert.Equal(expected, Enumerable.Range(0, playground.Store.RowCount).Select(playground.Store.LineNumber));
+        // The physical lines where the rows start: the quoted line break counts.
+        Assert.Equal([2L, 4L, 5L], expected);
     }
 
     [Fact]

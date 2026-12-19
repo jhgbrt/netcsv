@@ -68,10 +68,11 @@ namespace Net.Code.Csv.Impl
             public CsvLineSlice Current => _current;
 
             /// <summary>
-            /// The line number (from 1) of the line last returned by <see cref="MoveNext"/>, counted like
-            /// <see cref="MalformedCsvException.LineNumber"/>. Read-only; nothing extra is tracked to provide it.
+            /// The line number (from 1) where the record last returned by <see cref="MoveNext"/> starts, counted like
+            /// <see cref="MalformedCsvException.LineNumber"/>: every physical line, including line breaks inside quoted
+            /// fields.
             /// </summary>
-            internal int LineNumber => _builder.Location.Line - 1;
+            internal int LineNumber => _builder.RecordLine;
 
             /// <summary>
             /// Set to skip invalid lines (<see cref="InvalidRowAction.Skip"/>): a line that would throw
@@ -343,6 +344,10 @@ namespace Net.Code.Csv.Impl
                                     // Escape sequence inside a quoted field: take the next char verbatim
                                     // and return to InsideQuotedField.
                                     var c = span[i];
+                                    if (c == '\n')
+                                    {
+                                        _builder.CountLineBreak();
+                                    }
                                     _builder.SetCurrent(c);
                                     _builder.AddToField();
                                     _state = ScanState.InsideQuotedField;
@@ -357,6 +362,7 @@ namespace Net.Code.Csv.Impl
                                     if (!_layout.Quote.HasValue)
                                     {
                                         var remaining = span[i..];
+                                        _builder.CountLineBreaks(remaining);
                                         _builder.AddToField(remaining);
                                         _builder.AdvanceSpan(remaining);
                                         i = span.Length;
@@ -371,6 +377,8 @@ namespace Net.Code.Csv.Impl
                                     // the builder materializes it once an escape, quote or refill follows.
                                     if (idx < 0)
                                     {
+                                        // Line breaks in a quoted run are passed over whole: count them here.
+                                        _builder.CountLineBreaks(slice);
                                         if (!_builder.TrySetDirectSlice(buffer, baseIndex + i, slice.Length))
                                         {
                                             _builder.AddToField(slice);
@@ -382,6 +390,7 @@ namespace Net.Code.Csv.Impl
                                     if (idx > 0)
                                     {
                                         var run = slice[..idx];
+                                        _builder.CountLineBreaks(run);
                                         if (!_builder.TrySetDirectSlice(buffer, baseIndex + i, idx))
                                         {
                                             _builder.AddToField(run);
