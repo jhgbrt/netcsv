@@ -114,15 +114,21 @@ public class ValidateToolTests : IDisposable
     }
 
     [Fact]
-    public async Task Validate_OutOfRangeValue_IsAToolError()
+    public async Task Validate_OutOfRangeValue_IsARejectedRow()
     {
-        var path = _folder.File("big.csv", "Id,Age\n1,99999999999\n");
+        var path = _folder.File("big.csv", "Id,Age\n1,99999999999\n2,7\n");
         await using var mcp = await McpHarness.StartAsync(_folder.Path);
 
         var result = await mcp.CallAsync("csv_validate", new { path, contract = Inline });
 
-        Assert.True(result.IsError);
-        Assert.Contains("out of range", result.Summary());
+        Assert.NotEqual(true, result.IsError);
+        var json = result.Structured();
+        Assert.False(json["valid"]!.GetValue<bool>());
+        Assert.Equal(1, json["rowsRejected"]!.GetValue<long>());
+        var rejection = json["rejections"]![0]!;
+        Assert.Equal("Age", rejection["column"]!.GetValue<string>());
+        Assert.Equal([2L], rejection["lines"]!.AsArray().Select(l => l!.GetValue<long>()));
+        Assert.Equal("99999999999", rejection["value"]!.GetValue<string>());
     }
 
     [Fact]

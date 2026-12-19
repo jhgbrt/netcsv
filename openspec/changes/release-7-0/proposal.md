@@ -11,6 +11,9 @@ command. With 7.0.0 these go.
 - **BREAKING** Under `InvalidRowAction.Skip`, a value out of range for its type (`OverflowException`) rejects the row
   like any other conversion error, with reason `Conversion` and the column, line and raw value. `netcsv validate`
   then reports it as a rejected row (exit 1) instead of exit 2.
+- **BREAKING** With `InvalidRowAction.Throw`, such a value throws `CsvConversionException` (line, column, raw value,
+  target type; the `OverflowException` as `InnerException`) instead of a bare `OverflowException`, in typed reading,
+  `AsEnumerable` and the data reader's getters.
 - `netcsv schema --json` is accepted and has no effect, since `schema` writes JSON by default.
 - Version 7.0.0 in `Version.props`; the release notes' "6.2.0 (not yet released)" becomes "7.0.0 (not yet released)"
   with a "Breaking" section listing every break in the release, including `fix-misplaced-group-separators`.
@@ -22,13 +25,17 @@ Non-goals: other API clean-ups not listed here.
 ### New Capabilities
 
 ### Modified Capabilities
-- `read-report`: out-of-range values are rejected under Skip (the change `add-read-report` is merged but not yet
-  archived; this delta applies on top of it).
-- `netcsv-cli`: `schema` accepts `--json`; `validate` reports out-of-range values as rejected rows.
+- `read-report`: out-of-range values are rejected under Skip.
+- `error-diagnostics`: an `OverflowException` during conversion is wrapped in `CsvConversionException`.
+- `netcsv-cli`: `schema` accepts `--json`; `validate` reports out-of-range values as rejected rows. The spec is still
+  in the open change `add-netcsv-cli`; archive that change before this one.
 
 ## Impact
 
-- Code: `Impl/CsvParserKind.cs` (removed), `Impl/CsvBehaviour.cs`, the Skip catch blocks (`TypedRowEnumerable`,
-  `Impl/Reporting/ReaderRowCheck.cs`), `Net.Code.Csv.Tool` (`SchemaCli`, `ValidateCommand`), `Version.props`.
-- Docs: RELEASE_NOTES.md, OPTIONS.md, REPORTS.md, CLI.md, MCP.md where they mention these points; AGENTS.md and
-  `openspec/config.yaml` lose the "obsolete until 7.0" note.
+- Code: `Impl/CsvParserKind.cs` (removed), `Impl/CsvBehaviour.cs`, the conversion catch blocks (`TypedRowEnumerable`,
+  `TypedLineActivator.Diagnose`, `CsvDataReader` getters, `Extensions.AsEnumerable(Type)`; `ReaderRowCheck` follows
+  from the getters), `Net.Code.Csv.Tool` (`SchemaCli`, `ValidateCommand`), `Version.props`.
+- Public API: `CsvParserKind` removed; `CsvBehaviour`'s constructor and `Deconstruct` lose the `Parser` parameter;
+  `CsvBehaviour.Parser` removed. No API added.
+- Docs: RELEASE_NOTES.md, ERRORS.md, REPORTS.md, CLI.md, MCP.md where they mention these points; AGENTS.md and
+  `openspec/config.yaml` lose the "obsolete until 7.0" note. No new pages.

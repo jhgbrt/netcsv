@@ -6,8 +6,7 @@ A CSV file that breaks the rules makes the reader throw while it reads the line,
 |---|---|
 | `MissingFieldCsvException` | A line has fewer fields than the first line, and `missingFieldAction` is `ParseError` (the default). |
 | `MalformedCsvException` | A quoted field contains an unescaped quote, and `quotesInsideQuotedFieldAction` is `ThrowException`, as in `CsvBehaviour.Strict()`. |
-| `CsvConversionException` | A field cannot be converted to the type you asked for, such as `abc` for an `int`. |
-| `OverflowException` | A number is too large or too small for its type, such as `99999999999` for an `int`. |
+| `CsvConversionException` | A field cannot be converted to the type you asked for, such as `abc` for an `int`, or is a number too large or too small for its type, such as `99999999999` for an `int`. |
 
 `MissingFieldCsvException` derives from `MalformedCsvException`, so one `catch` handles both. Both say where the problem is:
 
@@ -47,7 +46,7 @@ catch (MalformedCsvException e)
 | `Culture` | The name of the culture used (empty for the invariant culture), or null for a conversion function you supplied. |
 | `Hint` | A likely cause, or null. |
 
-The original exception is the `InnerException`.
+The original exception is the `InnerException`: the `FormatException` of the conversion, or an `OverflowException` for a value out of range.
 
 ```csharp
 using Net.Code.Csv;

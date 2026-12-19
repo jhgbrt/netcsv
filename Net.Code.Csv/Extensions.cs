@@ -261,7 +261,7 @@ public static class Extensions
             {
                 item = activator(reader);
             }
-            catch (FormatException e) when (e is not CsvConversionException && reader is CsvDataReader csvReader)
+            catch (Exception e) when (ConversionError.IsConversionFailure(e) && reader is CsvDataReader csvReader)
             {
                 var error = DiagnoseConversion(csvReader, type, schema, e);
                 if (error is null)
@@ -276,7 +276,7 @@ public static class Extensions
 
     // Called after the activator failed: converts the mapped fields again in the activator's order and describes the
     // first that fails, with the original error as inner exception. Null when none fails the same way.
-    private static CsvConversionException DiagnoseConversion(CsvDataReader reader, Type type, CsvSchema schema, FormatException error)
+    private static CsvConversionException DiagnoseConversion(CsvDataReader reader, Type type, CsvSchema schema, Exception error)
     {
         foreach (var mapping in ActivatorMapping.GetMappings(type, schema ?? Schema.From(type)))
         {

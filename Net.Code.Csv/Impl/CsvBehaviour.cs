@@ -19,14 +19,7 @@ public record CsvBehaviour(
             /// <summary>
             /// What should happen when a quote is found inside a quoted field? (e.g. "123","x y "z" u","345")
             /// </summary>
-            QuotesInsideQuotedFieldAction QuotesInsideQuotedFieldAction = QuotesInsideQuotedFieldAction.Ignore,
-#pragma warning disable CS0618 // CsvParserKind is obsolete; kept so existing callers still compile.
-            /// <summary>
-            /// Has no effect: there is only one parser.
-            /// </summary>
-            [property: Obsolete("There is only one parser; this setting has no effect and will be removed in a future major version.")]
-            CsvParserKind Parser = CsvParserKind.Default)
-#pragma warning restore CS0618
+            QuotesInsideQuotedFieldAction QuotesInsideQuotedFieldAction = QuotesInsideQuotedFieldAction.Ignore)
 {
     /// <summary>
     /// Enables strict parsing rules.

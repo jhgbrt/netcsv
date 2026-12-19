@@ -3,6 +3,14 @@ namespace Net.Code.Csv.Impl;
 /// <summary>Builds the <see cref="CsvConversionException"/> for a field that failed to convert, with its hint.</summary>
 internal static class ConversionError
 {
+    /// <summary>
+    /// True for an exception a conversion throws when the text does not fit the target type: a
+    /// <see cref="FormatException"/> (not already a <see cref="CsvConversionException"/>) or an
+    /// <see cref="OverflowException"/> for a value out of range.
+    /// </summary>
+    public static bool IsConversionFailure(Exception e)
+        => e is OverflowException || (e is FormatException && e is not CsvConversionException);
+
     /// <param name="lineNumber">The line of the record, counting from 1.</param>
     /// <param name="fieldNumber">The position of the field in the line, counting from 0.</param>
     /// <param name="columnName">The column the field was read for.</param>

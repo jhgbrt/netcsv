@@ -32,7 +32,7 @@ public static class ValidateCommand
     /// <summary>Validate the file.</summary>
     /// <exception cref="NetcsvException">
     /// No contract or two were given; the file or the contract cannot be read; the contract or an override is invalid;
-    /// the header lacks a column of the contract; or a value is out of range for its column type.
+    /// or the header lacks a column of the contract.
     /// </exception>
     public static ValidateResult Run(ValidateRequest request)
     {
@@ -63,15 +63,8 @@ public static class ValidateCommand
             var report = new CsvReadReport();
             var behaviour = CsvBehaviour.Default with { InvalidRowAction = InvalidRowAction.Skip };
             using var reader = ReadCsv.FromFile(dialect, path, report, schema, behaviour);
-            try
+            while (reader.Read())
             {
-                while (reader.Read())
-                {
-                }
-            }
-            catch (OverflowException e)
-            {
-                throw OutOfRange(reader, schema, report, e);
             }
             return report;
         }
@@ -100,32 +93,6 @@ public static class ValidateCommand
         throw new NetcsvException(header.Count == 0
             ? $"'{path}' has no header line, but the contract expects one."
             : $"The header of '{path}' has no column {names} of the contract.");
-    }
-
-    // The library does not skip a value out of range for its type (OverflowException is not a conversion error): it
-    // stops the read. The reader is still on the row, so find the column by converting its fields again.
-    private static NetcsvException OutOfRange(System.Data.IDataReader reader, CsvSchema schema, CsvReadReport report, OverflowException e)
-    {
-        var row = report.RowsRead + report.RowsRejected + 1;
-        for (var i = 0; i < schema.Columns.Count; i++)
-        {
-            try
-            {
-                reader.GetValue(i);
-            }
-            catch (OverflowException)
-            {
-                var column = schema.Columns[i];
-                return new NetcsvException(
-                    $"A value in column '{column.Name}' of data row {row} is out of range for {ContractTypes.NameOf(column.Type)}; "
-                    + "validate stops at values out of range.", e);
-            }
-            catch (Exception)
-            {
-                // Another field of the row; keep looking.
-            }
-        }
-        return new NetcsvException($"A value in data row {row} is out of range for its column type; validate stops at values out of range.", e);
     }
 }
 

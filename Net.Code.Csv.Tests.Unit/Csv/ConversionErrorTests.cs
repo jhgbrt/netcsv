@@ -333,22 +333,72 @@ public class ConversionErrorTests
         AssertAgeIsText(e);
     }
 
-    // OverflowException is not wrapped
+    // An OverflowException is wrapped like a FormatException, with the overflow as inner exception
 
-    [Fact]
-    public void Overflow_TypedReading_IsNotWrapped()
+    private const string AgeOutOfRange = "Id,Age\n1,99999999999\n";
+
+    private static void AssertAgeOutOfRange(CsvConversionException e)
     {
-        var e = Assert.Throws<OverflowException>(() => ReadCsv.FromString<Row>("Id,Age\n1,99999999999\n", hasHeaders: true).ToList());
-        Assert.IsType<OverflowException>(e);
+        Assert.IsType<OverflowException>(e.InnerException);
+        Assert.Equal(2, e.LineNumber);
+        Assert.Equal(1, e.FieldNumber);
+        Assert.Equal("Age", e.ColumnName);
+        Assert.Equal("99999999999", e.RawValue);
+        Assert.Equal(typeof(int), e.TargetType);
+        Assert.Contains("99999999999", e.Message);
+        Assert.Contains("line 2", e.Message);
     }
 
     [Fact]
-    public void Overflow_Getter_IsNotWrapped()
+    public void Overflow_TypedReading_IsWrapped()
     {
-        using var reader = ReadCsv.FromString("Id,Age\n1,99999999999\n", hasHeaders: true, schema: Schema.From<Row>());
+        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Row>(AgeOutOfRange, hasHeaders: true).ToList());
+        AssertAgeOutOfRange(e);
+    }
+
+    [Fact]
+    public void Overflow_ExistingCatchBlocks_StillHandleIt()
+    {
+        var caught = false;
+        try
+        {
+            ReadCsv.FromString<Row>(AgeOutOfRange, hasHeaders: true).ToList();
+        }
+        catch (FormatException)
+        {
+            caught = true;
+        }
+        Assert.True(caught);
+    }
+
+    [Fact]
+    public void Overflow_Getter_IsWrapped()
+    {
+        using var reader = ReadCsv.FromString(AgeOutOfRange, hasHeaders: true, schema: Schema.From<Row>());
         reader.Read();
-        Assert.IsType<OverflowException>(Record.Exception(() => reader.GetInt32(1)));
-        Assert.IsType<OverflowException>(Record.Exception(() => reader.GetValue(1)));
+        AssertAgeOutOfRange(Assert.Throws<CsvConversionException>(() => reader.GetInt32(1)));
+        AssertAgeOutOfRange(Assert.Throws<CsvConversionException>(() => reader.GetValue(1)));
+    }
+
+    [Fact]
+    public void Overflow_GetterWithoutSchema_IsWrapped()
+    {
+        using var reader = ReadCsv.FromString(AgeOutOfRange, hasHeaders: true);
+        reader.Read();
+        AssertAgeOutOfRange(Assert.Throws<CsvConversionException>(() => reader.GetInt32(1)));
+    }
+
+    [Fact]
+    public void Overflow_AsEnumerable_IsWrapped()
+    {
+        using (var reader = ReadCsv.FromString(AgeOutOfRange, hasHeaders: true))
+        {
+            AssertAgeOutOfRange(Assert.Throws<CsvConversionException>(() => reader.AsEnumerable<Row>().ToList()));
+        }
+        using (var reader = ReadCsv.FromString(AgeOutOfRange, hasHeaders: true, schema: Schema.From<Row>()))
+        {
+            AssertAgeOutOfRange(Assert.Throws<CsvConversionException>(() => reader.AsEnumerable(typeof(Row)).ToList()));
+        }
     }
 
     // Hints, end to end (the rules themselves are in ErrorHintsTests)

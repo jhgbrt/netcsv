@@ -63,5 +63,5 @@
 ## Architecture Notes
 - Entry points: `ReadCsv`/`WriteCsv` create `CsvLayout` + `CsvBehaviour` and drive a streaming state machine.
 - Internals: `Impl/` contains parser, header detection, and conversion helpers; prefer extending via behavior/layout rather than ad‑hoc parsing.
-- Parser: there is a single parser (`Impl/CsvParser.cs` + `Impl/CsvStateMachine.cs`); the old V1 parser has been removed (see git history). `CsvParserKind` and `CsvBehaviour.Parser` are `[Obsolete]` no-ops kept for source compatibility until the next major version.
+- Parser: there is a single parser (`Impl/CsvParser.cs` + `Impl/CsvStateMachine.cs`); the old V1 parser has been removed (see git history). `CsvParserKind` and `CsvBehaviour.Parser` were removed in 7.0.
 - Parser regression tests: `ParserV2RegressionTests` compares fuzz and buffer-boundary cases against `Csv/ParserV2Golden.txt` (recorded from V1). If a deliberate behaviour change breaks these, regenerate the affected entries and explain why in the PR.
