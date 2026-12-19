@@ -139,7 +139,10 @@ Measured with `dotnet publish -c Release` (SDK 11.0.101, net10.0, packages 10.0.
   what GitHub Pages sends. The largest: `dotnet.native.wasm` 3.0 MB (1.2 MB gzip), `System.Private.CoreLib` 2.0 MB
   (0.76 MB), `icudt.dat` 1.5 MB (0.46 MB; all globalization data), `System.Text.Encoding.CodePages` 0.70 MB (0.51 MB),
   `System.Text.Json` 0.38 MB, `System.Linq.Expressions` 0.36 MB, `System.Data.Common` 0.28 MB, `Net.Code.Csv` 0.21 MB.
-- **Trimming:** no warnings; see Trimming.
+- **With SDK 10** (as in CI): the publish gives no warnings, 59 files, 10.2 MiB (10 718 149 bytes), and passes the
+  same browser checks.
+- **Trimming:** no warnings; see Trimming. The exports were checked in the published (trimmed) app: the contract and
+  C# record it shows and downloads for the orders sample equal the output of `netcsv schema` byte for byte.
 - **Encodings:** code pages work in WebAssembly once `CodePagesEncodingProvider` is registered (`Encodings`
   does it before the first inspection): the `windows-1252` sample is detected as windows-1252 and shows `ä û` and
   `België`, the `windows-1253` sample is detected as windows-1253 and shows Greek text. Verified in the browser.

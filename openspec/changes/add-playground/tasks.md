@@ -28,11 +28,15 @@
 - [x] 4.3 Docs page on the playground, listed in `docs/site.json` and `docs/README.md`; link from the overview
 - [ ] 4.4 Manual check in a browser: every spec scenario, a 500 000-row file, and that opening a file makes no network
       request (browser developer tools)
-      Done headlessly (Playwright, headless Edge, on the published site; see design.md, Spike findings): load, dialect
-      bar, sort, filters, problem jump, cell details and the 12,5 hint, paste, links, both code pages, a file through
-      the file input with no network request and no content in the address, 500 000 rows. Left for a person: dragging a
-      file from the OS onto the page, the look in light and dark themes, column resizing by mouse, and Firefox and
-      Safari (Firefox limits element height, see the risks).
+      Done headlessly (Playwright, headless Edge, on the site published with SDK 11 and with SDK 10 as in CI; see
+      design.md, Spike findings), 32 checks: load, dialect bar and badges, changing the delimiter and "Use detected
+      values" in the UI, a forced wrong encoding, sort, the does-not-fit filter, problem jump, cell details and the 12,5
+      hint, paste, links, both code pages, contract and C# record shown and downloaded equal to `netcsv schema` byte for
+      byte, the CSV download, the Columns tab, a file through the drop zone's file input with no network request and no
+      content in the address, 500 000 rows (scroll to the last line, sort). Covered by unit tests only, not in the
+      browser: the size and row limits ("File too large"), the range filter, and exporting a filtered view. Left for a
+      person: dragging a file from the OS onto the page, the look in light and dark themes beyond two screenshots,
+      column resizing by mouse, and Firefox and Safari (Firefox limits element height, see the risks).
 
 ## 5. Checks
 
