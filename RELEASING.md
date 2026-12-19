@@ -11,7 +11,7 @@ Net.Code.Csv and the `netcsv` tool (`Net.Code.Csv.Tool`) are released together w
 
 ## Each release
 
-1. Set the version in `Version.props`; rename "(not yet released)" in `docs/RELEASE_NOTES.md` to the release date.
+1. Set the version in `Version.props`; remove "(not yet released)" from its heading in `docs/RELEASE_NOTES.md`.
 2. Merge to `master`; CI must pass. The documentation site deploys on push to `master`.
 3. Run the "build-and-publish" workflow by hand (Actions → build-and-publish → Run workflow). It builds, tests, packs
    both packages and pushes them to nuget.org.

@@ -9,6 +9,8 @@
     <AssemblyName>netcsv</AssemblyName>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>netcsv</ToolCommandName>
+    <!-- Run on a newer .NET too: a machine with only .NET 11 has no net10.0 runtime. -->
+    <RollForward>Major</RollForward>
     <PackageId>Net.Code.Csv.Tool</PackageId>
     <Version>$(NetCsvVersion)</Version>
     <AssemblyVersion>$(NetCsvVersion).0</AssemblyVersion>
