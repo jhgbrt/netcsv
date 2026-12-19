@@ -22,7 +22,8 @@ report is filled incrementally, so it is also meaningful after an early `Dispose
 
 **New overloads, not a new optional parameter.** Adding an optional parameter to the existing `FromFile` signatures
 breaks binary compatibility for callers compiled against 6.x. The report overloads take
-`(input, CsvDialect dialect, CsvReadReport report, CsvSchema schema = null, CsvBehaviour behaviour = null)`.
+`(CsvDialect dialect, input, CsvReadReport report, schema = default, CsvBehaviour behaviour = null)`, dialect first like
+the overloads from `add-csv-inspect`.
 
 **`InvalidRowAction` is an init property on `CsvBehaviour`, not a constructor parameter.** Adding a positional
 parameter would change the record's constructor and `Deconstruct`, a binary break. `CsvBehaviour.Default with

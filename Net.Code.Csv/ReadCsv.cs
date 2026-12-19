@@ -376,6 +376,92 @@ public static class ReadCsv
         return FromReader<T>(reader, layout, effectiveBehaviour, schema, cultureInfo);
     }
 
+    /// <summary>
+    /// Read a file as CSV with a dialect, for example one detected by <see cref="CsvInspector"/>. Make sure to dispose
+    /// the DataReader.
+    /// </summary>
+    /// <param name="dialect">The delimiter, quoting, header, encoding and culture to use.</param>
+    /// <param name="path">The full or relative path name.</param>
+    /// <param name="schema">The CSV schema (or schemas, if the file contains multiple result sets).</param>
+    /// <param name="behaviour">How to handle trimming, missing fields, empty lines and stray quotes. Default <see cref="CsvBehaviour.Default"/>.</param>
+    public static IDataReader FromFile(CsvDialect dialect, string path, OneOf<CsvSchema, CsvSchema[]> schema = default, CsvBehaviour behaviour = null)
+    {
+        if (dialect == null) throw new ArgumentNullException(nameof(dialect));
+        return FromFile(path, dialect.Encoding, dialect.Quote, dialect.Delimiter, dialect.Escape, dialect.Comment, dialect.HasHeaders,
+            schema: schema, cultureInfo: dialect.Culture, behaviour: behaviour ?? CsvBehaviour.Default);
+    }
+
+    /// <summary>
+    /// Read a stream as CSV with a dialect, for example one detected by <see cref="CsvInspector"/>. Make sure to
+    /// dispose the DataReader.
+    /// </summary>
+    /// <param name="dialect">The delimiter, quoting, header, encoding and culture to use.</param>
+    /// <param name="stream">The stream.</param>
+    /// <param name="schema">The CSV schema (or schemas, if the stream contains multiple result sets).</param>
+    /// <param name="behaviour">How to handle trimming, missing fields, empty lines and stray quotes. Default <see cref="CsvBehaviour.Default"/>.</param>
+    public static IDataReader FromStream(CsvDialect dialect, Stream stream, OneOf<CsvSchema, CsvSchema[]> schema = default, CsvBehaviour behaviour = null)
+    {
+        if (dialect == null) throw new ArgumentNullException(nameof(dialect));
+        return FromStream(stream, dialect.Encoding, dialect.Quote, dialect.Delimiter, dialect.Escape, dialect.Comment, dialect.HasHeaders,
+            schema: schema, cultureInfo: dialect.Culture, behaviour: behaviour ?? CsvBehaviour.Default);
+    }
+
+    /// <summary>
+    /// Read a string as CSV with a dialect, for example one detected by <see cref="CsvInspector"/>.
+    /// </summary>
+    /// <param name="dialect">The delimiter, quoting, header and culture to use. The encoding is ignored.</param>
+    /// <param name="input">The CSV text.</param>
+    /// <param name="schema">The CSV schema (or schemas, if the input contains multiple result sets).</param>
+    /// <param name="behaviour">How to handle trimming, missing fields, empty lines and stray quotes. Default <see cref="CsvBehaviour.Default"/>.</param>
+    public static IDataReader FromString(CsvDialect dialect, string input, OneOf<CsvSchema, CsvSchema[]> schema = default, CsvBehaviour behaviour = null)
+    {
+        if (dialect == null) throw new ArgumentNullException(nameof(dialect));
+        return FromString(input, dialect.Quote, dialect.Delimiter, dialect.Escape, dialect.Comment, dialect.HasHeaders,
+            schema: schema, cultureInfo: dialect.Culture, behaviour: behaviour ?? CsvBehaviour.Default);
+    }
+
+    /// <summary>
+    /// Read a file as CSV into records of type <typeparamref name="T"/>, with a dialect, for example one detected by
+    /// <see cref="CsvInspector"/>.
+    /// </summary>
+    /// <param name="dialect">The delimiter, quoting, header, encoding and culture to use.</param>
+    /// <param name="path">The full or relative path name.</param>
+    /// <param name="behaviour">How to handle trimming, missing fields, empty lines and stray quotes. Default <see cref="CsvBehaviour.Default"/>.</param>
+    public static IEnumerable<T> FromFile<T>(CsvDialect dialect, string path, CsvBehaviour behaviour = null)
+    {
+        if (dialect == null) throw new ArgumentNullException(nameof(dialect));
+        return FromFile<T>(path, dialect.Encoding, dialect.Quote, dialect.Delimiter, dialect.Escape, dialect.Comment, dialect.HasHeaders,
+            cultureInfo: dialect.Culture, behaviour: behaviour ?? CsvBehaviour.Default);
+    }
+
+    /// <summary>
+    /// Read a stream as CSV into records of type <typeparamref name="T"/>, with a dialect, for example one detected
+    /// by <see cref="CsvInspector"/>.
+    /// </summary>
+    /// <param name="dialect">The delimiter, quoting, header, encoding and culture to use.</param>
+    /// <param name="stream">The stream.</param>
+    /// <param name="behaviour">How to handle trimming, missing fields, empty lines and stray quotes. Default <see cref="CsvBehaviour.Default"/>.</param>
+    public static IEnumerable<T> FromStream<T>(CsvDialect dialect, Stream stream, CsvBehaviour behaviour = null)
+    {
+        if (dialect == null) throw new ArgumentNullException(nameof(dialect));
+        return FromStream<T>(stream, dialect.Encoding, dialect.Quote, dialect.Delimiter, dialect.Escape, dialect.Comment, dialect.HasHeaders,
+            cultureInfo: dialect.Culture, behaviour: behaviour ?? CsvBehaviour.Default);
+    }
+
+    /// <summary>
+    /// Read a string as CSV into records of type <typeparamref name="T"/>, with a dialect, for example one detected
+    /// by <see cref="CsvInspector"/>.
+    /// </summary>
+    /// <param name="dialect">The delimiter, quoting, header and culture to use. The encoding is ignored.</param>
+    /// <param name="input">The CSV text.</param>
+    /// <param name="behaviour">How to handle trimming, missing fields, empty lines and stray quotes. Default <see cref="CsvBehaviour.Default"/>.</param>
+    public static IEnumerable<T> FromString<T>(CsvDialect dialect, string input, CsvBehaviour behaviour = null)
+    {
+        if (dialect == null) throw new ArgumentNullException(nameof(dialect));
+        return FromString<T>(input, dialect.Quote, dialect.Delimiter, dialect.Escape, dialect.Comment, dialect.HasHeaders,
+            cultureInfo: dialect.Culture, behaviour: behaviour ?? CsvBehaviour.Default);
+    }
+
     internal static IEnumerable<T> FromReader<T>(TextReader reader, CsvLayout csvLayout, CsvBehaviour csvBehaviour, CsvSchema schema, CultureInfo cultureInfo = null)
         => TypedRowEnumerable.FromReader<T>(reader, csvLayout, csvBehaviour, schema, cultureInfo);
 

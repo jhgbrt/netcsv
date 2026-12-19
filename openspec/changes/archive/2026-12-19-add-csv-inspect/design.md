@@ -26,8 +26,14 @@ keeps quoting rules identical to reading. Alternative: a separate character-coun
 does; rejected because it disagrees with the parser on quoted fields, which is exactly where guessing goes wrong.
 
 **Parsing for detection uses `MissingFieldAction.ReplaceByNull` and `QuotesInsideQuotedFieldAction.Ignore`, and
-records errors instead of throwing.** Field-count differences and quote problems become anomalies. Strict mode is
-run as a second pass over the same buffer only to locate malformed quotes.
+records errors instead of throwing.** Field-count differences and quote problems become anomalies. A second pass with
+`QuotesInsideQuotedFieldAction.ThrowException` over the same buffer locates malformed quotes. The parser cannot resume
+after it throws, so this pass reports only the first malformed quoted field.
+
+**Line numbers come from the parser.** The line enumerator already tracks the line in `CsvLineSliceBuilder.Location`;
+it gets a read-only `LineNumber` property for the line just returned. Nothing is added per character or per line, so the
+hot path and the golden file are unchanged. Like `MalformedCsvException.LineNumber`, it counts records, comments and
+empty lines, not line breaks inside quoted fields.
 
 **Type inference is a fixed lattice with a 95% threshold.** Boolean < Int32 < Int64 < Decimal < Double, and DateTime,
 Guid, String; a column takes the narrowest type that at least 95% of its non-empty values fit, String if none. The
@@ -45,8 +51,10 @@ invites false precision; the levels have fixed, documented rules in the spec.
 
 **`CsvDialect` is a new public record, not a public `CsvLayout`.** `CsvLayout` also carries the schema and would expose
 `OneOf`; `CsvDialect` holds only what detection finds (encoding, delimiter, quote, escape, comment, header, culture)
-and maps to a `CsvLayout` internally. The new `ReadCsv` overloads take `(input, CsvDialect, CsvSchema schema = null,
-CsvBehaviour behaviour = null)`.
+and maps to a `CsvLayout` internally. The new `ReadCsv` overloads take `(CsvDialect dialect, input, schema = default,
+CsvBehaviour behaviour = null)`. The dialect comes first because `(input, CsvDialect dialect)` would make existing calls
+such as `ReadCsv.FromString(input, null)` (null quote) ambiguous, a source break. Without a behaviour, the overloads use
+`CsvBehaviour.Default`.
 
 **Streams.** `InspectStream` consumes the prefix it reads; the caller must reopen or rewind the stream before reading.
 For seekable streams the inspector rewinds to the start position itself. `InspectFile` opens its own stream.
@@ -63,7 +71,21 @@ sampled line length, labelled as an estimate. Counting exactly is left to the re
 - [Memory: the prefix is buffered] → capped by `MaxBytes`.
 - [Inspection on an untrusted, huge single line] → `MaxBytes` caps it; the report says the cap was hit.
 
-## Open Questions
+**Ties between delimiters are broken by content, and lower the confidence.** `Jan;1.234,56` splits into two fields on
+`,` as well as on `;`, so field counts alone pick the first candidate, the wrong one, without warning. On a tie the
+candidate with more number- or date-like fields wins, then the one that occurs fewer times between two digits (there
+it is more likely a decimal or group separator), then the one with more fields. A delimiter chosen this way is at most
+Medium.
 
-- Should tab be preferred over comma on a tie (TSV files with commas in text)? Proposed: tie goes to the candidate with
-  the higher field count, then the order comma, semicolon, tab, pipe.
+**A number must look like a number in the detected culture.** `NumberStyles.Number` accepts a group separator
+anywhere, so in the invariant culture `1,5` parses as 15 and `12,00` as 1200. Inference therefore also requires the
+shape of a number: group separators only between groups of three digits, and no leading zero before other digits
+(`0123` is a code, and reading it as a number loses the zero). Such values fall to String or are reported as not
+fitting.
+
+**Numeric types: the narrowest among those that fit the most values.** 99 integers and one `2.5` give Decimal rather
+than Int32 with `2.5` as an outlier, because reading the column as Decimal loses nothing.
+
+**The dialect culture carries the date order.** For a day-first or month-first format, the culture's short date pattern
+and date separator are set to match, so typed reading without a `[CsvFormat]` (which uses `DateTime.Parse` with the
+culture) reads `25.12.2026` and `25/12/2026` correctly.

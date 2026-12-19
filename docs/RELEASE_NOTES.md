@@ -2,6 +2,13 @@
 
 Net.Code.Csv follows semantic versioning: a minor or patch version does not break code that compiles against an earlier version with the same major number.
 
+## 6.2.0 (not yet released)
+
+### Added
+
+- **Inspecting an unknown file.** `CsvInspector.InspectFile`, `InspectStream` and `InspectString` read the start of the input and report the delimiter, header, encoding, decimal and group separators, date formats and column types, each with a confidence, plus the lines that do not fit. `ToString()` gives a short text report. See [Inspecting an unknown file](INSPECTING.md).
+- **`CsvDialect`** holds a delimiter, quote, header setting, encoding and culture. Every `ReadCsv` method has a new overload that takes one as its first argument, such as `ReadCsv.FromString<T>(dialect, input)`, so a detected dialect can be read back directly.
+
 ## 6.1.0
 
 Bug fixes, and more forgiving column names.

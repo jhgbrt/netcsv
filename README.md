@@ -57,6 +57,22 @@ foreach (var person in ReadCsv.FromFile<Person>("path/to/file.csv", hasHeaders: 
 `[CsvFormat]` is optional. It sets the format for dates, times and booleans
 (for booleans, `"true|false"` form, e.g. `"yes|no"` or `"Y|N"`).
 
+Inspecting an unknown file
+--------------------------
+
+`CsvInspector` detects the delimiter, header, encoding, number and date formats and column
+types of a file you have not seen before, says how sure it is, and lists the lines that do not fit.
+Its dialect reads the file back:
+
+```csharp
+var inspection = CsvInspector.InspectFile("path/to/file.csv");
+Console.Write(inspection);   // a short text report
+foreach (var row in ReadCsv.FromFile<Row>(inspection.Dialect, "path/to/file.csv"))
+{
+    Console.WriteLine(row);
+}
+```
+
 Writing
 -------
 

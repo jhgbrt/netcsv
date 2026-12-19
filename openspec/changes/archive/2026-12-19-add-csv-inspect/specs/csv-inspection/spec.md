@@ -2,12 +2,18 @@
 
 ### Requirement: Detect the delimiter
 The inspector SHALL choose the delimiter from comma, semicolon, tab and pipe as the candidate for which the sampled
-lines, parsed with quoting, have the most consistent field count greater than one. It SHALL report the confidence as
-High when every sampled line has the same field count, Medium when at least 95% do, and Low otherwise.
+lines, parsed with quoting, have the most consistent field count greater than one. On a tie it SHALL prefer the
+candidate that yields more number- or date-like fields, then the one that occurs fewer times between two digits, then
+the one with more fields. It SHALL report the confidence as High when every sampled line has the same field count,
+Medium when at least 95% do or when a tie had to be broken, and Low otherwise.
 
 #### Scenario: Semicolon-separated file
 - **WHEN** the input is `Name;Amount\nJan;1.234,56\nPiet;12,00\n`
 - **THEN** the detected delimiter is `;` with confidence High
+
+#### Scenario: Decimal comma without a header
+- **WHEN** the input is `Jan;1.234,56\nPiet;12,00\n`, which also splits into two fields on `,`
+- **THEN** the detected delimiter is `;` with confidence Medium
 
 #### Scenario: Delimiter inside quoted fields is ignored
 - **WHEN** the input is `a,b\n"x;y",1\n"z;w",2\n`
@@ -59,14 +65,29 @@ confidence Low and both readings named.
 - **THEN** the format confidence is Low and the report names both `dd/MM/yyyy` and `MM/dd/yyyy`
 
 ### Requirement: Profile each column
-For each column the inspector SHALL report the name, the inferred type (Boolean, Int32, Int64, Decimal, Double,
-DateTime, Guid or String: the narrowest type that at least 95% of the non-empty sampled values fit, String if none),
-the number of values that do not fit it, whether empty values occur, the number of empty values, and up to three
-distinct example values.
+For each column the inspector SHALL report the name, the inferred type, the number of values that do not fit it,
+whether empty values occur, the number of empty values, and up to three distinct example values. The type SHALL be
+Boolean when at least 95% of the non-empty sampled values are `true` or `false`; otherwise the narrowest of Int32,
+Int64, Decimal and Double among those that fit the most values, when that is at least 95%; otherwise DateTime, then
+Guid, on the same 95% rule; otherwise String. A value SHALL fit a numeric type only when it has the shape of a number
+in the detected culture: no leading zero before other digits, and group separators only between groups of three
+digits.
 
 #### Scenario: Nullable integer column
 - **WHEN** a column contains `1`, empty, `3`
 - **THEN** the inferred type is Int32, AllowNull is true, the empty count is 1 and the non-fitting count is 0
+
+#### Scenario: Integers with one decimal
+- **WHEN** a column contains 99 integers and `2.5`
+- **THEN** the inferred type is Decimal and the non-fitting count is 0
+
+#### Scenario: Codes with leading zeros
+- **WHEN** a column contains `0123` and `0456`
+- **THEN** the inferred type is String
+
+#### Scenario: Conflicting separators
+- **WHEN** the input is `A;B\n1,5;2.5\n12,00;3.5\n`
+- **THEN** column `A` is String, not a number read as 15 or 1200
 
 #### Scenario: Too many outliers
 - **WHEN** a column contains 90 integers and 10 values `n/a`
@@ -74,7 +95,7 @@ distinct example values.
 
 ### Requirement: Report anomalies
 The inspector SHALL report, with the line number, each sampled line whose field count differs from the most common
-count, each malformed quoted field, and each value that does not fit a type that at least 95% of the column's values
+count, the first malformed quoted field, and each value that does not fit a type that at least 95% of the column's values
 fit. It SHALL report at most 20 anomalies and the total count found. Inspection SHALL NOT throw on malformed input.
 
 #### Scenario: Line with an extra field
@@ -112,10 +133,11 @@ at most 80 lines.
 - **THEN** the report contains the delimiter `;`, decimal `,`, column `Amount` with type Decimal, and no anomalies
 
 ### Requirement: Read with a detected dialect
-`ReadCsv.FromFile`, `FromStream` and `FromString` SHALL accept a `CsvDialect` and read the input with its delimiter,
-quote, escape, comment, header setting, encoding and number and date culture.
+`ReadCsv.FromFile`, `FromStream` and `FromString` SHALL have overloads that take a `CsvDialect` as the first
+parameter and read the input with its delimiter, quote, escape, comment, header setting, encoding and number and date
+culture. Existing calls SHALL compile and behave as before.
 
 #### Scenario: Round trip
-- **WHEN** `Name;Amount\nJan;1.234,56\n` is inspected and read with `ReadCsv.FromString<Row>(input, inspection.Dialect)`,
+- **WHEN** `Name;Amount\nJan;1.234,56\n` is inspected and read with `ReadCsv.FromString<Row>(inspection.Dialect, input)`,
   where `Row` is `record Row(string Name, decimal Amount)`
 - **THEN** the first record has `Name` = `Jan` and `Amount` = 1234.56m

@@ -49,7 +49,7 @@ namespace Net.Code.Csv.Impl
             IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
-        private sealed class LineEnumerator(CsvStateMachine owner) : IEnumerator<CsvLineSlice>
+        internal sealed class LineEnumerator(CsvStateMachine owner) : IEnumerator<CsvLineSlice>
         {
             private readonly BufferedCharReader _reader = owner._reader;
             private readonly CsvLayout _layout = owner._layout;
@@ -66,6 +66,12 @@ namespace Net.Code.Csv.Impl
             private bool _returnedCurrent;
 
             public CsvLineSlice Current => _current;
+
+            /// <summary>
+            /// The line number (from 1) of the line last returned by <see cref="MoveNext"/>, counted like
+            /// <see cref="MalformedCsvException.LineNumber"/>. Read-only; nothing extra is tracked to provide it.
+            /// </summary>
+            internal int LineNumber => _builder.Location.Line - 1;
 
             object IEnumerator.Current => Current;
 
