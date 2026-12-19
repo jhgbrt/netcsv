@@ -13,7 +13,7 @@ found while building error diagnostics; `CsvInspector` already guards against it
   `CsvConversionException`, whose decimal-comma hint then names the likely cause.
 - Applies to typed reading, schema columns and the data reader's getters, which share `Converter`.
 - **Behaviour change**: values that used to be read (wrongly) now throw. Code reading such files without the right
-  culture will see errors instead of wrong numbers. See design for the release decision.
+  culture will see errors instead of wrong numbers. Ships in 7.0.0.
 
 Non-goals:
 - No change to integer conversions (`NumberStyles.Integer` already rejects group separators).
