@@ -33,6 +33,24 @@ while (reader.Read())
 
 > The default comment character catches people out. A line that starts with `#` is skipped, even when it is data. Pass `comment: null` when your data can start with `#`.
 
+### Culture and numbers
+
+`cultureInfo` sets the decimal separator and the group (thousands) separator of `decimal`, `double` and `float` values. The default, the invariant culture, uses `.` for decimals and `,` for groups. A file written with decimal commas, such as `1.234,5`, needs a culture that uses them, such as `nl-BE` or `de-DE`:
+
+```csharp
+using System.Globalization;
+using Net.Code.Csv;
+
+var csv = "Name;Amount\nJan;1.234,5";
+
+var rows = ReadCsv.FromString<Row>(csv, delimiter: ';', hasHeaders: true, cultureInfo: new CultureInfo("nl-BE")).ToList();
+Console.WriteLine(rows[0].Amount); // 1234.5
+
+record Row(string Name, decimal Amount);
+```
+
+A group separator is accepted only between groups of digits, with the group sizes of the culture: `1,234,567.5` in the invariant culture, `1,00,000` in `hi-IN`. A value such as `12,5`, `1,5` or `0,125` read with the invariant culture throws a [`CsvConversionException`](ERRORS.md#conversion-errors) whose hint suggests a culture with a decimal comma. `1,234` is a valid number in the invariant culture (one thousand two hundred thirty-four), so a file with decimal commas and exactly three decimals reads without error but wrongly: choose the culture from where the file comes from, or [inspect it](INSPECTING.md) first.
+
 ## Behaviour
 
 | Parameter | Default | Meaning |

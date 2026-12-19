@@ -8,12 +8,14 @@ found while building error diagnostics; `CsvInspector` already guards against it
 
 ## What Changes
 
-- Decimal, Double and Single conversions accept a group separator only between groups of three digits in the integer
-  part (`1,234,567.5`), and reject it anywhere else (`12,5`, `1,5`, `1,23,4`). A rejected value throws
-  `CsvConversionException`, whose decimal-comma hint then names the likely cause.
+- Decimal, Double and Single conversions accept a group separator only between groups of digits of the culture's
+  group sizes in the integer part (`1,234,567.5`; `1,00,000` with `hi-IN`), and reject it anywhere else (`12,5`,
+  `1,5`, `1,23,4`, `0,125`). A rejected value throws `CsvConversionException`, whose decimal-comma hint then names
+  the likely cause.
 - Applies to typed reading, schema columns and the data reader's getters, which share `Converter`.
 - **Behaviour change**: values that used to be read (wrongly) now throw. Code reading such files without the right
-  culture will see errors instead of wrong numbers. Ships in 7.0.0.
+  culture will see errors instead of wrong numbers; with `InvalidRowAction.Skip` such rows are skipped and reported.
+  Ships in 7.0.0.
 
 Non-goals:
 - No change to integer conversions (`NumberStyles.Integer` already rejects group separators).
@@ -30,6 +32,7 @@ Non-goals:
 ## Impact
 
 - Code: `Impl/Converter.cs` (ToDecimal, ToDouble, ToSingle); a shape check on the conversion path.
-- Hot path: one validation pass over the characters of each numeric field; must be measured (benchmark gate).
+- Hot path: one `IndexOf` for the group separator over each numeric field; the shape check runs only when it is
+  found. Must be measured (benchmark gate).
 - Tests: new conversion tests; existing tests that rely on lenient grouping (if any) are reviewed.
 - Docs: `docs/OPTIONS.md` (culture section), `docs/ERRORS.md`, RELEASE_NOTES.md with a migration note.
