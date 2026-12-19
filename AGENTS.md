@@ -7,7 +7,21 @@
 - `.github/workflows/`: CI for build, tests, and publishing; `pages.yml` publishes the documentation site.
 - `docs/`: Source of the documentation site (https://jhgbrt.github.io/netcsv/). `docs/site.json` sets the navigation; every page must be listed there or match an `unlisted` pattern.
 - `Net.Code.Csv.Site/`: Builds the site from `docs/` (Markdig, theme under `Theme/`); fails on broken links and unlisted pages. Ported from the sibling `graph` repository.
-- `docs/design/`: Historical design notes (specs written during the span/parser rework); not kept in sync with the code. Published but not in the navigation.
+- `docs/design/`: Historical design notes (specs written during the span/parser rework); not kept in sync with the code. Published but not in the navigation. Frozen: don't add to it; new decisions are OpenSpec changes.
+- `openspec/`: OpenSpec specs (`specs/`, current behaviour) and changes (`changes/`, work in progress and archive); see the OpenSpec section.
+
+## OpenSpec
+- Plan and record work with OpenSpec (`openspec/`; commands `/opsx:explore`, `/opsx:propose`, `/opsx:apply`,
+  `/opsx:archive`). Project context and artifact rules are in `openspec/config.yaml`; keep it in step with this file.
+- Every feature, behaviour change or material decision starts as a change in `openspec/changes/<kebab-name>/`.
+  Trivial fixes, mechanical refactors and typos don't need one.
+- Decisions go in the change's `design.md`. `docs/design/` is frozen history.
+- Specs start empty and grow from archived changes. When a change modifies older behaviour that has no spec yet,
+  write the requirement for that behaviour as part of the change.
+- Tick tasks in `tasks.md` as they are done and commit with them. Archive the change (`openspec archive <name>`)
+  in the same pull request that finishes it. Run `openspec validate --all` before committing OpenSpec files.
+- Regenerate the tool files (`.claude/`, `.github/prompts/`, `.github/skills/`, `.codex/`, `.opencode/`) with
+  `openspec update`, never by hand.
 
 ## Build, Test, and Development Commands
 - Prerequisite: .NET SDK 10.0 or later (`dotnet --version`).

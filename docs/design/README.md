@@ -2,6 +2,8 @@
 
 These documents were written while the library was being reworked. They describe what was
 planned at the time. They are kept for background and are not maintained as the code changes.
+No new documents are added here: new design decisions are recorded as OpenSpec changes in
+`openspec/` at the repository root.
 
 Things that have changed since they were written:
 
