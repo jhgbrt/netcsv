@@ -35,4 +35,5 @@ public static class NetcsvJson
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow)]
 [JsonSerializable(typeof(SchemaContract))]
 [JsonSerializable(typeof(InspectionJson))]
+[JsonSerializable(typeof(ValidationJson))]
 public sealed partial class NetcsvJsonContext : JsonSerializerContext;

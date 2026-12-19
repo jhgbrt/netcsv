@@ -13,7 +13,7 @@
 
 - [x] 3.1 `inspect` with `--json` and overrides; tests `InspectCommandTests` for each spec scenario
 - [x] 3.2 `schema` with `--csharp` and `--out`; tests `SchemaCommandTests`
-- [ ] 3.3 `validate`; tests `ValidateCommandTests` (clean file exit 0, bad value exit 1, unknown contract version
+- [x] 3.3 `validate`; tests `ValidateCommandTests` (clean file exit 0, bad value exit 1, unknown contract version
       exit 2); replace the `validate` placeholder in `docs/CLI.md` and add it to the release note and README
 - [x] 3.4 Error handling and exit code 2 with empty standard output; tests `ErrorExitCodeTests`
 
