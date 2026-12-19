@@ -15,10 +15,12 @@ inferred type, AllowNull when empty values were seen, the detected date format, 
 positional property per column, of the inferred type, nullable (`int?`, `string?`) when empty values were seen, and
 a `[CsvFormat]` attribute with the detected format on date columns. A namespace SHALL be emitted as a file-scoped
 namespace when one is given. The source SHALL start with `#nullable enable`, contain only the `using` directives it
-needs, compile without warnings in C# 10 or later with and without nullable reference types enabled, and end with a
-comment that names the dialect (delimiter, header, separators). The declaration SHALL be on one line when no property
+needs, compile without warnings in C# 10 or later with and without nullable reference types enabled (except CS8981
+for a type name of lower-case ASCII letters only, which is the caller's choice), and end with a comment that names the
+dialect (delimiter, header, separators). The declaration SHALL be on one line when no property
 has a `// check:` comment and it fits in 120 characters, and otherwise have one parameter per line. A type name that is
-not a valid C# identifier, or a namespace that is not a dotted sequence of them, SHALL throw `ArgumentException`.
+not a valid C# identifier or is `record`, `required`, `file` or `scoped`, or a namespace that is not a dotted sequence
+of identifiers, SHALL throw `ArgumentException`.
 
 #### Scenario: Generated record
 - **WHEN** `ToCSharp("Order")` is called for the inspection of `Id;Amount;Date\n1;1.234,56;25/12/2026\n2;;03/04/2026\n`
@@ -44,8 +46,8 @@ whose name differs from its column name SHALL carry `[property: Column("<origina
 an escaped C# string literal.
 
 #### Scenario: Name with a space
-- **WHEN** a column is named `Order date`
-- **THEN** the property is `[property: Column("Order date")] DateTime OrderDate`
+- **WHEN** the input is `Id,Order date\n1,2026-12-25\n2,2026-01-13\n`
+- **THEN** the property is `[property: Column("Order date"), CsvFormat("yyyy-MM-dd")] DateTime OrderDate`
 
 #### Scenario: Collision
 - **WHEN** two columns are named `a b` and `a_b`
@@ -63,8 +65,9 @@ an escaped C# string literal.
 The generated source SHALL put a `// check:` comment on a property whose date format was inferred with confidence Low,
 naming the format and its alternatives; on a Decimal or Double property when the decimal separator was inferred with
 confidence Low, naming both separators; and on a property for which some sampled values did not fit the inferred type,
-naming their number and the line of the first (`CsvColumnProfile.FirstNonFittingLine`). Several checks on one
-property SHALL be joined with `; `. `ToSchema()` SHALL use the inferred type regardless.
+naming their number and the line of the first (`CsvColumnProfile.FirstNonFittingLine`); and on a column whose name an
+earlier column has, naming that column, because reading by name matches the first column with the name. Several
+checks on one property SHALL be joined with `; `. `ToSchema()` SHALL use the inferred type regardless.
 
 #### Scenario: Column with an outlier
 - **WHEN** a column has 99 integer values and `n/a` on line 57
@@ -73,6 +76,11 @@ property SHALL be joined with `; `. `ToSchema()` SHALL use the inferred type reg
 #### Scenario: Ambiguous date
 - **WHEN** a date column contains only `03/04/2026` and `05/06/2026`
 - **THEN** the property has the comment `// check: dd/MM/yyyy or MM/dd/yyyy`
+
+#### Scenario: Duplicate column name
+- **WHEN** the input is `A,A\n1,2\n3,4\n`
+- **THEN** the second property is `[property: Column("A")] int A2` with the comment
+  `// check: duplicate column name; reads the values of column 0`
 
 #### Scenario: Ambiguous decimal separator
 - **WHEN** the input is `Name;Amount;Count\nJan;1.234;1\nPiet;5.678;2\n`

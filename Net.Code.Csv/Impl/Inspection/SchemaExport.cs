@@ -30,7 +30,7 @@ internal static class SchemaExport
 
     public static string ToCSharp(CsvInspection inspection, string typeName, string @namespace)
     {
-        if (!Identifiers.IsValid(typeName) || typeName == "record")
+        if (!Identifiers.IsValid(typeName) || Identifiers.NotATypeName.Contains(typeName))
         {
             throw new ArgumentException($"'{typeName}' is not a valid C# type name.", nameof(typeName));
         }
@@ -61,7 +61,8 @@ internal static class SchemaExport
 
             var text = $"{TypeName(column.Type)}{(column.AllowNull ? "?" : "")} {names[i]}";
             if (attributes.Count > 0) text = $"[property: {string.Join(", ", attributes)}] {text}";
-            parameters.Add((text, Check(inspection, column)));
+            var first = FirstWithName(columns, column.Name);
+            parameters.Add((text, Check(inspection, column, first < i ? first : null)));
         }
 
         var sb = new StringBuilder();
@@ -105,10 +106,26 @@ internal static class SchemaExport
         : type == typeof(string) ? "string"
         : throw new NotSupportedException($"Inspection does not infer {type}.");
 
-    /// <summary>The text of the <c>// check:</c> comment for a column, or null when nothing needs checking.</summary>
-    private static string Check(CsvInspection inspection, CsvColumnProfile column)
+    private static int FirstWithName(IReadOnlyList<CsvColumnProfile> columns, string name)
+    {
+        for (var i = 0; i < columns.Count; i++)
+        {
+            if (columns[i].Name == name) return i;
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// The text of the <c>// check:</c> comment for a column, or null when nothing needs checking. A column whose name
+    /// an earlier column has is matched to that column when the file is read by name.
+    /// </summary>
+    private static string Check(CsvInspection inspection, CsvColumnProfile column, int? sameNameAs)
     {
         var checks = new List<string>();
+        if (sameNameAs is int earlier)
+        {
+            checks.Add($"duplicate column name; reads the values of column {earlier.ToString(CultureInfo.InvariantCulture)}");
+        }
         if (column.Format != null && column.FormatConfidence == Confidence.Low)
         {
             checks.Add(column.FormatAlternatives.Count > 0
@@ -193,6 +210,9 @@ internal static class Identifiers
         "EqualityContract", "Equals", "GetHashCode", "ToString", "PrintMembers", "Deconstruct", "GetType",
         "MemberwiseClone", "Finalize",
     ];
+
+    /// <summary>Contextual keywords a type cannot be named after (CS9029, CS9056, CS9062 and records).</summary>
+    public static readonly string[] NotATypeName = ["record", "required", "file", "scoped"];
 
     /// <summary>Whether a name is a valid C# identifier (letters, digits and '_', not starting with a digit, no keyword).</summary>
     public static bool IsValid(string name)

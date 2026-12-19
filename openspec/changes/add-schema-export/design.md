@@ -37,8 +37,12 @@ even though it is a valid identifier: underscores and spaces are treated alike, 
 Kept names are assigned before rebuilt ones, so a column `AB` keeps its name and `a b` becomes `AB2`. The record's own
 name and the members every record has (`Equals`, `ToString`, `EqualityContract`, ...) count as taken. Properties
 named `DateTime`, `Guid`, `Column`, `CsvFormat` or `System` compile and are not renamed (covered by the hostile-header
-test). A name with no letters or digits, such as `---`, becomes `Column<index>`. The type name must be a valid
-identifier and not `record`; the namespace a dotted list of them; otherwise `ArgumentException`.
+test, which also covers contextual keywords such as `file`, `required`, `scoped` and `record` as column names). A name
+with no letters or digits, such as `---`, becomes `Column<index>`. The type name must be a valid identifier and not
+`record`, `required`, `file` or `scoped`, which current C# rejects as type names; the namespace a dotted list of
+identifiers; otherwise `ArgumentException`. A lower-case type name such as `order` is accepted; the compiler warns
+about it (CS8981), as it would for hand-written code. The tests compile at warning level 9999 in C# 10 and the latest
+version, so new warning waves are seen.
 
 **First non-fitting line: a new `CsvColumnProfile.FirstNonFittingLine`.** The `// check:` comment needs the line of the
 first value that does not fit. `Anomalies` is capped at 20 across all columns and kinds, sorted by line, so a column's
@@ -51,14 +55,21 @@ separator with confidence Low, on Decimal and Double columns only, because separ
 dates or text are read; and values that do not fit (count and first line). The type itself has no confidence: a
 doubtful type shows up as values that did not fit. Several checks on one property are joined with `; `.
 
+**Duplicate column names are marked, not fixed.** With `A,A`, or a blank header cell next to a real `Column2` (the
+reader and the inspector both name a blank cell `Column<index>`), two columns share a name. The reader matches a name to
+the first column that has it, so the schema and the record both read the first column twice. That is existing reading
+behaviour and outside this change; the second property gets `// check: duplicate column name; reads the values of
+column <n>`. The round-trip test does not use such input, because both paths agree while both are wrong.
+
 **String columns.** `ToSchema()` sets AllowNull on a string column only when empty values were seen, as for other
 types, while the generated record uses `string` or `string?` accordingly. An empty value reads as null either way
-(checked by hand: schema `IsDBNull` is true, the record property is null), so the two still agree on later rows.
+(schema `IsDBNull` is true, the record property is null), so the two still agree on later rows
+(`ToSchema_StringColumnWithoutEmptiesInTheSample_ReadsALaterEmptyValueAsNull`).
 
 **Dates in two columns with different separators.** The dialect culture takes its date separator from the first
-day-first or month-first date column, and `/` in a `ParseExact` format stands for the culture's separator. Checked by
-hand: `dd.MM.yyyy` in one column and `dd/MM/yyyy` in the next both read through the schema, because .NET also
-accepts `/` itself there.
+day-first or month-first date column, and `/` in a `ParseExact` format stands for the culture's separator. `dd.MM.yyyy`
+in one column and `dd/MM/yyyy` in the next both read through the schema, because .NET also accepts `/` itself there
+(`ToSchema_ReadsDateColumnsWithDifferentSeparators`).
 
 **C# nullable annotations on reference types (`string?`).** The generated file starts with `#nullable enable`, so it
 compiles the same in projects with and without nullable enabled.

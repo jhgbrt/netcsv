@@ -17,6 +17,16 @@ internal static class ExportSamples
         + "1;true;3000000000;1.234,56;1,5E3;25/12/2026;0f8fad5b-d9cb-469f-a165-70867728950e;Jan;7;false;4000000000;12,50;2,5E-1;13/01/2026;7c9e6679-7425-40de-944b-e07fc1f90ae7;x\n"
         + "2;false;3000000001;12,00;-3,25E2;03/04/2026;6ba7b810-9dad-11d1-80b4-00c04fd430c8;Piet;;;;;;;;\n";
 
+    public const string Duplicates = "A,A,,Column2\n1,2,3,4\n5,6,7,8\n";
+
+    public const string NoHeaderIsoDateTimes = "1,2026-12-25T10:30:00,x\n2,2026-01-13T08:00:00,y\n";
+
+    /// <summary>Contextual keywords as column names.</summary>
+    public const string ContextualKeywords =
+        "file,required,scoped,record,var,dynamic,value,field,await,async,nameof,init,with,_\n"
+        + "1,2,3,4,5,6,7,8,9,10,11,12,13,14\n"
+        + "1,2,3,4,5,6,7,8,9,10,11,12,13,14\n";
+
     /// <summary>Column names that are not identifiers, or that clash with each other or with names in the record.</summary>
     public const string HostileHeaders =
         "class,int,Order,Equals,ToString,GetHashCode,EqualityContract,Column,CsvFormat,DateTime,Guid,System,\"say \"\"hi\"\"\",back\\slash,\"two\nlines\",---,a b,a-b,AB2,2nd value,,Größe\n"
@@ -42,19 +52,20 @@ internal static class GeneratedSource
         """;
 
     /// <summary>
-    /// Compiles the sources as a library in C# 10 and returns the image and every warning or error. With
+    /// Compiles the sources as a library and returns the image and every warning or error. With
     /// <paramref name="implicitUsings"/>, the global usings of a console project are added.
     /// </summary>
-    public static (byte[]? Image, IReadOnlyList<string> Problems) Compile(bool nullable, bool implicitUsings, params string[] sources)
+    public static (byte[]? Image, IReadOnlyList<string> Problems) Compile(LanguageVersion version, bool nullable, bool implicitUsings, params string[] sources)
     {
-        var options = new CSharpParseOptions(LanguageVersion.CSharp10);
+        var options = new CSharpParseOptions(version);
         var trees = sources.Concat(implicitUsings ? [ImplicitUsings] : []).Select(s => CSharpSyntaxTree.ParseText(s, options));
         var compilation = CSharpCompilation.Create(
             "Generated" + Guid.NewGuid().ToString("N"),
             trees,
             References.Value,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
-                nullableContextOptions: nullable ? NullableContextOptions.Enable : NullableContextOptions.Disable));
+                nullableContextOptions: nullable ? NullableContextOptions.Enable : NullableContextOptions.Disable,
+                warningLevel: 9999)); // all warning waves, as in an SDK project with the latest analysis level
         using var image = new MemoryStream();
         var emitted = compilation.Emit(image);
         var problems = emitted.Diagnostics
@@ -116,6 +127,40 @@ public class SchemaExportTests
         Assert.True(reader.Read());
         Assert.All(Enumerable.Range(8, 8), i => Assert.True(reader.IsDBNull(i)));
     }
+
+    [Fact]
+    public void ToSchema_ReadsDateColumnsWithDifferentSeparators()
+    {
+        // The dialect culture takes '.' as its date separator from the first column; '/' in the second column's
+        // format still reads '/'.
+        var csv = "A;B\n13.01.2026;13/01/2026\n14.02.2026;14/02/2026\n";
+        var inspection = CsvInspector.InspectString(csv);
+        Assert.Equal(["dd.MM.yyyy", "dd/MM/yyyy"], inspection.Columns.Select(c => c.Format));
+
+        using var reader = ReadCsv.FromString(inspection.Dialect, csv, inspection.ToSchema());
+
+        Assert.True(reader.Read());
+        Assert.Equal(new DateTime(2026, 1, 13), reader.GetValue(0));
+        Assert.Equal(new DateTime(2026, 1, 13), reader.GetValue(1));
+    }
+
+    [Fact]
+    public void ToSchema_StringColumnWithoutEmptiesInTheSample_ReadsALaterEmptyValueAsNull()
+    {
+        // The sample has no empty Name, so the schema column does not allow null and the record property is string.
+        var inspection = CsvInspector.InspectString("Id,Name\n1,a\n2,b\n");
+        Assert.False(inspection.Columns[1].AllowNull);
+        Assert.Contains("string Name", inspection.ToCSharp("Row"));
+
+        using var reader = ReadCsv.FromString(inspection.Dialect, "Id,Name\n1,a\n2,\n", inspection.ToSchema());
+        reader.Read();
+        reader.Read();
+
+        Assert.True(reader.IsDBNull(1));
+        Assert.Null(ReadCsv.FromString<NamedRow>(inspection.Dialect, "Id,Name\n1,a\n2,\n").Last().Name);
+    }
+
+    private record NamedRow(int Id, string Name);
 
     [Fact]
     public void ToSchema_UsesInferredType_EvenWhenSomeValuesDidNotFit()
@@ -286,6 +331,20 @@ public class ToCSharpTests
     }
 
     [Fact]
+    public void DuplicateColumnName_IsMarked()
+    {
+        // Read by name, both properties get the first column's values; the reader matches the first header.
+        var source = CsvInspector.InspectString(ExportSamples.Duplicates).ToCSharp("Row");
+
+        Assert.Contains("    int A,\n", source);
+        Assert.Contains("    [property: Column(\"A\")] int A2, // check: duplicate column name; reads the values of column 0\n", source);
+        Assert.Contains("    [property: Column(\"Column2\")] int Column22 // check: duplicate column name; reads the values of column 2\n", source);
+        Assert.Contains(
+            "    [property: Column(\"A\")] int A2 // check: duplicate column name; reads the values of column 0\n",
+            CsvInspector.InspectString("A,A\n1,2\n3,4\n").ToCSharp("Row"));
+    }
+
+    [Fact]
     public void AmbiguousDate_IsMarked()
     {
         var source = CsvInspector.InspectString("Id,Date\n1,03/04/2026\n2,05/06/2026\n").ToCSharp("Row");
@@ -333,6 +392,9 @@ public class ToCSharpTests
     [InlineData("2Rows")]
     [InlineData("class")]
     [InlineData("record")]
+    [InlineData("required")]
+    [InlineData("scoped")]
+    [InlineData("file")]
     [InlineData("My Row")]
     public void InvalidTypeName_Throws(string typeName)
         => Assert.Throws<ArgumentException>(() => CsvInspector.InspectString(ExportSamples.Orders).ToCSharp(typeName));
@@ -344,16 +406,19 @@ public class ToCSharpTests
     public void InvalidNamespace_Throws(string @namespace)
         => Assert.Throws<ArgumentException>(() => CsvInspector.InspectString(ExportSamples.Orders).ToCSharp("Order", @namespace));
 
-    public static TheoryData<string, bool, bool> CompileCases()
+    public static TheoryData<string, LanguageVersion, bool, bool> CompileCases()
     {
-        var data = new TheoryData<string, bool, bool>();
-        foreach (var input in new[] { ExportSamples.Orders, ExportSamples.AllTypes, ExportSamples.HostileHeaders })
+        var data = new TheoryData<string, LanguageVersion, bool, bool>();
+        foreach (var input in new[] { ExportSamples.Orders, ExportSamples.AllTypes, ExportSamples.HostileHeaders, ExportSamples.Duplicates, ExportSamples.ContextualKeywords })
         {
-            foreach (var nullable in new[] { false, true })
+            foreach (var version in new[] { LanguageVersion.CSharp10, LanguageVersion.Latest })
             {
-                foreach (var implicitUsings in new[] { false, true })
+                foreach (var nullable in new[] { false, true })
                 {
-                    data.Add(input, nullable, implicitUsings);
+                    foreach (var implicitUsings in new[] { false, true })
+                    {
+                        data.Add(input, version, nullable, implicitUsings);
+                    }
                 }
             }
         }
@@ -362,13 +427,13 @@ public class ToCSharpTests
 
     [Theory]
     [MemberData(nameof(CompileCases))]
-    public void GeneratedSource_CompilesWithoutWarnings(string input, bool nullable, bool implicitUsings)
+    public void GeneratedSource_CompilesWithoutWarnings(string input, LanguageVersion version, bool nullable, bool implicitUsings)
     {
         foreach (var @namespace in new[] { null, "Shop.Imports" })
         {
             var source = CsvInspector.InspectString(input).ToCSharp("Order", @namespace);
 
-            var (_, problems) = GeneratedSource.Compile(nullable, implicitUsings, source);
+            var (_, problems) = GeneratedSource.Compile(version, nullable, implicitUsings, source);
 
             Assert.True(problems.Count == 0, source + "\n" + string.Join("\n", problems));
         }
@@ -405,7 +470,17 @@ public class SchemaExportRoundTripTests
         }
         """;
 
-    public static TheoryData<string> Inputs() => [ExportSamples.Orders, ExportSamples.AllTypes, ExportSamples.HostileHeaders];
+    public static TheoryData<string> Inputs() =>
+        [ExportSamples.Orders, ExportSamples.AllTypes, ExportSamples.HostileHeaders, ExportSamples.NoHeaderIsoDateTimes, ExportSamples.ContextualKeywords];
+
+    [Fact]
+    public void NoHeaderIsoDateTimes_IsInspectedAsExpected()
+    {
+        var inspection = CsvInspector.InspectString(ExportSamples.NoHeaderIsoDateTimes);
+
+        Assert.False(inspection.Dialect.HasHeaders);
+        Assert.Contains("public record Order(int Column0, [property: CsvFormat(\"yyyy-MM-dd'T'HH:mm:ss\")] DateTime Column1, string Column2);", inspection.ToCSharp("Order"));
+    }
 
     [Theory]
     [MemberData(nameof(Inputs))]
@@ -413,7 +488,7 @@ public class SchemaExportRoundTripTests
     {
         var inspection = CsvInspector.InspectString(input);
         var source = inspection.ToCSharp("Order");
-        var (image, problems) = GeneratedSource.Compile(nullable: true, implicitUsings: false, source, Reader);
+        var (image, problems) = GeneratedSource.Compile(LanguageVersion.CSharp10, nullable: true, implicitUsings: false, source, Reader);
         Assert.True(image != null, string.Join("\n", problems));
         var read = Assembly.Load(image!).GetType("RoundTrip")!.GetMethod("Read")!;
 

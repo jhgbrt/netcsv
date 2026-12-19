@@ -110,7 +110,7 @@ Console.Write(inspection.ToCSharp("Order", "Shop"));
 
 A property is nullable when the column has empty values. A column name that is not a plain identifier becomes PascalCase, with `[Column]` keeping the original name, so you can rename the property freely. Date columns get `[CsvFormat]`. The culture is not part of the record: read the file with `inspection.Dialect`, or a `CsvDialect` with the separators named in the last comment.
 
-Choices the inspector was not sure of are marked `// check:`: an ambiguous date format, an ambiguous decimal separator on a decimal column, or values that did not fit the type, with their number and the line of the first (`CsvColumnProfile.FirstNonFittingLine`):
+Choices the inspector was not sure of are marked `// check:`: an ambiguous date format, an ambiguous decimal separator on a decimal column, values that did not fit the type, with their number and the line of the first (`CsvColumnProfile.FirstNonFittingLine`), and a column name that an earlier column already has (reading by name takes the first):
 
 ```csharp
 using Net.Code.Csv;
