@@ -28,8 +28,13 @@
 - [x] 4.3 Docs page on the playground, listed in `docs/site.json` and `docs/README.md`; link from the overview
 - [ ] 4.4 Manual check in a browser: every spec scenario, a 500 000-row file, and that opening a file makes no network
       request (browser developer tools)
+      Done headlessly (Playwright, headless Edge, on the published site; see design.md, Spike findings): load, dialect
+      bar, sort, filters, problem jump, cell details and the 12,5 hint, paste, links, both code pages, a file through
+      the file input with no network request and no content in the address, 500 000 rows. Left for a person: dragging a
+      file from the OS onto the page, the look in light and dark themes, column resizing by mouse, and Firefox and
+      Safari (Firefox limits element height, see the risks).
 
 ## 5. Checks
 
-- [ ] 5.1 `dotnet build Net.Code.Csv.slnx -c Release` (0 warnings), `dotnet test -c Release`, site build with the
+- [x] 5.1 `dotnet build Net.Code.Csv.slnx -c Release` (0 warnings), `dotnet test -c Release`, site build with the
       playground published, `openspec validate --all`
