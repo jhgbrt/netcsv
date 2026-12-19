@@ -21,7 +21,7 @@ internal static class NumberGroups
     /// <param name="format">The number format of the culture.</param>
     /// <param name="groupSizes">The culture's <see cref="NumberFormatInfo.NumberGroupSizes"/>, read once by the caller:
     /// the property returns a new copy on every call.</param>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [MethodImpl(MethodImplOptions.NoInlining)]
     public static void Check(ReadOnlySpan<char> value, NumberFormatInfo format, int[] groupSizes)
     {
         var separator = format.NumberGroupSeparator;
@@ -157,6 +157,13 @@ internal static class NumberGroups
         }
         return value.Slice(index).StartsWith(separator) ? separator.Length : 0;
     }
+
+    /// <summary>
+    /// The culture's group separator when it is a single character other than a no-break space, else <c>'\0'</c>. A
+    /// value without that character needs no <see cref="Check"/>.
+    /// </summary>
+    public static char SimpleSeparator(NumberFormatInfo format)
+        => format.NumberGroupSeparator is { Length: 1 } s && !IsSpaceLike(s[0]) ? s[0] : '\0';
 
     private static bool IsSpaceLike(char c) => c == NoBreakSpace || c == NarrowNoBreakSpace;
 
