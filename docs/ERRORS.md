@@ -72,6 +72,7 @@ For a few frequent causes the exception has a `Hint`, which is also at the end o
 
 | The value | The hint |
 |---|---|
+| A number grouped in threes, such as `100,000`, read as `decimal`, `double` or `float` with a culture that groups 3 then 2, such as `hi-IN`; or grouped 3 then 2, such as `1,00,000`, with a culture that groups in threes | Read with a culture that groups like the value; the hint names both groupings. |
 | A number with a decimal comma, such as `1.234,56`, read as `decimal`, `double` or `float` with a culture whose decimal separator is `.` | Read with a culture that uses `,`. |
 | A date such as `25/12/2026` (also with `.` or `-`), whose first number is greater than 12, read as `DateTime` with a month-first format or culture | Use the format `dd/MM/yyyy`, with the separator of the value. |
 | `yes`, `no`, `y`, `n`, `ja`, `nee`, `oui`, `non`, `1` or `0`, read as `bool` without a format | Use `[CsvFormat]` with the matching pair, such as `ja` and `nee`. |

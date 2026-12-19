@@ -12,6 +12,13 @@ internal static class ErrorHints
     /// <summary>The delimiters the wrong-delimiter rule tries, in this order.</summary>
     private static readonly char[] CandidateDelimiters = [';', '\t', '|', ','];
 
+    /// <summary>The groupings the digit-grouping rule tries, with a culture to suggest for each.</summary>
+    private static readonly (int[] Sizes, string Example)[] OtherGroupings =
+    [
+        ([3], "CultureInfo.InvariantCulture"),
+        ([3, 2], "new CultureInfo(\"hi-IN\")"),
+    ];
+
     private static readonly Regex DecimalCommaGrouped = new(@"^-?\d{1,3}(\.\d{3})*,\d+$", RegexOptions.CultureInvariant);
     private static readonly Regex DecimalCommaPlain = new(@"^-?\d+,\d+$", RegexOptions.CultureInvariant);
     private static readonly Regex NumericDate = new(@"^(\d{1,2})([/.\-])(\d{1,2})\2(\d{4})$", RegexOptions.CultureInvariant);
@@ -37,10 +44,58 @@ internal static class ErrorHints
             return null;
         }
 
-        return DecimalComma(rawValue, targetType, culture)
+        return DigitGrouping(rawValue, targetType, culture)
+            ?? DecimalComma(rawValue, targetType, culture)
             ?? DayFirstDate(rawValue, targetType, format, culture)
             ?? BooleanWord(rawValue, targetType, format)
             ?? WrongDelimiter(rawValue, targetType, delimiter, converts);
+    }
+
+    /// <summary>
+    /// A number grouped in threes read with a culture that groups 3 then 2 (as in India), or the reverse. Only for a
+    /// culture that groups with ',' and has a decimal point, and only when the value is a number in the other grouping.
+    /// </summary>
+    internal static string DigitGrouping(string rawValue, Type targetType, CultureInfo culture)
+    {
+        if (targetType != typeof(decimal) && targetType != typeof(double) && targetType != typeof(float))
+        {
+            return null;
+        }
+        if (culture is null || rawValue.IndexOf(',') < 0)
+        {
+            return null;
+        }
+        var format = culture.NumberFormat;
+        if (format.NumberGroupSeparator != "," || format.NumberDecimalSeparator != ".")
+        {
+            return null;
+        }
+
+        var sizes = format.NumberGroupSizes;
+        if (NumberGroups.IsValid(rawValue.AsSpan(), format, sizes))
+        {
+            // The grouping is the culture's own: the conversion failed for another reason.
+            return null;
+        }
+
+        foreach (var (other, example) in OtherGroupings)
+        {
+            if (other.SequenceEqual(sizes) || !IsNumberGroupedAs(rawValue, format, other))
+            {
+                continue;
+            }
+            return $"The value has {NumberGroups.Describe(other)}, but {CultureDisplayName(culture)} uses {NumberGroups.Describe(sizes)}; "
+                + $"read it with a culture that uses {NumberGroups.Describe(other)}, such as cultureInfo: {example}.";
+        }
+        return null;
+    }
+
+    private static bool IsNumberGroupedAs(string rawValue, NumberFormatInfo format, int[] sizes)
+    {
+        var other = (NumberFormatInfo)format.Clone();
+        other.NumberGroupSizes = sizes;
+        return NumberGroups.IsValid(rawValue.AsSpan(), other, sizes)
+            && double.TryParse(rawValue, NumberStyles.Float | NumberStyles.AllowThousands, other, out _);
     }
 
     /// <summary>A number with a decimal comma, read with a culture whose decimal separator is a point.</summary>

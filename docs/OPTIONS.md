@@ -49,7 +49,7 @@ Console.WriteLine(rows[0].Amount); // 1234.5
 record Row(string Name, decimal Amount);
 ```
 
-A group separator is accepted only between groups of digits, with the group sizes of the culture: `1,234,567.5` in the invariant culture, `1,00,000` in `hi-IN`. A value such as `12,5`, `1,5` or `0,125` read with the invariant culture throws a [`CsvConversionException`](ERRORS.md#conversion-errors) whose hint suggests a culture with a decimal comma. `1,234` is a valid number in the invariant culture (one thousand two hundred thirty-four), so a file with decimal commas and exactly three decimals reads without error but wrongly: choose the culture from where the file comes from, or [inspect it](INSPECTING.md) first.
+A group separator is accepted only between groups of digits, with the group sizes of the culture: `1,234,567.5` in the invariant culture, `1,00,000` in `hi-IN`. A value such as `12,5`, `1,5` or `0,125` read with the invariant culture throws a [`CsvConversionException`](ERRORS.md#conversion-errors) whose hint suggests a culture with a decimal comma. In the same way `100,000` read with `hi-IN`, or `1,00,000` with the invariant culture, throws with a hint that names both groupings. `1,234` is a valid number in the invariant culture (one thousand two hundred thirty-four), so a file with decimal commas and exactly three decimals reads without error but wrongly: choose the culture from where the file comes from, or [inspect it](INSPECTING.md) first.
 
 ## Behaviour
 

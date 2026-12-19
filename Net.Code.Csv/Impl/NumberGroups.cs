@@ -172,15 +172,16 @@ internal static class NumberGroups
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ThrowMisplaced(NumberFormatInfo format)
     {
-        var sizes = format.NumberGroupSizes;
-        var groups = sizes.Length switch
-        {
-            0 => "no groups",
-            1 when sizes[0] == 0 => "no groups",
-            1 => $"groups of {sizes[0]} digits",
-            _ => $"groups of {string.Join(", then ", sizes.Where(s => s != 0))} digits",
-        };
         throw new FormatException(
-            $"The group separator '{format.NumberGroupSeparator}' is not between groups of digits; the culture's numbers use {groups}.");
+            $"The group separator '{format.NumberGroupSeparator}' is not between groups of digits; the culture's numbers use {Describe(format.NumberGroupSizes)}.");
     }
+
+    /// <summary>The group sizes in words, such as "groups of 3, then 2 digits".</summary>
+    internal static string Describe(int[] sizes) => sizes.Length switch
+    {
+        0 => "no groups",
+        1 when sizes[0] == 0 => "no groups",
+        1 => $"groups of {sizes[0]} digits",
+        _ => $"groups of {string.Join(", then ", sizes.Where(s => s != 0))} digits",
+    };
 }
