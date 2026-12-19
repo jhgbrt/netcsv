@@ -287,6 +287,26 @@ public class ReadReportTests
         Assert.Contains("result set 2", report.ToString());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SeveralEmptyLinesBetweenResultSets_AddNoColumns(bool withSchemas)
+    {
+        var report = new CsvReadReport();
+        var behaviour = CsvBehaviour.Default with { EmptyLineAction = EmptyLineAction.NextResult };
+        var schemas = new[]
+        {
+            new CsvSchemaBuilder().AddInt32("a").AddInt32("b").Schema,
+            new CsvSchemaBuilder().AddInt32("c").AddInt32("d").Schema,
+        };
+        Drain(withSchemas
+            ? ReadCsv.FromString(WithHeader, "a,b\n1,2\n\n\nc,d\n3,4\n", report, schemas, behaviour)
+            : ReadCsv.FromString(WithHeader, "a,b\n1,2\n\n\nc,d\n3,4\n", report, behaviour: behaviour));
+
+        Assert.Equal(["0 a", "0 b", "1 c", "1 d"], report.Columns.Select(c => $"{c.ResultSet} {c.Name}"));
+        Assert.Equal(2, report.RowsRead);
+    }
+
     // Text report
 
     [Fact]

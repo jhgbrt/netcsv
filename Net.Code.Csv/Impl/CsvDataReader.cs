@@ -62,8 +62,8 @@ internal class CsvDataReader : IDataReader
         }
         if (report is not null)
         {
-            // Parser line numbers restart in each result set; the report counts across them.
-            _onRejected = (error, column) => report.Reject(error, column, _lineOffset);
+            // A method group, not a lambda: a lambda capturing the parameter would allocate on every read.
+            _onRejected = RejectLine;
         }
         _reader = reader;
         _layout = csvLayout;
@@ -93,8 +93,9 @@ internal class CsvDataReader : IDataReader
         if (_schemas?.MoveNext() ?? false)
             _schema = _schemas.Current;
         _sourceOrdinals = BuildSourceOrdinals(_schema, _header);
-        // A parser created at the end of the input starts no result set (see Read), so it gets no columns.
-        _rows?.BeginResultSet(addColumns: !_parser.IsAtEnd);
+        // A parser created at the end of the input, or between two empty lines, starts no result set (see Read), so
+        // it gets no columns.
+        _rows?.BeginResultSet(addColumns: !_parser.IsAtEnd && _header.Length > 0);
     }
 
     // Maps schema column ordinal -> ordinal in the current header (or the column ordinal itself
@@ -532,6 +533,9 @@ internal class CsvDataReader : IDataReader
         span = field.Span;
         return !field.IsNull;
     }
+
+    // Parser line numbers restart in each result set; the report counts across them.
+    private void RejectLine(MalformedCsvException error, string column) => _report.Reject(error, column, _lineOffset);
 
     private bool AcceptOrReadNext(bool record)
     {

@@ -65,6 +65,8 @@ while (reader.Read())
 - `CsvBehaviour.Strict()` fails fast: no trimming, and a missing field or a stray quote throws.
 - `CsvBehaviour.Forgiving()` accepts what it can: no trimming, and a stray quote is kept as text.
 
+`CsvBehaviour` also has `InvalidRowAction`, which has no separate parameter: `Throw` (the default) stops at the first line that fails to parse or row that fails to convert, `Skip` leaves it out and goes on. See [Read reports](REPORTS.md#skip-invalid-rows).
+
 `CsvBehaviour` is a record, so you can start from a preset and change one setting with `with`:
 
 ```csharp

@@ -63,6 +63,9 @@ public sealed class CsvReadReport
     internal void Reject(CsvConversionException error)
         => Reject(CsvRejectionReason.Conversion, error.ColumnName, error.LineNumber, error.RawValue, error.Hint);
 
+    // A method group for typed reading, which reads one result set: no line offset, and no closure.
+    internal void Reject(MalformedCsvException error, string columnName) => Reject(error, columnName, lineOffset: 0);
+
     internal void Reject(MalformedCsvException error, string columnName, long lineOffset)
         => Reject(
             error is MissingFieldCsvException ? CsvRejectionReason.MissingField : CsvRejectionReason.MalformedQuote,

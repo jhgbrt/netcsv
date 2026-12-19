@@ -29,7 +29,8 @@ With `CsvBehaviour.InvalidRowAction` set to `Skip`, the reader SHALL leave out a
 rejection when a report is given. With `Throw` (the default) the reader SHALL behave as before this change. A
 malformed header line SHALL still throw. Other exceptions, such as `OverflowException` for a value out of range, SHALL
 still throw. After a malformed quote the reader SHALL resume after the next line break, even one inside a quoted field
-later on the bad line.
+later on the bad line. A data reader without a schema cannot know a value is wrong before it returns the row: its
+getters SHALL throw `CsvConversionException` as with `Throw`.
 
 #### Scenario: One bad value
 - **WHEN** `Id,Age\n1,42\n2,abc\n3,7\n` is read into `record Row(int Id, int Age)` with `Skip` and a report

@@ -65,8 +65,9 @@ For `IDataReader` consumers, conversion happens when they call a getter, after `
 skip a row it has already handed out. With a schema and `Skip` or a report, `Read()` therefore converts every schema
 column up front and skips the row on failure (`Skip`) or keeps it (`Throw`; the getter throws later, as before, and
 the value counts as non-empty without a minimum or maximum). The values are not cached for the getters, which convert
-again: a cache would add a test to every getter on the default path. Without a schema, `Skip` and a report, getters
-convert lazily as today.
+again: a cache would add a test to every getter on the default path. Without a schema, `Read()` converts nothing and
+the getters convert lazily, as today, also with `Skip` or a report: a getter that fails throws, because the row was
+already returned.
 
 **One place counts a row.** `AsEnumerable<T>()` over a `CsvDataReader` converts after `Read()`. It therefore reads
 with an internal `ReadRow(record: false)` and then records the row, or rejects it under `Skip`, so a row is counted

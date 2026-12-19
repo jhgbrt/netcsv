@@ -336,6 +336,29 @@ public class SkipInvalidRowsTests
     }
 
     [Fact]
+    public void DataReaderWithSchema_AsEnumerableOfType_Skips()
+    {
+        var report = new CsvReadReport();
+        using var reader = ReadCsv.FromString(WithHeader, OneBadValue, report, Schema.From<Row>(), Skip);
+
+        var rows = reader.AsEnumerable(typeof(Row)).Cast<Row>().ToList();
+
+        Assert.Equal([1, 3], rows.Select(r => r.Id));
+        Assert.Equal((2L, 1L, true), (report.RowsRead, report.RowsRejected, report.Completed));
+    }
+
+    [Fact]
+    public void DataReaderWithoutSchema_Skip_CannotCatchConversionErrors_TheGetterThrows()
+    {
+        // Without a schema the reader does not know the types, so Read() cannot reject the row.
+        using var reader = ReadCsv.FromString(WithHeader, OneBadValue, new CsvReadReport(), behaviour: Skip);
+        Assert.True(reader.Read());
+        Assert.True(reader.Read());
+        Assert.Equal("abc", reader.GetString(1));
+        Assert.Throws<CsvConversionException>(() => reader.GetInt32(1));
+    }
+
+    [Fact]
     public void DataReaderWithoutSchema_AsEnumerable_WithoutSkip_Throws()
     {
         using var reader = ReadCsv.FromString(WithHeader, OneBadValue, new CsvReadReport());

@@ -8,6 +8,7 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
     private CsvLineSlice? _cachedLine;
     private readonly IEnumerator<CsvLineSlice> _enumerator;
     private readonly CsvStateMachine.LineEnumerator _lineEnumerator;
+    private readonly Action<MalformedCsvException, string> _onRejected;
 
     /// <param name="onRejected">
     /// With <see cref="InvalidRowAction.Skip"/>, called for each line dropped, with the name of the column where the
@@ -24,10 +25,12 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
         _enumerator = _lineEnumerator;
         _textReader = textReader;
 
+        // No lambda captures a parameter here: that would allocate a closure on every parser, also without Skip.
         Action<MalformedCsvException> reject = null;
         if (behaviour.InvalidRowAction == InvalidRowAction.Skip)
         {
-            reject = onRejected is null ? static _ => { } : e => onRejected(e, ColumnName(e.FieldNumber));
+            _onRejected = onRejected;
+            reject = onRejected is null ? static _ => { } : RejectLine;
             if (!layOut.HasHeaders)
             {
                 // The first line is data: it may be skipped too.
@@ -54,6 +57,8 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
 
         _lineEnumerator.OnRejected = reject;
     }
+
+    private void RejectLine(MalformedCsvException error) => _onRejected(error, ColumnName(error.FieldNumber));
 
     // Header is not set yet while the first line is read; then the names are the defaults.
     private string ColumnName(int field)

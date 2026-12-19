@@ -64,7 +64,7 @@ internal static class TypedRowEnumerable
     {
         var skip = behaviour.InvalidRowAction == InvalidRowAction.Skip;
         using var parser = new CsvParser(reader, new BufferedCharReader(reader), layout, behaviour,
-            report is null ? null : (error, column) => report.Reject(error, column, 0));
+            report is null ? null : report.Reject);
         var activator = TypedLineActivator<T>.Get(schema, parser.Header, converter, useSchemaConverters: false);
         // Null without a report: then the loop below only tests it for null.
         var statistics = report is null ? null : new TypedRowStatistics<T>(report, activator.Mappings);
