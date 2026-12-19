@@ -38,7 +38,6 @@ public class PreviewToolTests : IDisposable
         Assert.Equal(";", json["dialect"]!["delimiter"]!.GetValue<string>());
         Assert.False(json["rowsCapped"]!.GetValue<bool>());
         Assert.False(json["more"]!.GetValue<bool>());
-        Assert.Null(json["error"]);
         Assert.Null(json["omitted"]);
     }
 

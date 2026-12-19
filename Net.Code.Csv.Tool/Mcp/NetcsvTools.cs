@@ -37,7 +37,7 @@ public static class NetcsvTools
         [Description(EncodingDescription)] string? encoding = null,
         [Description(MaxRowsDescription)] int? maxRows = null,
         CancellationToken cancellationToken = default)
-        => ToolCall.RunAsync(server, policy, logger, path, cancellationToken, file =>
+        => ToolCall.RunAsync(server, policy, logger, path, cancellationToken, (file, _) =>
         {
             var result = InspectCommand.Run(new InspectRequest(file, Overrides(maxRows, delimiter, hasHeaders, encoding)));
             return ToolResults.Success(
@@ -65,7 +65,7 @@ public static class NetcsvTools
         [Description(EncodingDescription)] string? encoding = null,
         [Description(MaxRowsDescription)] int? maxRows = null,
         CancellationToken cancellationToken = default)
-        => ToolCall.RunAsync(server, policy, logger, path, cancellationToken, file =>
+        => ToolCall.RunAsync(server, policy, logger, path, cancellationToken, (file, _) =>
         {
             var request = new SchemaRequest(file, Overrides(maxRows, delimiter, hasHeaders, encoding), csharpTypeName, @namespace);
             var result = SchemaCommand.Run(request);
@@ -102,7 +102,7 @@ public static class NetcsvTools
         [Description(HasHeadersDescription)] bool? hasHeaders = null,
         [Description(EncodingDescription)] string? encoding = null,
         CancellationToken cancellationToken = default)
-        => ToolCall.RunAsync(server, policy, logger, path, cancellationToken, file =>
+        => ToolCall.RunAsync(server, policy, logger, path, cancellationToken, (file, _) =>
         {
             var preview = PreviewCommand.Run(new PreviewRequest(file, Overrides(null, delimiter, hasHeaders, encoding), offset, rows));
             var json = JsonNode.Parse(NetcsvJson.Serialize(preview, NetcsvJson.Context.PreviewJson))!.AsObject();
@@ -125,7 +125,6 @@ public static class NetcsvTools
             text += $" The request for {Count(json, "rowsRequested")} rows was capped at {PreviewCommand.MaxRows}.";
         }
         if (json["more"]!.GetValue<bool>()) text += " The file has more rows.";
-        if (json["error"] is JsonObject error) text += $" The preview stopped at line {error["line"]}, which cannot be parsed.";
         return text;
     }
 

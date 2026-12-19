@@ -66,7 +66,8 @@ changing the count, which would change the error line numbers too.
 
 **Preview reading.** `csv_preview` inspects the file (the same sample as `csv_inspect`) and reads it with the detected
 dialect and `CsvBehaviour.Default` with `MissingFieldAction.ReplaceByNull`, so a short row shows nulls instead of
-ending the preview. A `MalformedCsvException` ends the preview with the line and a message of the server's own.
+ending the preview. With that setting none of the malformed inputs tried (stray and unclosed quotes, extra fields)
+makes the reader throw; should it throw `MalformedCsvException`, the call fails with the line number only.
 
 **SDK 2.5.0, as built.** Tools are static methods with `[McpServerTool(ReadOnly = true, Idempotent = true,
 Destructive = false, OpenWorld = false)]`, registered with `WithTools(IEnumerable<Type>)` on a host from

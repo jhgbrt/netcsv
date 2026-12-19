@@ -45,7 +45,6 @@ public static class PreviewCommand
         var inspection = InspectCommand.Run(new InspectRequest(request.Path, request.Overrides)).Inspection;
         var rows = new List<PreviewRowJson>();
         var more = false;
-        PreviewErrorJson? error = null;
         using (var reader = InputFile.Read(request.Path, path => ReadCsv.FromFile(inspection.Dialect, path, behaviour: Behaviour)))
         {
             try
@@ -64,8 +63,9 @@ public static class PreviewCommand
             }
             catch (MalformedCsvException e)
             {
-                // The exception's message holds raw file content; the result keeps it out of server text.
-                error = new PreviewErrorJson(e.LineNumber, $"The line cannot be parsed (field {e.FieldNumber}); the preview stops before it.");
+                // With missing fields replaced by null the reader does not throw this for any input tried; should it,
+                // the message leaves out the exception's own, which quotes raw file content.
+                throw new NetcsvException($"Line {e.LineNumber} cannot be parsed (field {e.FieldNumber}).", e);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -80,8 +80,7 @@ public static class PreviewCommand
             request.Rows,
             request.Rows > MaxRows,
             rows,
-            more,
-            error);
+            more);
     }
 
     private static PreviewRowJson ReadRow(IDataReader reader)

@@ -33,8 +33,7 @@ For a file `orders.csv` with the content `Name;Amount`, `Jan;1.234,56`, `Piet;12
     { "line": 2, "values": ["Jan", "1.234,56"], "truncated": [] },
     { "line": 3, "values": ["Piet", "12,00"], "truncated": [] }
   ],
-  "more": false,
-  "error": null
+  "more": false
 }
 ```
 
@@ -47,7 +46,6 @@ For a file `orders.csv` with the content `Name;Amount`, `Jan;1.234,56`, `Piet;12
 | `rows[].values` | The fields as text. A field missing from a short row is `null`. |
 | `rows[].truncated` | The indexes of the values that were longer than 200 characters and were cut to 200. |
 | `more` | `true` when the file has rows after the last one returned. |
-| `error` | `null`, or the `line` and a `message` when a line cannot be parsed; the preview stops before it. |
 
 ## Results
 

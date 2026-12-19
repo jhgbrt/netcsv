@@ -10,7 +10,8 @@ internal static class ToolCall
 {
     /// <summary>
     /// Check <paramref name="path"/> against the policy (narrowed to the client's roots, if the client has any) and run
-    /// <paramref name="work"/> on the canonical path. The file is not opened when the path is refused.
+    /// <paramref name="work"/> on the canonical path. The file is not opened when the path is refused. <paramref name="work"/>
+    /// also gets the narrowed policy, to resolve any other path the tool reads (such as a contract file).
     /// </summary>
     public static async Task<CallToolResult> RunAsync(
         McpServer server,
@@ -18,13 +19,13 @@ internal static class ToolCall
         ILogger logger,
         string path,
         CancellationToken cancellationToken,
-        Func<string, CallToolResult> work)
+        Func<string, RootPolicy, CallToolResult> work)
     {
         try
         {
             var effective = await NarrowToClientRootsAsync(server, policy, logger, cancellationToken);
             var file = effective.Resolve(path);
-            return await Task.Run(() => work(file), cancellationToken);
+            return await Task.Run(() => work(file, effective), cancellationToken);
         }
         catch (NetcsvException e)
         {
