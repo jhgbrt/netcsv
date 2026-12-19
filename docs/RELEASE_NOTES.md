@@ -8,6 +8,7 @@ Net.Code.Csv follows semantic versioning: a minor or patch version does not brea
 
 - **Inspecting an unknown file.** `CsvInspector.InspectFile`, `InspectStream` and `InspectString` read the start of the input and report the delimiter, header, encoding, decimal and group separators, date formats and column types, each with a confidence, plus the lines that do not fit. `ToString()` gives a short text report. See [Inspecting an unknown file](INSPECTING.md).
 - **`CsvDialect`** holds a delimiter, quote, header setting, encoding and culture. Every `ReadCsv` method has a new overload that takes one as its first argument, such as `ReadCsv.FromString<T>(dialect, input)`, so a detected dialect can be read back directly.
+- **From inspection to a schema or a record.** `CsvInspection.ToSchema()` returns a `CsvSchema` with the detected types, nullability and date formats; `CsvInspection.ToCSharp(typeName, namespace)` returns the source of a C# record for the columns, with `[Column]` and `[CsvFormat]` where needed and `// check:` comments on uncertain choices. `CsvColumnProfile.FirstNonFittingLine` gives the line of the first value that does not fit a column's type. See [From inspection to a record](INSPECTING.md#from-inspection-to-a-record).
 
 ## 6.1.0
 

@@ -4,6 +4,8 @@ A schema tells a data reader the name and type of each column. Without one, ever
 
 You do not need a schema to [read into your own types](TYPED_READING.md): the generic `ReadCsv` methods build one from the type. A schema is for the data reader, and for files with [more than one result set](MULTIPLE_RESULT_SETS.md).
 
+For a file you do not know yet, [inspect it](INSPECTING.md#from-inspection-to-a-record) and take the schema from the inspection with `ToSchema()`, or have it write a record with `ToCSharp`.
+
 ## A schema from a type
 
 `Schema.From<T>()` builds the schema from the public properties of `T`, with the same rules as typed reading: the property names (or `[Column]` names), their types, and their `[CsvFormat]` formats.

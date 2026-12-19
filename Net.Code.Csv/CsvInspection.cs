@@ -73,6 +73,12 @@ public sealed record CsvColumnProfile
     /// <summary>The number of non-empty values that do not fit <see cref="Type"/>.</summary>
     public int NonFittingCount { get; init; }
 
+    /// <summary>
+    /// The line, counting from 1, of the first non-empty value that does not fit <see cref="Type"/>; null when all
+    /// values fit. Unlike <see cref="CsvInspection.Anomalies"/>, this is not limited to the first 20 problems.
+    /// </summary>
+    public long? FirstNonFittingLine { get; init; }
+
     /// <summary>Up to three distinct non-empty values, in the order they appear.</summary>
     public IReadOnlyList<string> Examples { get; init; } = [];
 }
@@ -155,6 +161,22 @@ public sealed class CsvInspection
     public long? EstimatedRows { get; internal set; }
 
     internal CultureInfo Culture => Dialect.Culture ?? CultureInfo.InvariantCulture;
+
+    /// <summary>
+    /// A schema with one column per inspected column, in file order: the inferred type, null allowed when empty values
+    /// were seen, the detected date format, and the culture of <see cref="Dialect"/>. Read the input with it and
+    /// <see cref="Dialect"/>, for example <c>ReadCsv.FromString(inspection.Dialect, input, inspection.ToSchema())</c>.
+    /// </summary>
+    public CsvSchema ToSchema() => SchemaExport.ToSchema(this);
+
+    /// <summary>
+    /// The C# source of a positional record with one property per column, to review and add to a project. Reading the
+    /// input with it and <see cref="Dialect"/> gives the same values as reading with <see cref="ToSchema"/>. Choices
+    /// made with low confidence are marked with a <c>// check:</c> comment.
+    /// </summary>
+    /// <param name="typeName">The name of the record.</param>
+    /// <param name="namespace">The namespace, declared file-scoped; null or empty for none.</param>
+    public string ToCSharp(string typeName, string @namespace = null) => SchemaExport.ToCSharp(this, typeName, @namespace);
 
     /// <summary>A short plain-text report of the inspection.</summary>
     public override string ToString() => InspectionReport.Write(this);
