@@ -24,7 +24,8 @@ sample files from the repository.
 - **THEN** the playground loads the rows up to the limit and says that the rest is not shown
 
 ### Requirement: Inspection with overrides
-The playground SHALL show the dialect detected by `CsvInspector` with the confidence of each part, and SHALL read the
+The playground SHALL show the dialect detected by `CsvInspector` with the confidence of the delimiter, the header
+setting, the encoding and the number format (the inspector does not detect the quote character), and SHALL read the
 file again when the user changes the delimiter, quote, header setting, encoding or decimal separator.
 
 #### Scenario: Low confidence shown
@@ -91,7 +92,7 @@ dialect, a C# record as `CsvInspection.ToCSharp` writes it, and the rows that pa
 
 #### Scenario: Export filtered rows
 - **WHEN** a filter leaves 12 of 100 rows and the user exports CSV
-- **THEN** the file has the header and those 12 rows, in the current sort order, with the detected dialect
+- **THEN** the file has the header and those 12 rows, in the current sort order, with the dialect the file is read with
 
 ### Requirement: Share links
 The playground SHALL keep its state in the address: `?sample=<name>` for an unchanged sample, or the pasted text

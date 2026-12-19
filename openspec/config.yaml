@@ -8,6 +8,9 @@ context: |
   against Csv/ParserV2Golden.txt and DocumentationSnippetTests, which compile and run the C# blocks in docs/.
   The netcsv .NET tool (Net.Code.Csv.Tool, net10.0, System.CommandLine, tests in Net.Code.Csv.Tool.Tests) calls the
   library's public API only; its command logic is independent of the argument parser so that other surfaces can reuse it.
+  The schema contract and its mapping live in Net.Code.Csv.Contract (net10.0), shared by the tool and the playground.
+  The playground (Net.Code.Csv.Playground, Blazor WebAssembly, net10.0) runs the library in the browser and is published
+  with the docs site under /playground/; its logic is in plain classes tested in Net.Code.Csv.Tests.Unit/Playground.
   Benchmarks: CsvTest (BenchmarkDotNet). Docs site built from docs/ by Net.Code.Csv.Site; navigation in docs/site.json.
   Rules: see AGENTS.md. Earlier design notes are in docs/design/ (history, read only; new decisions are OpenSpec changes).
 

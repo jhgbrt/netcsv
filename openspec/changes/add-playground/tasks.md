@@ -1,6 +1,6 @@
 ## 1. Spike
 
-- [ ] 1.1 Create `Net.Code.Csv.Playground` as in graph and netpdf (csproj settings, Program.cs, App.razor with the site
+- [x] 1.1 Create `Net.Code.Csv.Playground` as in graph and netpdf (csproj settings, Program.cs, App.razor with the site
       header, wwwroot with base href `./`); read a sample with `CsvInspector` and a schema data reader in the browser;
       check code-page encodings, trimming and the download size; record findings in design.md
 - [x] 1.2 Decide how the contract mapping is shared with the tool (shared project or linked files), and do it
@@ -23,9 +23,9 @@
 
 ## 4. Publish
 
-- [ ] 4.1 `optionalFolders` in `Net.Code.Csv.Site` (from the sibling site builders); `docs/site.json` Playground tab
-- [ ] 4.2 `pages.yml`: publish the app into `_site/playground`, build the docs with `--keep playground`
-- [ ] 4.3 Docs page on the playground, listed in `docs/site.json` and `docs/README.md`; link from the overview
+- [x] 4.1 `optionalFolders` in `Net.Code.Csv.Site` (from the sibling site builders); `docs/site.json` Playground tab
+- [x] 4.2 `pages.yml`: publish the app into `_site/playground`, build the docs with `--keep playground`
+- [x] 4.3 Docs page on the playground, listed in `docs/site.json` and `docs/README.md`; link from the overview
 - [ ] 4.4 Manual check in a browser: every spec scenario, a 500 000-row file, and that opening a file makes no network
       request (browser developer tools)
 

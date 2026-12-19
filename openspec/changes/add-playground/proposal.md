@@ -35,11 +35,14 @@ Non-goals: editing cells; formulas; charts; files on a server or in the cloud; s
 ## Impact
 
 - New project `Net.Code.Csv.Playground` (Blazor WebAssembly, net10.0), built like the playgrounds of the sibling
-  repositories `graph` and `netpdf`: `Microsoft.AspNetCore.Components.WebAssembly` and `.Gateway` 11.0.1 (MIT), no
-  component libraries; tests in `Net.Code.Csv.Tests.Unit/Playground/`.
-- Reuses the library's public API and the tool's contract mapping (`SchemaContractMapping`), which has to become
-  usable without System.CommandLine, the MCP SDK and hosting.
+  repositories `graph` and `netpdf`: `Microsoft.AspNetCore.Components.WebAssembly` and `.WebAssembly.DevServer` 10.0.16
+  (MIT; the siblings' 11.0.1 packages and `.Gateway` need net11.0), no component libraries; tests in
+  `Net.Code.Csv.Tests.Unit/Playground/`.
+- Reuses the library's public API and the tool's contract mapping (`SchemaContractMapping`), which moves with the
+  contract into a small shared library, `Net.Code.Csv.Contract`, so that it is usable without System.CommandLine, the
+  MCP SDK and hosting. The tool's behaviour and output do not change; its package carries the new assembly.
 - `.github/workflows/pages.yml` publishes the app into `_site/playground/` and builds the docs with
-  `--keep playground`; `docs/site.json` gets a Playground tab; `Net.Code.Csv.Site` gets the `optionalFolders` setting
-  from the sibling site builders so links into the playground are checked.
+  `--keep playground`; `docs/site.json` gets a Playground tab and `"optionalFolders": ["playground"]`, which
+  `Net.Code.Csv.Site` already supports (ported with the site from the sibling site builders), so links into the
+  playground are checked.
 - Docs: a short page on the playground, linked from the overview.

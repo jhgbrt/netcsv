@@ -3,11 +3,13 @@
 ## Project Structure & Module Organization
 - `Net.Code.Csv/`: Core library (targets `netstandard2.1`); public entry points in `ReadCsv.cs` and `WriteCsv.cs`; internal engines under `Impl/` (parser, state machine, layout).
 - `Net.Code.Csv.Tests.Unit/`: xUnit tests targeting `net10.0`; sample inputs under `SampleFiles/`.
-- `Net.Code.Csv.Tool/`: the `netcsv` .NET tool (`net10.0`, package `Net.Code.Csv.Tool`); command logic in `Commands/` and the schema contract in `Contract/`, independent of System.CommandLine, which is used only in `Cli/`. Tests in `Net.Code.Csv.Tool.Tests/` run the commands in-process.
+- `Net.Code.Csv.Tool/`: the `netcsv` .NET tool (`net10.0`, package `Net.Code.Csv.Tool`); command logic in `Commands/`, independent of System.CommandLine, which is used only in `Cli/`. Tests in `Net.Code.Csv.Tool.Tests/` run the commands in-process.
+- `Net.Code.Csv.Contract/`: the schema contract (`Contract/`), its JSON context and the helpers it needs (`net10.0`, not packable; namespaces `Net.Code.Csv.Tool.*`), shared by the tool and the playground; the tool package carries the assembly.
+- `Net.Code.Csv.Playground/`: the Blazor WebAssembly playground (`net10.0`, not packable), published by `pages.yml` into the site under `/playground/`; logic in plain classes (`CsvPlayground.cs` and its helpers), tested in `Net.Code.Csv.Tests.Unit/Playground/`; page in `App.razor`, styles and the few browser calls under `wwwroot/`. Run it on the published site (it uses the site stylesheet `../assets/site.css`).
 - `Version.props`: the one version number of the library and the tool.
 - `RELEASING.md`: how a release is made, and the one-time nuget.org setup for the tool.
 - `CsvTest/`: Small console app/benchmarks using the library; run locally for manual checks and benchmarks.
-- `.github/workflows/`: CI for build, tests, and publishing; `pages.yml` publishes the documentation site.
+- `.github/workflows/`: CI for build, tests, and publishing; `pages.yml` publishes the documentation site and the playground.
 - `docs/`: Source of the documentation site (https://jhgbrt.github.io/netcsv/). `docs/site.json` sets the navigation; every page must be listed there or match an `unlisted` pattern.
 - `Net.Code.Csv.Site/`: Builds the site from `docs/` (Markdig, theme under `Theme/`); fails on broken links and unlisted pages. Ported from the sibling `graph` repository.
 - `docs/design/`: Historical design notes (specs written during the span/parser rework); not kept in sync with the code. Published but not in the navigation. Frozen: don't add to it; new decisions are OpenSpec changes.
@@ -34,7 +36,7 @@
   `dotnet test -c Release`
 - Sample run: `dotnet run --project CsvTest -c Release` (uses `CsvTest/test.csv`).
 - Pack (NuGet): `dotnet pack Net.Code.Csv -c Release -o ./artifacts` and `dotnet pack Net.Code.Csv.Tool -c Release -o ./artifacts`.
-- Docs site: `dotnet run --project Net.Code.Csv.Site -c Release -- docs _site`, then serve `_site` over HTTP (e.g. `python -m http.server -d _site`).
+- Docs site: `dotnet run --project Net.Code.Csv.Site -c Release -- docs _site`, then serve `_site` over HTTP (e.g. `python -m http.server -d _site`). With the playground: first `dotnet publish Net.Code.Csv.Playground -c Release -o <tmp>` and copy `<tmp>/wwwroot` to `_site/playground`, then build the docs with `--keep playground`.
 - Docs examples: `DocumentationSnippetTests` compiles every ```` ```csharp ```` block in `docs/` and runs those that state their output in `// ...` comments; mark a block ```` ```csharp fragment ```` to skip it.
 
 ## Coding Style & Naming Conventions
