@@ -38,7 +38,8 @@
         { "path": "SCHEMAS.md", "title": "Schemas" },
         { "path": "CUSTOM_TYPES.md", "title": "Custom types" },
         { "path": "MULTIPLE_RESULT_SETS.md", "title": "Multiple result sets" },
-        { "path": "ERRORS.md", "title": "Errors" }
+        { "path": "ERRORS.md", "title": "Errors" },
+        { "path": "REPORTS.md", "title": "Read reports" }
       ]
     },
     {

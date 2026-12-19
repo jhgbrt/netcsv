@@ -30,7 +30,12 @@ where the source equals the output of `netcsv schema --csharp`.
 
 #### Scenario: Validate with an inline contract
 - **WHEN** `csv_validate` is called on `Id,Age\n1,42\n2,abc\n3,7\n` with an inline contract where `Age` is Int32
-- **THEN** the result reports rows read 2, rejected 1, column `Age`, line 3, value `abc`
+- **THEN** the result reports rows read 2, rejected 1, column `Age`, line 3, value `abc`, and equals the JSON printed
+  by `netcsv validate --json` with the same contract
+
+#### Scenario: Contract path outside the roots
+- **WHEN** `csv_validate` is called with a `schemaPath` outside the roots
+- **THEN** the call fails with an error naming the allowed roots, and the contract file is not opened
 
 ### Requirement: Preview parsed rows
 `csv_preview` SHALL return parsed rows as arrays of field values, starting at a zero-based data row `offset`

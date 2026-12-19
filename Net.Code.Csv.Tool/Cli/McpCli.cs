@@ -17,7 +17,7 @@ internal static class McpCli
         };
 
         var command = new Command("mcp", "Run an MCP server for agents on standard input and output (read-only tools: " +
-            "csv_inspect, csv_schema, csv_preview).")
+            "csv_inspect, csv_schema, csv_validate, csv_preview).")
         {
             roots,
         };

@@ -21,6 +21,7 @@ The Net.Code.Csv documentation, published at [jhgbrt.github.io/netcsv](https://j
 - [Custom types](CUSTOM_TYPES.md): enums and your own types through `TypeConverter`.
 - [Multiple result sets](MULTIPLE_RESULT_SETS.md): several tables in one file.
 - [Errors](ERRORS.md): what is thrown when, and how to read past bad lines.
+- [Read reports](REPORTS.md): rows read and rejected, column ranges, and skipping invalid rows.
 
 ## Reference
 

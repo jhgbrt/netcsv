@@ -67,15 +67,37 @@ as a no-op would suggest a second format; it is a usage error (exit code 2).
 that both assemblies carry it. The tool's informational version has no commit suffix, so `netcsv --version` prints
 the package version.
 
-**Exit codes 0 / 1 / 2.** 0: ran and found nothing wrong; 1: ran and found rejected rows (validate only); 2: could not
+**Exit codes 0 / 1 / 2.** 0: ran and found nothing wrong; 1: ran and found that the file does not fit its contract
+(validate only: rows rejected, or empty values in a column that is not nullable); 2: could not
 run. This lets `netcsv validate` gate a pipeline step.
 
 **Text output by default, `--json` for machines.** The text form is the same `ToString()` the library produces, so
-the CLI adds no second wording to keep in step. The JSON form serialises the result types with System.Text.Json source
+the CLI adds no second wording to keep in step; `validate` adds only its section on empty values (see below). The JSON form serialises the result types with System.Text.Json source
 generation (trimming-safe, no reflection).
 
 **No effect on reading.** The tool calls the library's public API only: no change to the hot path, streaming or the
-golden file. `validate` streams the file; it never holds more than the current row.
+golden file. `validate` streams the file: memory holds the current row, the column statistics and the rejection groups
+(at most three per column, five line numbers each), however long the file is.
+
+**`validate` reads as a consumer would, and checks what the reader does not.** `ValidateCommand` takes a request
+(`ValidateRequest`: the file, a contract path or an in-memory contract for the MCP server, and the `--delimiter` and
+`--encoding` overrides) and reads with `CsvBehaviour.Default` plus `InvalidRowAction.Skip` and a `CsvReadReport`. Three
+gaps of the reader are closed in the tool, without a library change:
+- The reader matches schema columns to the header by name but falls back to the column position for a name it does not
+  find, which would read the wrong field silently. `validate` reads the header line first and refuses (exit 2) a
+  contract column that is not in it. Reordered and extra columns are allowed; they are read correctly by name.
+- An empty field is read as null whatever the column's `nullable`. `validate` counts empty values in columns that are
+  not nullable from the report's column statistics, lists them per column (no line numbers: the report keeps none for
+  rows it accepts) and exits with 1. Rejecting those rows would need a library change.
+- `OverflowException` is not a conversion error, so `Skip` does not skip it (`add-read-report`) and the read stops.
+  `validate` exits with 2 and names the column (found by converting the row's fields again) and the data row. The line
+  number is internal to the reader. A later library change can turn overflow into a rejection; then `validate` reports
+  it like any other conversion error.
+
+The text output is the report's `ToString()`, plus a section for the empty values when there are any. The JSON output
+(`ValidationJson`) writes reasons as fixed words (`missingField`, `malformedQuote`, `conversion`), types by contract
+name, minimum and maximum as invariant strings (the source generator cannot serialise `object`), and cuts a rejected
+value at 100 characters. It holds no path or time, so the MCP tool `csv_validate` returns the same JSON.
 
 ## Risks / Trade-offs
 

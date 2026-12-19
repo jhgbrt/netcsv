@@ -52,6 +52,9 @@ internal static class TypedLineActivator<T>
     {
         public T Read(CsvLineSlice line) => activator(line, converter, columns);
 
+        /// <summary>The properties read, with their columns and positions in the line.</summary>
+        public PropertyMapping[] Mappings => mappings;
+
         /// <summary>
         /// Called after <see cref="Read"/> threw <paramref name="error"/> for <paramref name="line"/>: converts the fields
         /// again one by one, in the order the activator does, and describes the first one that fails. Returns null when

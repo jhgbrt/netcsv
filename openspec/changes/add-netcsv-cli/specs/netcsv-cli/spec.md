@@ -45,8 +45,13 @@ naming the problem. A dialect property that is left out SHALL take the `CsvDiale
 
 ### Requirement: Validate command
 `netcsv validate <file> --schema <contract>` SHALL read the whole file with the contract's dialect and columns,
-skipping and recording invalid rows, print the read report, and exit with code 0 when no row was rejected and 1 when
-at least one was.
+skipping and recording invalid rows, print the read report, and exit with code 0 when the file fits the contract and 1
+when it does not: when at least one row was rejected, or when a column that is not nullable in the contract had an
+empty value (such rows are read, not rejected, and counted per column). With `--json` it SHALL print the result as one
+JSON object with `valid`, `rowsRead`, `rowsRejected`, `completed`, `rejections`, `emptyValues` and `columns`, the same
+for the same file and contract on every run. Columns SHALL be matched to the header by name; a contract column missing
+from the header SHALL exit with code 2. A value out of range for its column type, which the library does not skip,
+SHALL exit with code 2 and a message naming the column and the data row. The file SHALL be streamed, not loaded.
 
 #### Scenario: Clean file
 - **WHEN** a file that matches its contract is validated
@@ -56,6 +61,28 @@ at least one was.
 - **WHEN** `Id,Age\n1,42\n2,abc\n3,7\n` is validated against a contract with `Age` as Int32
 - **THEN** the report shows rows read 2, rejected 1, column `Age`, line 3, value `abc`, and the exit code is 1
 
+#### Scenario: JSON output
+- **WHEN** the same file is validated with `--json`
+- **THEN** standard output is one JSON object with `valid` false, `rowsRead` 2, `rowsRejected` 1 and one rejection with
+  `reason` `conversion`, `column` `Age`, `lines` `[3]` and `value` `abc`, and a second run prints the same text
+
+#### Scenario: Decimal commas
+- **WHEN** `Name;Amount\nJan;1.234,56\nPiet;12,00\n` is validated against a contract with delimiter `;`, decimal
+  separator `,`, group separator `.` and `Amount` as Decimal
+- **THEN** the exit code is 0 and column `Amount` has min `12.00` and max `1234.56`
+
+#### Scenario: Empty value in a column that is not nullable
+- **WHEN** `Id,Age\n1,\n2,7\n3,\n` is validated against a contract with `Age` as Int32, not nullable
+- **THEN** the report shows rows read 3, rejected 0, and column `Age` with 2 empty values, and the exit code is 1
+
+#### Scenario: Column missing from the header
+- **WHEN** `Id,Years\n1,42\n` is validated against a contract with columns `Id` and `Age`
+- **THEN** the exit code is 2 and standard error names column `Age`
+
+#### Scenario: Value out of range
+- **WHEN** `Id,Age\n1,42\n2,99999999999\n` is validated against a contract with `Age` as Int32
+- **THEN** the exit code is 2 and standard error names column `Age`, type `Int32` and data row 2
+
 ### Requirement: Overrides
 `--delimiter`, `--encoding`, `--has-headers` and `--max-rows` SHALL override the detected or contracted values for the
 `inspect` and `schema` commands; `validate` SHALL accept `--delimiter` and `--encoding` only to override the contract.
@@ -63,6 +90,14 @@ at least one was.
 #### Scenario: Forced delimiter
 - **WHEN** `netcsv inspect data.csv --delimiter "|"` runs
 - **THEN** the report shows delimiter `|` and its confidence as `given`
+
+#### Scenario: Contract delimiter overridden
+- **WHEN** `Id;Age\n1;42\n2;7\n` is validated against a contract with delimiter `,` and `--delimiter ";"`
+- **THEN** the exit code is 0; without the option the exit code is 2 because the header has no column `Age`
+
+#### Scenario: Detection option on validate
+- **WHEN** `netcsv validate data.csv --schema s.json --max-rows 10` runs
+- **THEN** the exit code is 2 and standard error names `--max-rows`
 
 ### Requirement: Errors and exit codes
 Usage errors, unreadable files and invalid contracts SHALL exit with code 2 and write a one-line message to standard

@@ -36,4 +36,5 @@ public static class NetcsvJson
 [JsonSerializable(typeof(SchemaContract))]
 [JsonSerializable(typeof(InspectionJson))]
 [JsonSerializable(typeof(PreviewJson))]
+[JsonSerializable(typeof(ValidationJson))]
 public sealed partial class NetcsvJsonContext : JsonSerializerContext;

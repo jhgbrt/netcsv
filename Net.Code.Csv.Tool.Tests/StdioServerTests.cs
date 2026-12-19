@@ -60,7 +60,7 @@ public class StdioServerTests : IDisposable
             var call = await Request(3, "tools/call", new { name = "csv_inspect", arguments = new { path = "orders.csv" } });
 
             Assert.Equal("netcsv", initialize["result"]!["serverInfo"]!["name"]!.GetValue<string>());
-            Assert.Equal(3, list["result"]!["tools"]!.AsArray().Count);
+            Assert.Equal(4, list["result"]!["tools"]!.AsArray().Count);
             Assert.Equal(";", call["result"]!["structuredContent"]!["dialect"]!["delimiter"]!.GetValue<string>());
 
             // Every line on standard output is a JSON-RPC message.

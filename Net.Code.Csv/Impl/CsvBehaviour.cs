@@ -34,6 +34,13 @@ public record CsvBehaviour(
     internal bool StrictMode { get; init; }
 
     /// <summary>
+    /// What to do with a line that fails to parse or a row with a field that fails to convert: throw (the default) or
+    /// skip it. Pass a <see cref="CsvReadReport"/> to the read to see the rows skipped.
+    /// </summary>
+    /// <remarks>An init-only property rather than a constructor parameter, so the constructor stays as it was.</remarks>
+    public InvalidRowAction InvalidRowAction { get; init; }
+
+    /// <summary>
     /// The default behaviour of the Csv parser: trim unquoted fields,
     /// throw exception when a line contains too little fields, 
     /// skip empty lines and ignore quotes inside quoted fields.

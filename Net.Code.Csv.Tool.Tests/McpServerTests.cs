@@ -8,17 +8,14 @@ public class McpServerTests : IDisposable
     private readonly TempFolder _folder = new();
     public void Dispose() => _folder.Dispose();
 
-    // The tools of this part of add-mcp-server; csv_validate follows with add-read-report.
-    private static readonly string[] ToolNames = ["csv_inspect", "csv_preview", "csv_schema"];
-
     [Fact]
-    public async Task ListTools_ReturnsTheReadOnlyTools()
+    public async Task ListTools_ReturnsFourReadOnlyTools()
     {
         await using var mcp = await McpHarness.StartAsync(_folder.Path);
 
         var tools = await mcp.Client.ListToolsAsync();
 
-        Assert.Equal(ToolNames, tools.Select(t => t.Name).Order());
+        Assert.Equal(["csv_inspect", "csv_preview", "csv_schema", "csv_validate"], tools.Select(t => t.Name).Order());
         foreach (var tool in tools.Select(t => t.ProtocolTool))
         {
             Assert.NotNull(tool.Annotations);
@@ -28,17 +25,6 @@ public class McpServerTests : IDisposable
             Assert.False(tool.Annotations.DestructiveHint);
             Assert.False(string.IsNullOrWhiteSpace(tool.Description));
         }
-    }
-
-    [Fact(Skip = "csv_validate needs 'netcsv validate', which needs add-read-report; it is added in the next part of add-mcp-server.")]
-    public async Task ListTools_ReturnsFourReadOnlyTools()
-    {
-        await using var mcp = await McpHarness.StartAsync(_folder.Path);
-
-        var tools = await mcp.Client.ListToolsAsync();
-
-        Assert.Equal(["csv_inspect", "csv_preview", "csv_schema", "csv_validate"], tools.Select(t => t.Name).Order());
-        Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint));
     }
 
     [Fact]

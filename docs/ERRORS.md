@@ -104,4 +104,6 @@ To read what you can instead of stopping at the first problem, relax the behavio
 - `missingFieldAction: MissingFieldAction.ReplaceByNull` (or `ReplaceByEmpty`) fills short lines.
 - `quotesInsideQuotedFieldAction: QuotesInsideQuotedFieldAction.Ignore` (the default) keeps stray quotes as text; `AdvanceToNextLine` skips such lines.
 
-A field that does not convert still throws `CsvConversionException`, because the reader cannot invent a value. Read such a column as `string` and convert it yourself.
+- `InvalidRowAction.Skip` leaves out every line that would throw `MalformedCsvException` or `CsvConversionException`, and a [read report](REPORTS.md) says which lines it left out and why.
+
+Without `Skip`, a field that does not convert still throws `CsvConversionException`, because the reader cannot invent a value. To keep such rows, read the column as `string` and convert it yourself.

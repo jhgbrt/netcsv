@@ -4,8 +4,7 @@
       `Net.Code.Csv.Tool`; add the `mcp` command with stdio transport and logging to standard error; test
       `StdioServerTests` (only protocol messages on standard output, exit when input closes)
 - [x] 1.2 In-memory MCP client test harness in `Net.Code.Csv.Tool.Tests` (`McpHarness`); test
-      `McpServerTests.ListTools_ReturnsTheReadOnlyTools` for the three tools of part 1. The spec's four-tools test,
-      `McpServerTests.ListTools_ReturnsFourReadOnlyTools`, is in place but skipped until 3.1b adds `csv_validate`
+      `McpServerTests.ListTools_ReturnsFourReadOnlyTools`
 
 ## 2. Path policy
 
@@ -14,13 +13,8 @@
 
 ## 3. Tools
 
-- [x] 3.1 `csv_inspect` and `csv_schema` calling the CLI command classes; tests that each result equals the CLI's JSON
-      (or C# source) for the same file (`McpServerTests`)
-- [ ] 3.1b `csv_validate` calling the `validate` command class (needs `add-netcsv-cli` task 3.3, which needs
-      `add-read-report`); add it to `NetcsvMcpServer.ToolTypes` (or as a method of `NetcsvTools`); tests that its result
-      equals `netcsv validate --json`, the inline-contract validate scenario, and un-skip
-      `McpServerTests.ListTools_ReturnsFourReadOnlyTools` (and remove the three-tools test); add it to `docs/MCP.md`
-      and the release note
+- [x] 3.1 `csv_inspect`, `csv_schema`, `csv_validate` calling the CLI command classes; tests that each result equals the
+      CLI's JSON for the same file, and the inline-contract validate scenario (`McpServerTests`, `ValidateToolTests`)
 - [x] 3.2 `csv_preview` with offset, row cap and value truncation; tests `PreviewToolTests` (decimal comma, cap at 100,
       truncated value, line numbers); `IDataReader.GetLineNumber()` in the library, tests `LineNumberTests`
 - [x] 3.3 Result size cap with "omitted" notes; test with a 2 000-column file (`OutputLimitTests`)

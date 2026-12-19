@@ -33,8 +33,9 @@ Non-goals:
 
 - Depends on `add-csv-inspect` (the `CsvDialect` overloads) and `add-error-diagnostics` (rejection reasons reuse
   its exception context and hints).
-- Public API: `CsvReadReport`, `CsvRejection`, `CsvColumnStatistics`, `InvalidRowAction`, the `InvalidRowAction`
-  init property on `CsvBehaviour`, new `ReadCsv` overloads (minor version).
-- Code: `Impl/CsvDataReader.cs` (skip loop and per-row hook), typed reading, new `Impl/Reporting/`.
+- Public API: `CsvReadReport`, `CsvRejection`, `CsvRejectionReason`, `CsvColumnStatistics`, `InvalidRowAction`, the
+  `InvalidRowAction` init property on `CsvBehaviour`, new `ReadCsv` overloads (minor version).
+- Code: `Impl/CsvStateMachine.cs`, `Impl/CsvLineSliceBuilder.cs` and `Impl/CsvParser.cs` (skipping at the throw
+  sites), `Impl/CsvDataReader.cs` (skip loop and per-row hook), typed reading, new `Impl/Reporting/`.
 - Docs: new page `docs/REPORTS.md` in the Guide section of `docs/site.json`; `docs/ERRORS.md` links to it;
   RELEASE_NOTES.md.

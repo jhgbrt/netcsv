@@ -88,6 +88,28 @@ public class OutputLimitTests : IDisposable
     }
 
     [Fact]
+    public async Task Validate_2000Columns_LeavesOutColumnStatistics()
+    {
+        var path = Wide(2000);
+        var columns = new JsonArray(Enumerable.Range(0, 2000)
+            .Select(c => (JsonNode)new JsonObject { ["name"] = $"Column_{c}", ["type"] = "String" }).ToArray());
+        var contract = new JsonObject
+        {
+            ["netcsv-schema"] = 1,
+            ["dialect"] = new JsonObject { ["delimiter"] = ",", ["hasHeaders"] = true },
+            ["columns"] = columns,
+        };
+        await using var mcp = await McpHarness.StartAsync(_folder.Path);
+
+        var result = await mcp.CallAsync("csv_validate", new { path, contract });
+
+        var json = result.Structured();
+        Assert.True(TextBytes(result) <= Limit);
+        Assert.True(json["valid"]!.GetValue<bool>());
+        Assert.Equal(2000, json["columns"]!.AsArray().Count + json["omitted"]!["columns"]!.GetValue<int>());
+    }
+
+    [Fact]
     public async Task Preview_ManyLongValues_LeavesOutRows()
     {
         // Three values of 200 characters (after cutting) per row: 100 rows do not fit.

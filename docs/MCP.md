@@ -1,6 +1,6 @@
 # The netcsv MCP server
 
-`netcsv mcp` runs an [MCP](https://modelcontextprotocol.io) server on standard input and output. It gives agents in hosts without a shell, or with a prompt for every command, the same inspection and schema export as the [netcsv command](CLI.md), plus a parsed preview of the rows. The agent gets parsed values instead of raw file text, so it does not have to guess the delimiter or the decimal separator.
+`netcsv mcp` runs an [MCP](https://modelcontextprotocol.io) server on standard input and output. It gives agents in hosts without a shell, or with a prompt for every command, the same inspection, schema export and validation as the [netcsv command](CLI.md), plus a parsed preview of the rows. The agent gets parsed values instead of raw file text, so it does not have to guess the delimiter or the decimal separator.
 
 The server comes with the tool; there is no separate package. [Install the tool](CLI.md#install) first.
 
@@ -12,11 +12,14 @@ All tools only read files. Each is marked read-only, idempotent and closed-world
 | --- | --- |
 | `csv_inspect` | The JSON of [`netcsv inspect --json`](CLI.md#inspect---json): dialect, column types, anomalies. |
 | `csv_schema` | The [schema contract](CLI.md#the-schema-contract) of `netcsv schema`; with `csharpTypeName` (and `namespace`), `{ "csharp": "<source>" }` with the source of `netcsv schema --csharp`. |
+| `csv_validate` | The JSON of [`netcsv validate --json`](CLI.md#validate---json): rows read and rejected, rejections, column statistics, and `valid`. |
 | `csv_preview` | Parsed rows from a zero-based data row `offset` (default 0): `rows` rows (default 20, at most 100). |
 
-Every tool takes `path`, and `delimiter` (one character or `tab`), `hasHeaders` and `encoding` to set values instead of detecting them. `csv_inspect` and `csv_schema` also take `maxRows`, the number of data lines to sample. For the same file and options, `csv_inspect` and `csv_schema` return exactly what the command prints.
+Every tool takes `path`. `csv_inspect`, `csv_schema` and `csv_preview` take `delimiter` (one character or `tab`), `hasHeaders` and `encoding` to set values instead of detecting them; `csv_inspect` and `csv_schema` also take `maxRows`, the number of data lines to sample. For the same file and options, `csv_inspect`, `csv_schema` and `csv_validate` return exactly what the command prints.
 
-A `validate` tool follows with `netcsv validate`.
+### csv_validate
+
+`csv_validate` takes the contract either inline, as `contract` (a JSON object such as the result of `csv_schema`, or a string that holds one), or as a file, as `schemaPath`; the file must lie under a root like the CSV file. `delimiter` and `encoding` replace the contract's values, as `--delimiter` and `--encoding` do for the command. A file that does not fit the contract is not an error: the result has `"valid": false`. A missing or invalid contract, a contract column that is not in the header, and a value out of range for its type are errors, as they are exit code 2 for the command.
 
 ### csv_preview
 
@@ -67,7 +70,7 @@ A tool that cannot run returns an error result with one sentence, the same as th
 | Rows of one preview | 100 (default 20) |
 | Characters of one previewed value | 200 |
 
-A result that would be larger than 32 KiB is shortened, and gets an `omitted` object that says how many items were left out, such as `"omitted": { "columns": 1612 }`; the summary says the same. `csv_inspect` leaves out anomalies first, then columns. `csv_schema` leaves out columns (or, for C#, the last lines); a shortened contract is incomplete and cannot be used to validate a file. `csv_preview` leaves out rows, keeping at least one, then columns. To see the rest, call `csv_preview` again with a higher `offset`, or use the command.
+A result that would be larger than 32 KiB is shortened, and gets an `omitted` object that says how many items were left out, such as `"omitted": { "columns": 1612 }`; the summary says the same. `csv_inspect` leaves out anomalies first, then columns. `csv_schema` leaves out columns (or, for C#, the last lines); a shortened contract is incomplete and cannot be used to validate a file. `csv_validate` leaves out rejection groups, then the columns with empty values, then column statistics; `rowsRead`, `rowsRejected` and `valid` are always complete. `csv_preview` leaves out rows, keeping at least one, then columns. To see the rest, call `csv_preview` again with a higher `offset`, or use the command.
 
 ## Which files the server reads
 

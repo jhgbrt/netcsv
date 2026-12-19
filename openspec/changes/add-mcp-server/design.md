@@ -53,7 +53,8 @@ raw file content. Details go to the log on standard error.
 
 **Shortening.** Sizes are measured as UTF-8 with the default JSON encoder, which escapes non-ASCII characters: an upper
 bound for any client's serialisation. Items are removed from the end of a list by binary search, in a fixed order per
-tool: `csv_inspect` anomalies then columns; `csv_schema` columns, or for C# the last lines; `csv_preview` rows (keeping
+tool: `csv_inspect` anomalies then columns; `csv_schema` columns, or for C# the last lines; `csv_validate` rejection
+groups, then empty-value columns, then column statistics (the counts and `valid` stay); `csv_preview` rows (keeping
 one) then columns. A shortened contract keeps the `omitted` property, which the contract parser refuses as unknown, so
 it cannot be used to validate a file by mistake; the summary says it is incomplete.
 
@@ -63,6 +64,12 @@ comment lines, so the library gets one extension method, `IDataReader.GetLineNum
 existing internal count (the one `CsvConversionException.LineNumber` uses). It adds no work per character or per
 record. That count does not include line breaks inside quoted fields; the accessor documents that rather than
 changing the count, which would change the error line numbers too.
+
+**Validate: contract inline or as a path.** `csv_validate` takes `contract` (a JSON object, or a string holding one,
+since some clients send nested JSON as text) or `schemaPath`. The contract path goes through the same narrowed root
+policy as the CSV path, before `ValidateCommand` opens it. A file that does not fit is a successful call with
+`valid: false`; what the command reports with exit code 2 (bad contract, missing header column, value out of range)
+is a tool error.
 
 **Preview reading.** `csv_preview` inspects the file (the same sample as `csv_inspect`) and reads it with the detected
 dialect and `CsvBehaviour.Default` with `MissingFieldAction.ReplaceByNull`, so a short row shows nulls instead of
