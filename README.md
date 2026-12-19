@@ -90,14 +90,16 @@ Console.Write(report);   // a short text report
 From the shell: netcsv
 ----------------------
 
-The `netcsv` .NET tool runs the inspection from the shell and writes a JSON schema contract or a
-C# record for a file. `--json` gives machine-readable output for scripts and agents:
+The `netcsv` .NET tool runs the inspection from the shell, writes a JSON schema contract or a
+C# record for a file, and validates a file against a contract (exit code 1 when rows do not fit).
+`--json` gives machine-readable output for scripts and agents:
 
 ```sh
 dotnet tool install -g Net.Code.Csv.Tool
 netcsv inspect path/to/file.csv
 netcsv schema path/to/file.csv --out file.schema.json
 netcsv schema path/to/file.csv --csharp Row
+netcsv validate path/to/file.csv --schema file.schema.json
 ```
 
 See [The netcsv command](https://jhgbrt.github.io/netcsv/CLI.html).

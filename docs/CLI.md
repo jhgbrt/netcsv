@@ -1,6 +1,6 @@
 # The netcsv command
 
-`netcsv` is a .NET tool that runs the library's [inspection](INSPECTING.md) and [schema export](INSPECTING.md#from-inspection-to-a-record) from a shell, without writing a program first. Its output is short enough to paste into a conversation, and `--json` gives the same information to scripts and agents.
+`netcsv` is a .NET tool that runs the library's [inspection](INSPECTING.md), [schema export](INSPECTING.md#from-inspection-to-a-record) and [read report](REPORTS.md) from a shell, without writing a program first. Its output is short enough to paste into a conversation, and `--json` gives the same information to scripts and agents.
 
 ## Install
 
@@ -19,7 +19,7 @@ To install it for one repository only, use a tool manifest: `dotnet new tool-man
 | --- | --- |
 | `netcsv inspect <file>` | Detects the dialect, column types and anomalies and prints a report. |
 | `netcsv schema <file>` | Writes a JSON [schema contract](#the-schema-contract), or with `--csharp`, a C# record. |
-| `netcsv validate <file> --schema <contract>` | Not available yet: see [validate](#validate). |
+| `netcsv validate <file> --schema <contract>` | Reads the whole file with a schema contract and reports the rows that do not fit. |
 
 `netcsv --help` and `netcsv <command> --help` list the options.
 
@@ -113,13 +113,45 @@ public record Order(int Id, decimal? Amount, [property: CsvFormat("dd/MM/yyyy")]
 
 ## validate
 
-<!-- validate: documented when the command is added (add-netcsv-cli, task 3.3). -->
+`netcsv validate` reads the whole file with the dialect and the columns of a [schema contract](#the-schema-contract), leaves out the rows that do not fit, and prints a [read report](REPORTS.md). It is the check to run in a pipeline before the data is loaded: the exit code is 0 when the file fits the contract and 1 when it does not.
 
-`netcsv validate <file> --schema <contract>` will read a whole file with a schema contract, report the rows that do not fit, and exit with code 1 when it rejected any. It is not in this version of the tool yet.
+For a file `people.csv` with the content `Id,Name,Age,Joined`, `1,Jan,42,2024-03-01`, `2,Piet,abc,2024-05-17`, `3,Ann,,2025-01-09`, `4,Els,7`, `5,Tom,n/a,2026-13-01`, and a contract `people.schema.json` with `Id`, `Name`, `Age` (`Int32`, not nullable) and `Joined` (`DateTime`, format `yyyy-MM-dd`):
+
+```sh
+netcsv validate people.csv --schema people.schema.json
+```
+
+```text
+rows read 2, rejected 3, end of input reached
+rejections
+  conversion error, column 'Age': 2 rows, lines 3, 6, value 'abc'
+  missing field, column 'Joined': 1 row, line 5, value '4,Els,7'
+columns
+  Id      Int32, 2 non-empty, 0 empty, min 1, max 3
+  Name    String, 2 non-empty, 0 empty, max length 3
+  Age     Int32, 1 non-empty, 1 empty, min 42, max 42
+  Joined  DateTime, 2 non-empty, 0 empty, min 2024-03-01, max 2025-01-09
+empty values in columns that are not nullable
+  column 'Age': 1 row
+```
+
+The exit code is 1. The report up to `columns` is the text of `CsvReadReport.ToString()`, explained under [Read reports](REPORTS.md): rejected rows are grouped by reason and column, each group with its count, its first five line numbers, the first value and, when the library recognises the cause, a hint. A row is counted under the first field that fails, so line 6, where both `Age` and `Joined` are wrong, counts once, for `Age`. The statistics cover the rows read, not the rejected ones.
+
+The last section appears only when a column that is not `nullable` in the contract had empty values: those rows are read (as null), so they are not rejected, but the file does not fit the contract. The line numbers of those rows are not reported.
+
+How the file is read:
+
+- With the contract's dialect; `--delimiter` and `--encoding` replace the contract's delimiter and encoding. The other values come from the contract only.
+- With `InvalidRowAction.Skip` and the default `CsvBehaviour` otherwise: unquoted fields are trimmed, empty lines are skipped and a quote inside a quoted field is kept as text.
+- Columns are matched to the header by name, so their order in the file does not matter and columns that are not in the contract are not checked. A contract column that is not in the header stops the command with exit code 2. Without a header line (`hasHeaders` false), columns are read by position.
+- A value out of range for its type, such as `99999999999` for `Int32`, stops the command with exit code 2 and a message that names the column and the data row: the library does not skip such values yet.
+- The file is streamed. Memory holds the current row, the column statistics and at most three rejection groups per column with five line numbers each, however long the file is.
+
+With `--json`, the command prints one JSON object instead; its shape is described under [validate --json](#validate---json).
 
 ## Options
 
-`inspect` and `schema` take the same options to set values instead of detecting them. A value given here is reported with confidence `given`.
+`inspect` and `schema` take the same options to set values instead of detecting them. A value given here is reported with confidence `given`. `validate` takes only `--delimiter` and `--encoding`, which replace the values of the contract; `--has-headers` and `--max-rows` are usage errors there.
 
 | Option | Value | Default |
 | --- | --- | --- |
@@ -134,9 +166,9 @@ Quote a delimiter that the shell treats as special: `-d ';'` or `-d '|'`.
 
 | Code | Meaning |
 | --- | --- |
-| 0 | The command ran. |
-| 1 | The command ran and rejected rows (`validate` only). |
-| 2 | The command could not run: a usage error, a missing or unreadable file, an invalid option value or an invalid contract. |
+| 0 | The command ran; for `validate`: the file fits the contract. |
+| 1 | `validate` only: the command ran and the file does not fit the contract (rows were rejected, or a column that is not nullable had empty values). |
+| 2 | The command could not run: a usage error, a missing or unreadable file, an invalid option value, an invalid contract, a header without a column of the contract, or (`validate`) a value out of range for its type. |
 
 On exit code 2, standard output is empty and standard error has one line that starts with `netcsv:` and names the problem:
 
@@ -270,3 +302,103 @@ Properties of each column: `index` (from 0), `name` (the header value, or `Colum
 Properties of each anomaly: `kind` (`fieldCount`, `malformedQuote` or `typeMismatch`), `lineNumber` (from 1), `columnIndex` and `columnName` (`null` when the whole line is concerned), `value` (the value concerned, or `null`) and `message`.
 
 The JSON is UTF-8, indented with two spaces, with `\n` line breaks. Text from the file, such as column names and example values, is written as it is; only the characters that JSON requires are escaped.
+
+## validate --json
+
+`netcsv validate --json` prints one JSON object, with the same settings as `inspect --json`. The property names and the values below are kept stable; new properties may be added in later versions. For the `people.csv` example above:
+
+```json
+{
+  "valid": false,
+  "rowsRead": 2,
+  "rowsRejected": 3,
+  "completed": true,
+  "rejections": [
+    {
+      "reason": "conversion",
+      "column": "Age",
+      "count": 2,
+      "lines": [
+        3,
+        6
+      ],
+      "value": "abc",
+      "hint": null
+    },
+    {
+      "reason": "missingField",
+      "column": "Joined",
+      "count": 1,
+      "lines": [
+        5
+      ],
+      "value": "4,Els,7",
+      "hint": null
+    }
+  ],
+  "emptyValues": [
+    {
+      "column": "Age",
+      "count": 1
+    }
+  ],
+  "columns": [
+    {
+      "name": "Id",
+      "type": "Int32",
+      "nullable": false,
+      "nonEmpty": 2,
+      "empty": 0,
+      "min": "1",
+      "max": "3",
+      "maxLength": null
+    },
+    {
+      "name": "Name",
+      "type": "String",
+      "nullable": false,
+      "nonEmpty": 2,
+      "empty": 0,
+      "min": null,
+      "max": null,
+      "maxLength": 3
+    },
+    {
+      "name": "Age",
+      "type": "Int32",
+      "nullable": false,
+      "nonEmpty": 1,
+      "empty": 1,
+      "min": "42",
+      "max": "42",
+      "maxLength": null
+    },
+    {
+      "name": "Joined",
+      "type": "DateTime",
+      "nullable": false,
+      "nonEmpty": 2,
+      "empty": 0,
+      "min": "2024-03-01",
+      "max": "2025-01-09",
+      "maxLength": null
+    }
+  ]
+}
+```
+
+| Property | Value |
+| --- | --- |
+| `valid` | `true` when no row was rejected and no column that is not nullable had an empty value; then the exit code is 0, otherwise 1. |
+| `rowsRead` | The number of data rows read, without the header and the rejected rows. |
+| `rowsRejected` | The number of rows left out. |
+| `completed` | Whether the read reached the end of the file. |
+| `rejections` | One object per reason and column, in the order they were first seen; see below. |
+| `emptyValues` | One object per column that is not `nullable` in the contract but had empty values: `column` and `count` (the number of rows). |
+| `columns` | One object per column of the contract, in contract order; see below. |
+
+Properties of each rejection: `reason` (`missingField`, `malformedQuote` or `conversion`), `column` (the column read, the first missing column, or the column where the parser stopped), `count`, `lines` (the first five line numbers, from 1), `value` (for the first row: the field that did not convert, or the line up to where the parser stopped; cut to 100 characters followed by `...`) and `hint` (a likely cause, or `null`).
+
+Properties of each column: `name`, `type` (a [type name](#the-schema-contract)), `nullable` (as in the contract), `nonEmpty` and `empty` (the number of rows with and without a value), `min` and `max` (for numbers, dates and times: the smallest and largest value as a string in the invariant culture, dates as `yyyy-MM-dd` or `yyyy-MM-dd HH:mm:ss`; otherwise `null`) and `maxLength` (for `String` columns: the length of the longest value; otherwise `null`).
+
+The file path is not part of the output, so the same file and contract give the same JSON wherever they are.

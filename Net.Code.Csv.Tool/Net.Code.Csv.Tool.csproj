@@ -15,7 +15,7 @@
     <FileVersion>$(NetCsvVersion).0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Title>netcsv</Title>
-    <Description>The netcsv command: inspect an unknown CSV file (delimiter, header, encoding, separators, column types, anomalies) and write a JSON schema contract or a C# record for it. Built on Net.Code.Csv.</Description>
+    <Description>The netcsv command: inspect an unknown CSV file (delimiter, header, encoding, separators, column types, anomalies) write a JSON schema contract or a C# record for it, and validate a file against a contract. Built on Net.Code.Csv.</Description>
     <Authors>Jeroen Haegebaert</Authors>
     <Copyright>Copyright 2026 Jeroen Haegebaert</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
