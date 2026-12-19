@@ -172,6 +172,19 @@ public class InspectCommandTests : IDisposable
     }
 
     [Fact]
+    public void Inspect_HasHeadersAlone_MeansTrue()
+    {
+        var path = _folder.File("data.csv", "a,b\nc,d\ne,f\n");
+
+        var before = Netcsv.Run("inspect", "--has-headers", path);
+        var after = Netcsv.Run("inspect", path, "--has-headers");
+
+        Assert.Equal(0, before.ExitCode);
+        Assert.Contains("header     yes (given)", before.Out);
+        Assert.Contains("header     yes (given)", after.Out);
+    }
+
+    [Fact]
     public void Inspect_MaxRows_LimitsTheSample()
     {
         var path = _folder.File("data.csv", "a,b\n1,2\n3,4\n5,6\n");
