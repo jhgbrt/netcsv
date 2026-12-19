@@ -6,10 +6,13 @@
   "repository": "https://github.com/jhgbrt/netcsv",
   "branch": "master",
   "siteUrl": "https://jhgbrt.github.io/netcsv/",
+  // Published separately into _site/playground by pages.yml (the Blazor app); links into it are checked when it is there.
+  "optionalFolders": [ "playground" ],
   "tabs": [
     { "title": "Get started", "section": "start" },
     { "title": "Guide", "section": "guide" },
     { "title": "Reference", "section": "reference" },
+    { "title": "Playground", "url": "playground/" },
     { "title": "NuGet", "url": "https://www.nuget.org/packages/Net.Code.Csv" },
     { "title": "GitHub", "url": "https://github.com/jhgbrt/netcsv" }
   ],
@@ -39,7 +42,8 @@
         { "path": "CUSTOM_TYPES.md", "title": "Custom types" },
         { "path": "MULTIPLE_RESULT_SETS.md", "title": "Multiple result sets" },
         { "path": "ERRORS.md", "title": "Errors" },
-        { "path": "REPORTS.md", "title": "Read reports" }
+        { "path": "REPORTS.md", "title": "Read reports" },
+        { "path": "PLAYGROUND.md", "title": "The playground" }
       ]
     },
     {

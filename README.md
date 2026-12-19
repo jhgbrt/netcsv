@@ -108,6 +108,14 @@ For agents in hosts without a shell, `netcsv mcp` runs the same inspection, sche
 parsed preview of the rows, as read-only MCP tools, limited to the folders given with `--root`. See
 [The netcsv MCP server](https://jhgbrt.github.io/netcsv/MCP.html).
 
+In the browser: the playground
+------------------------------
+
+The [playground](https://jhgbrt.github.io/netcsv/playground/) opens a CSV file in your browser, without uploading it,
+and shows it as a sheet: the detected dialect (editable), a type per column, sorting and filters by typed value, the
+rows that do not fit, and the schema contract, C# record or filtered rows to take away. See
+[The playground](https://jhgbrt.github.io/netcsv/PLAYGROUND.html).
+
 Writing
 -------
 

@@ -1,7 +1,8 @@
 name: Pages
 
-# Builds the documentation site from docs/ with Net.Code.Csv.Site and deploys it to GitHub Pages. The site build fails
-# on any broken link or missing page. Requires Settings > Pages > Source: GitHub Actions.
+# Builds the documentation site from docs/ with Net.Code.Csv.Site, adds the Blazor WebAssembly playground under
+# /playground/, and deploys both to GitHub Pages. The site build fails on any broken link or missing page. Requires
+# Settings > Pages > Source: GitHub Actions.
 on:
   push:
     branches:
@@ -36,8 +37,18 @@ jobs:
       - name: Check the examples in the documentation
         run: dotnet test Net.Code.Csv.Tests.Unit --configuration Release --filter "FullyQualifiedName~DocumentationSnippetTests"
 
+      # The playground's base href is relative ("./"), so it works under /netcsv/playground/ without rewriting.
+      - name: Publish playground
+        run: dotnet publish Net.Code.Csv.Playground --configuration Release --output playground-publish
+
+      - name: Add playground to site
+        run: |
+          mkdir -p _site
+          cp -r playground-publish/wwwroot _site/playground
+
+      # Runs after the playground is in place: the build keeps the playground folder and checks links into it.
       - name: Build documentation
-        run: dotnet run --project Net.Code.Csv.Site --configuration Release -- docs _site
+        run: dotnet run --project Net.Code.Csv.Site --configuration Release -- docs _site --keep playground
 
       - name: Upload site
         uses: actions/upload-pages-artifact@v5

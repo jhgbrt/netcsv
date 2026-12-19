@@ -14,6 +14,7 @@ description: A CSV reader and writer for .NET. Read into an IDataReader or strai
 <div class="actions">
 <a class="button primary large" href="QUICKSTART.html">Get started</a>
 <a class="button large" href="INSTALL.html">Install</a>
+<a class="button large" href="playground/" title="Open a CSV file in your browser and see what the library makes of it">Try the playground</a>
 </div>
 <div class="install code-block"><code>dotnet add package Net.Code.Csv</code><button type="button" class="copy" aria-label="Copy command">Copy</button></div>
 </div>

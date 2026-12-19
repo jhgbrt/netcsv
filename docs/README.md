@@ -22,6 +22,7 @@ The Net.Code.Csv documentation, published at [jhgbrt.github.io/netcsv](https://j
 - [Multiple result sets](MULTIPLE_RESULT_SETS.md): several tables in one file.
 - [Errors](ERRORS.md): what is thrown when, and how to read past bad lines.
 - [Read reports](REPORTS.md): rows read and rejected, column ranges, and skipping invalid rows.
+- [The playground](PLAYGROUND.md): open a CSV file in the browser, check the detected dialect and types, sort and filter by typed values, see the rows that do not fit, and export a schema contract, a C# record or the filtered rows.
 
 ## Reference
 
