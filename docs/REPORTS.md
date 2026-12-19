@@ -159,4 +159,4 @@ Use `Skip` together with a report. Without one, rows are left out silently and n
 
 ## Cost
 
-Without a report and with `InvalidRowAction.Throw`, the default, reading does the same work as before. With a report, each row is counted and each field is looked at for the statistics. With a schema and a report or `Skip`, the data reader converts each field in `Read()`, and again when you call a getter.
+Without a report and with `InvalidRowAction.Throw`, the default, reading does the same work as before. With a report, each row is counted and each field is looked at for the statistics. With a schema and a report or `Skip`, the data reader converts each field once, in `Read()`, and keeps the values of the current row: the getters, `GetValue`, `GetValues`, the indexers, `IsDBNull` and `AsEnumerable(Type)` return them without converting again. `AsEnumerable<T>()` over such a reader converts the row a second time to build the object; typed reading with a report (`FromString<T>(dialect, input, report)` and the other generic methods) converts once.

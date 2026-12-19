@@ -46,6 +46,12 @@ internal class CsvDataReader : IDataReader
     private readonly Action<MalformedCsvException, string> _onRejected;
     // Lines read by the parsers of earlier result sets: each result set starts a new parser, which counts from 1.
     private long _lineOffset;
+    // The values of the current row, by schema ordinal, converted by the row check in Read(). Null unless there is a
+    // schema and a report or Skip: on the default path a getter with a schema tests it for null, nothing more. An
+    // entry that is NotConverted (an empty field, or one that did not convert) is converted by the getter, as without
+    // a report.
+    private object[] _rowValues;
+    internal static readonly object NotConverted = new();
     internal CsvSchema Schema => _schema;
     internal CsvHeader Header => _header;
     internal Converter Converter => _converter;
@@ -166,6 +172,11 @@ internal class CsvDataReader : IDataReader
             return default;
         }
 
+        if (TryGetConverted<T>(i, out var converted))
+        {
+            return converted;
+        }
+
         var fromSpan = _schema[i].FromSpan;
         var typed = TypedSpanConverter<T>.TryGet(fromSpan);
         return typed is not null ? typed(span) : (T)fromSpan(span);
@@ -176,6 +187,11 @@ internal class CsvDataReader : IDataReader
         if (!TryGetSpan(i, out var span))
         {
             return null;
+        }
+
+        if (TryGetConverted<T>(i, out var converted))
+        {
+            return converted;
         }
 
         var fromSpan = _schema[i].FromSpan;
@@ -189,11 +205,37 @@ internal class CsvDataReader : IDataReader
 
     public Type GetFieldType(int i) => _schema?[i].Type ?? typeof(string);
 
+    /// <summary>
+    /// Sets the array in which the row check of <see cref="Read"/> keeps the converted values of the current row, or
+    /// null when it converts nothing. Its entries are <see cref="NotConverted"/> until the check fills them.
+    /// </summary>
+    internal void KeepConvertedValues(object[] values) => _rowValues = values;
+
+    // The value of schema column i of the current row, as the row check in Read() converted it. False when the check
+    // did not run or did not convert it, or when the value is not a T (a text column read with GetInt32 converts the
+    // text, as without a report).
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private bool TryGetConverted<T>(int i, out T value)
+    {
+        if (_rowValues is { } values && (uint)i < (uint)values.Length && values[i] is T converted)
+        {
+            value = converted;
+            return true;
+        }
+        value = default;
+        return false;
+    }
+
     public object GetValue(int i)
     {
         if (_schema is null)
         {
             return GetRawValue(i);
+        }
+
+        if (_rowValues is { } values && (uint)i < (uint)values.Length && values[i] is var value && value != NotConverted)
+        {
+            return value;
         }
 
         var span = GetRawValueSpan(i, out var isNull);
@@ -365,6 +407,11 @@ internal class CsvDataReader : IDataReader
             if (isnull || span.Length == 0)
             {
                 return default;
+            }
+
+            if (TryGetConverted<T>(i, out var converted))
+            {
+                return converted;
             }
 
             var column = _schema[i];
