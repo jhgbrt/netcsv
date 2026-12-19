@@ -11,6 +11,9 @@ class Converter(CultureInfo cultureInfo)
 {
     private readonly CultureInfo _cultureInfo = cultureInfo ?? CultureInfo.InvariantCulture;
 
+    // NumberGroupSizes returns a new copy on every call: read it once.
+    private readonly int[] _groupSizes = (cultureInfo ?? CultureInfo.InvariantCulture).NumberFormat.NumberGroupSizes;
+
     internal CultureInfo Culture => _cultureInfo;
 
     public bool ToBoolean(ReadOnlySpan<char> value)
@@ -74,7 +77,7 @@ class Converter(CultureInfo cultureInfo)
     };
     public decimal ToDecimal(ReadOnlySpan<char> value)
     {
-        NumberGroups.Check(value, _cultureInfo.NumberFormat);
+        NumberGroups.Check(value, _cultureInfo.NumberFormat, _groupSizes);
         return decimal.Parse(value, NumberStyles.Number, _cultureInfo);
     }
     public Guid ToGuid(ReadOnlySpan<char> value) => Guid.Parse(value);
@@ -84,12 +87,12 @@ class Converter(CultureInfo cultureInfo)
     public sbyte ToSByte(ReadOnlySpan<char> value) => sbyte.Parse(value, NumberStyles.Integer, _cultureInfo);
     public float ToSingle(ReadOnlySpan<char> value)
     {
-        NumberGroups.Check(value, _cultureInfo.NumberFormat);
+        NumberGroups.Check(value, _cultureInfo.NumberFormat, _groupSizes);
         return float.Parse(value, NumberStyles.Float | NumberStyles.AllowThousands, _cultureInfo);
     }
     public double ToDouble(ReadOnlySpan<char> value)
     {
-        NumberGroups.Check(value, _cultureInfo.NumberFormat);
+        NumberGroups.Check(value, _cultureInfo.NumberFormat, _groupSizes);
         return double.Parse(value, NumberStyles.Float | NumberStyles.AllowThousands, _cultureInfo);
     }
     public ushort ToUInt16(ReadOnlySpan<char> value) => ushort.Parse(value, NumberStyles.Integer, _cultureInfo);

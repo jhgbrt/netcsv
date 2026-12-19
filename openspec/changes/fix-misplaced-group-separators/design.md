@@ -20,7 +20,8 @@ span `IndexOf` for a separator of more than one character). Without a hit it ret
 With a hit, two passes over the integer part (from the first digit to the first character that is neither a digit
 nor a separator followed by a digit) count the separators and then check each group against `NumberGroupSizes`. A
 failure throws `FormatException`, which the existing read paths wrap in `CsvConversionException` with the hints.
-Signs, white space, the fraction and the exponent are left to `Parse`. No regex, no allocation on success.
+Signs, white space, the fraction and the exponent are left to `Parse`. No regex, no allocation on success:
+`Converter` reads `NumberGroupSizes` once, because the property returns a new copy on every call.
 Alternative: drop `AllowThousands`; rejected because `1,234.5` is valid and common.
 
 **The rule.** Groups are counted from the decimal separator; the last size repeats; a final 0 means no more

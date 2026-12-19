@@ -298,10 +298,30 @@ public class NumberConversionTests
     }
 
     [Fact]
-    public void InspectedFileWithMisplacedGroups_IsNotProposedAsNumber()
+    public void InspectedDecimalCommaValuesInCommaDelimitedFile_ReadBackAsDecimalComma()
     {
-        // 12,5 and 1,5 in a ',' grouped culture: the inspector must not propose a number type that then fails to read.
-        const string input = "Id,Code\n1,\"12,5\"\n2,\"1,5\"\n3,\"1,234\"\n";
+        // 12,5 and 1,5 would be rejected with the invariant culture: inspection must detect the decimal comma, so
+        // that what it proposes reads back, 1,234 included.
+        const string input = "Id,Amount\n1,\"12,5\"\n2,\"1,5\"\n3,\"1,234\"\n";
+        var inspection = CsvInspector.InspectString(input);
+        Assert.Equal(",", inspection.Dialect.Culture.NumberFormat.NumberDecimalSeparator);
+        Assert.Equal(typeof(decimal), inspection.Columns[1].Type);
+
+        using var reader = ReadCsv.FromString(inspection.Dialect, input, inspection.ToSchema());
+        var amounts = new List<object>();
+        while (reader.Read())
+        {
+            amounts.Add(reader.GetValue(1));
+        }
+        Assert.Equal(new object[] { 12.5m, 1.5m, 1.234m }, amounts);
+    }
+
+    [Fact]
+    public void InspectedFileWithLeadingZeroGroups_IsNotProposedAsNumber()
+    {
+        // 0,123 and 0,456 fit neither a decimal point grouping nor any number shape the conversion accepts in a
+        // ',' grouped culture; the inspector keeps them as text, so reading back does not throw.
+        const string input = "Id;Code\n1;0,123\n2;0,456\n3;1.5\n";
         var inspection = CsvInspector.InspectString(input);
 
         using var reader = ReadCsv.FromString(inspection.Dialect, input, inspection.ToSchema());
@@ -317,6 +337,26 @@ public class NumberConversionTests
     // The check itself
 
     [Fact]
+    public void Check_DoesNotAllocate_ForAcceptedValues()
+    {
+        var invariant = ConverterFor("");
+        var indian = ConverterFor("hi-IN");
+        void Convert()
+        {
+            invariant.ToDecimal("1234.5".AsSpan());
+            invariant.ToDecimal("1,234,567.5".AsSpan());
+            invariant.ToDouble("1,234,567.5".AsSpan());
+            invariant.ToSingle("1,234".AsSpan());
+            indian.ToDecimal("1,00,000".AsSpan());
+        }
+
+        Convert();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 1000; i++) Convert();
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
     public void IsValid_ValueWithoutSeparator_IsTrue()
-        => Assert.True(NumberGroups.IsValid("1234.5".AsSpan(), Invariant.NumberFormat));
+        => Assert.True(NumberGroups.IsValid("1234.5".AsSpan(), Invariant.NumberFormat, Invariant.NumberFormat.NumberGroupSizes));
 }

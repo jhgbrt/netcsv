@@ -17,8 +17,12 @@ internal static class NumberGroups
     /// Throws <see cref="FormatException"/> when <paramref name="value"/> contains a group separator that is not
     /// between groups of digits. A value without a group separator costs one search for the separator.
     /// </summary>
+    /// <param name="value">The text to convert.</param>
+    /// <param name="format">The number format of the culture.</param>
+    /// <param name="groupSizes">The culture's <see cref="NumberFormatInfo.NumberGroupSizes"/>, read once by the caller:
+    /// the property returns a new copy on every call.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void Check(ReadOnlySpan<char> value, NumberFormatInfo format)
+    public static void Check(ReadOnlySpan<char> value, NumberFormatInfo format, int[] groupSizes)
     {
         var separator = format.NumberGroupSeparator;
         if (separator.Length == 1)
@@ -39,7 +43,7 @@ internal static class NumberGroups
             return;
         }
 
-        if (!IsValid(value, format))
+        if (!IsValid(value, format, groupSizes))
         {
             ThrowMisplaced(format);
         }
@@ -50,7 +54,7 @@ internal static class NumberGroups
     /// The integer part starts at the first digit (unless the decimal separator comes first) and ends at the first
     /// character that is neither a digit nor a group separator followed by a digit.
     /// </summary>
-    internal static bool IsValid(ReadOnlySpan<char> value, NumberFormatInfo format)
+    internal static bool IsValid(ReadOnlySpan<char> value, NumberFormatInfo format, int[] sizes)
     {
         var separator = format.NumberGroupSeparator.AsSpan();
         var decimalSeparator = format.NumberDecimalSeparator.AsSpan();
@@ -115,7 +119,6 @@ internal static class NumberGroups
         }
 
         // Second pass: the size of each group, counting positions from the right as NumberGroupSizes does.
-        var sizes = format.NumberGroupSizes;
         var position = separators;
         var digits = 0;
         var i = start;
