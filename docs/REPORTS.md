@@ -117,7 +117,7 @@ var skip = CsvBehaviour.Strict() with { InvalidRowAction = InvalidRowAction.Skip
 
 - a line with fewer fields than the first line (what throws `MissingFieldCsvException` with `MissingFieldAction.ParseError`);
 - a line with a quote in the wrong place (what throws `MalformedCsvException`, for example with `QuotesInsideQuotedFieldAction.ThrowException`);
-- a row with a field that does not convert (what throws `CsvConversionException`).
+- a row with a field that does not convert (what throws `CsvConversionException`), including a value out of range for its type, such as `99999999999` for an `int`.
 
 ```csharp
 using Net.Code.Csv;
@@ -151,7 +151,6 @@ With a schema, a data reader that skips converts every column in `Read()`, becau
 `Skip` does not leave out:
 
 - a bad header line: it still throws, because the reader cannot know the columns without it;
-- a value out of range, such as `99999999999` for an `int`: `OverflowException` still throws;
 - a failure that does not come from one field, such as an exception in a record's constructor.
 
 After a malformed quote the reader goes on after the next line break, even one inside a quoted field further on the bad line. The rest of that field is then read as a line of its own, as with `QuotesInsideQuotedFieldAction.AdvanceToNextLine`.

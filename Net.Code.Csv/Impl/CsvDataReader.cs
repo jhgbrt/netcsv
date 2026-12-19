@@ -211,7 +211,7 @@ internal class CsvDataReader : IDataReader
         {
             return column.FromSpan(span);
         }
-        catch (FormatException e) when (e is not CsvConversionException)
+        catch (Exception e) when (ConversionError.IsConversionFailure(e))
         {
             throw CreateConversionException(i, column.Type, e);
         }
@@ -345,7 +345,7 @@ internal class CsvDataReader : IDataReader
         {
             return GetValueCore(i, convert);
         }
-        catch (FormatException e) when (e is not CsvConversionException)
+        catch (Exception e) when (ConversionError.IsConversionFailure(e))
         {
             throw CreateConversionException(i, e, convert);
         }

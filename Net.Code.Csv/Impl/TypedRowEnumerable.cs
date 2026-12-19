@@ -35,7 +35,7 @@ internal static class TypedRowEnumerable
             {
                 item = activator.Read(line);
             }
-            catch (FormatException e) when (e is not CsvConversionException)
+            catch (Exception e) when (ConversionError.IsConversionFailure(e))
             {
                 var error = activator.Diagnose(line, reader.LineNumber, reader.Delimiter, e);
                 if (error is null)
@@ -84,7 +84,7 @@ internal static class TypedRowEnumerable
             {
                 item = activator.Read(line);
             }
-            catch (FormatException e) when (e is not CsvConversionException)
+            catch (Exception e) when (ConversionError.IsConversionFailure(e))
             {
                 var error = activator.Diagnose(line, parser.LineNumber, layout.Delimiter, e);
                 if (error is null)

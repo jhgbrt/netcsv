@@ -2,6 +2,6 @@
   <!-- The version of Net.Code.Csv and of the netcsv tool (Net.Code.Csv.Tool). Both packages are released together
        with the same number: change it here only. -->
   <PropertyGroup>
-    <NetCsvVersion>6.1.0</NetCsvVersion>
+    <NetCsvVersion>7.0.0</NetCsvVersion>
   </PropertyGroup>
 </Project>

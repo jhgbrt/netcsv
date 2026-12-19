@@ -8,8 +8,8 @@ namespace Net.Code.Csv;
 /// </summary>
 /// <remarks>
 /// Derives from <see cref="FormatException"/>, so existing <c>catch (FormatException)</c> blocks still handle it.
-/// The original exception is the <see cref="Exception.InnerException"/>. A value out of range for the target type
-/// throws <see cref="OverflowException"/> as before and is not wrapped.
+/// The original exception is the <see cref="Exception.InnerException"/>: the <see cref="FormatException"/> of the
+/// conversion, or the <see cref="OverflowException"/> for a value out of range for the target type.
 /// </remarks>
 [Serializable]
 public class CsvConversionException

@@ -264,11 +264,98 @@ public class SkipInvalidRowsTests
         Assert.False(report.Completed);
     }
 
-    [Fact]
-    public void Overflow_IsNotSkipped()
+    // A value out of range for its type (OverflowException) is a conversion error like any other
+
+    private const string OutOfRange = "A;B\n1;x\n99999999999;y\n3;z\n";
+    private static readonly CsvDialect Semicolon = new(Delimiter: ';', HasHeaders: true);
+
+    private record OverflowRow(int A, string B);
+
+    private static void AssertOverflowRejected(CsvReadReport report)
     {
-        Assert.Throws<OverflowException>(() =>
-            ReadCsv.FromString<Row>(WithHeader, "Id,Age\n1,99999999999\n", new CsvReadReport(), Skip).ToList());
+        Assert.Equal(2, report.RowsRead);
+        Assert.Equal(1, report.RowsRejected);
+        Assert.True(report.Completed);
+        var rejection = Assert.Single(report.Rejections);
+        Assert.Equal(CsvRejectionReason.Conversion, rejection.Reason);
+        Assert.Equal("A", rejection.ColumnName);
+        Assert.Equal([3L], rejection.Lines);
+        Assert.Equal("99999999999", rejection.RawValue);
+    }
+
+    [Fact]
+    public void Overflow_IsSkipped_TypedReading()
+    {
+        var report = new CsvReadReport();
+        var rows = ReadCsv.FromString<OverflowRow>(Semicolon, OutOfRange, report, Skip).ToList();
+
+        Assert.Equal([new OverflowRow(1, "x"), new OverflowRow(3, "z")], rows);
+        AssertOverflowRejected(report);
+    }
+
+    [Fact]
+    public void Overflow_StillThrowsByDefault_WithLineAndColumn()
+    {
+        var rows = ReadCsv.FromString<OverflowRow>(Semicolon, OutOfRange);
+        using var enumerator = rows.GetEnumerator();
+        Assert.True(enumerator.MoveNext());
+
+        var e = Assert.Throws<CsvConversionException>(() => enumerator.MoveNext());
+        Assert.IsType<OverflowException>(e.InnerException);
+        Assert.Equal(3, e.LineNumber);
+        Assert.Equal("A", e.ColumnName);
+        Assert.Equal("99999999999", e.RawValue);
+        Assert.Equal(typeof(int), e.TargetType);
+    }
+
+    [Fact]
+    public void Overflow_IsSkipped_DataReaderWithSchema()
+    {
+        var report = new CsvReadReport();
+        var rows = new List<(int, string)>();
+        using (var reader = ReadCsv.FromString(Semicolon, OutOfRange, report, Schema.From<OverflowRow>(), Skip))
+        {
+            while (reader.Read())
+            {
+                rows.Add((reader.GetInt32(0), reader.GetString(1)));
+            }
+        }
+
+        Assert.Equal([(1, "x"), (3, "z")], rows);
+        AssertOverflowRejected(report);
+    }
+
+    [Fact]
+    public void Overflow_IsSkipped_DataReaderWithoutSchema_AsEnumerable()
+    {
+        var report = new CsvReadReport();
+        using var reader = ReadCsv.FromString(Semicolon, OutOfRange, report, behaviour: Skip);
+
+        Assert.Equal([1, 3], reader.AsEnumerable<OverflowRow>().Select(r => r.A));
+        Assert.Equal(1, report.RowsRejected);
+        var rejection = Assert.Single(report.Rejections);
+        Assert.Equal((CsvRejectionReason.Conversion, "A", "99999999999"), (rejection.Reason, rejection.ColumnName, rejection.RawValue));
+        Assert.Equal([3L], rejection.Lines);
+    }
+
+    [Fact]
+    public void Overflow_IsSkipped_DataReaderWithSchema_AsEnumerable()
+    {
+        var report = new CsvReadReport();
+        using var reader = ReadCsv.FromString(Semicolon, OutOfRange, report, Schema.From<OverflowRow>(), Skip);
+
+        Assert.Equal([1, 3], reader.AsEnumerable<OverflowRow>().Select(r => r.A));
+        AssertOverflowRejected(report);
+    }
+
+    [Fact]
+    public void Overflow_IsSkipped_DataReaderWithSchema_AsEnumerableOfType()
+    {
+        var report = new CsvReadReport();
+        using var reader = ReadCsv.FromString(Semicolon, OutOfRange, report, Schema.From<OverflowRow>(), Skip);
+
+        Assert.Equal([1, 3], reader.AsEnumerable(typeof(OverflowRow)).Cast<OverflowRow>().Select(r => r.A));
+        AssertOverflowRejected(report);
     }
 
     // Data reader

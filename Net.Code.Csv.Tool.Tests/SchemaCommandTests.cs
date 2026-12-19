@@ -46,6 +46,31 @@ public class SchemaCommandTests : IDisposable
     }
 
     [Fact]
+    public void Schema_Json_HasNoEffect()
+    {
+        // schema writes JSON by default; --json is accepted because agents pass it to every command.
+        var path = _folder.File("orders.csv", TempFolder.Orders);
+
+        var plain = Netcsv.Run("schema", path);
+        var json = Netcsv.Run("schema", path, "--json");
+
+        Assert.Equal(0, json.ExitCode);
+        Assert.Equal("", json.Err);
+        Assert.Equal(plain.Out, json.Out);
+    }
+
+    [Fact]
+    public void Schema_Json_WithCSharp_StillWritesTheRecord()
+    {
+        var path = _folder.File("orders.csv", TempFolder.Orders);
+
+        var result = Netcsv.Run("schema", path, "--csharp", "Order", "--json");
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(Netcsv.Run("schema", path, "--csharp", "Order").Out, result.Out);
+    }
+
+    [Fact]
     public void Schema_Output_IsAValidContract()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);

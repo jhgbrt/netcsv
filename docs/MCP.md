@@ -19,7 +19,7 @@ Every tool takes `path`. `csv_inspect`, `csv_schema` and `csv_preview` take `del
 
 ### csv_validate
 
-`csv_validate` takes the contract either inline, as `contract` (a JSON object such as the result of `csv_schema`, or a string that holds one), or as a file, as `schemaPath`; the file must lie under a root like the CSV file. `delimiter` and `encoding` replace the contract's values, as `--delimiter` and `--encoding` do for the command. A file that does not fit the contract is not an error: the result has `"valid": false`. A missing or invalid contract, a contract column that is not in the header, and a value out of range for its type are errors, as they are exit code 2 for the command.
+`csv_validate` takes the contract either inline, as `contract` (a JSON object such as the result of `csv_schema`, or a string that holds one), or as a file, as `schemaPath`; the file must lie under a root like the CSV file. `delimiter` and `encoding` replace the contract's values, as `--delimiter` and `--encoding` do for the command. A file that does not fit the contract is not an error: the result has `"valid": false`. A missing or invalid contract and a contract column that is not in the header are errors, as they are exit code 2 for the command; a value out of range for its type is a rejected row.
 
 ### csv_preview
 

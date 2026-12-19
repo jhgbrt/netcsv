@@ -384,13 +384,34 @@ public class ValidateCommandTests : IDisposable
     }
 
     [Fact]
-    public void Validate_ValueOutOfRange_ExitsWith2AndNamesTheColumn()
+    public void Validate_ValueOutOfRange_IsARejectedRow()
     {
         var path = _folder.File("ages.csv", "Id,Age\n1,42\n2,99999999999\n3,7\n");
 
         var result = Netcsv.Run("validate", path, "--schema", AgesContract());
 
-        AssertCouldNotRun(result, "'Age'", "Int32", "data row 2", "out of range");
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal("", result.Err);
+        Assert.StartsWith("rows read 2, rejected 1", result.Out);
+        Assert.Contains("column 'Age'", result.Out);
+        Assert.Contains("line 3", result.Out);
+        Assert.Contains("99999999999", result.Out);
+    }
+
+    [Fact]
+    public void Validate_ValueOutOfRange_Json()
+    {
+        var path = _folder.File("ages.csv", "Id,Age\n1,42\n2,99999999999\n3,7\n");
+
+        var result = Netcsv.Run("validate", path, "--schema", AgesContract(), "--json");
+
+        Assert.Equal(1, result.ExitCode);
+        using var json = JsonDocument.Parse(result.Out);
+        var rejection = json.RootElement.GetProperty("rejections")[0];
+        Assert.Equal("conversion", rejection.GetProperty("reason").GetString());
+        Assert.Equal("Age", rejection.GetProperty("column").GetString());
+        Assert.Equal(3, rejection.GetProperty("lines")[0].GetInt64());
+        Assert.Equal("99999999999", rejection.GetProperty("value").GetString());
     }
 
     [Fact]

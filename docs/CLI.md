@@ -110,7 +110,7 @@ public record Order(int Id, decimal? Amount, [property: CsvFormat("dd/MM/yyyy")]
 // Read with the inspected dialect: delimiter ';', header line, decimal separator ',', group separator '.', encoding utf-8.
 ```
 
-`schema` has no `--json` option: the contract is JSON already.
+`schema --json` is accepted and changes nothing: the contract is JSON already.
 
 ## validate
 
@@ -145,7 +145,7 @@ How the file is read:
 - With the contract given with `--schema` (or `-s`) and its dialect; `--delimiter` and `--encoding` replace the contract's delimiter and encoding. The other values come from the contract only.
 - With `InvalidRowAction.Skip` and the default `CsvBehaviour` otherwise: unquoted fields are trimmed, empty lines are skipped and a quote inside a quoted field is kept as text.
 - Columns are matched to the header by name, so their order in the file does not matter and columns that are not in the contract are not checked. A contract column that is not in the header stops the command with exit code 2. Without a header line (`hasHeaders` false), columns are read by position.
-- A value out of range for its type, such as `99999999999` for `Int32`, stops the command with exit code 2 and a message that names the column and the data row: the library does not skip such values yet.
+- A value out of range for its type, such as `99999999999` for `Int32`, is a conversion error like any other: its row is rejected.
 - The file is streamed. Memory holds the current row, the column statistics and at most three rejection groups per column with five line numbers each, however long the file is.
 
 With `--json`, the command prints one JSON object instead; its shape is described under [validate --json](#validate---json).
@@ -169,7 +169,7 @@ Quote a delimiter that the shell treats as special: `-d ';'` or `-d '|'`.
 | --- | --- |
 | 0 | The command ran; for `validate`: the file fits the contract. |
 | 1 | `validate` only: the command ran and the file does not fit the contract (rows were rejected, or a column that is not nullable had empty values). |
-| 2 | The command could not run: a usage error, a missing or unreadable file, an invalid option value, an invalid contract, a header without a column of the contract, or (`validate`) a value out of range for its type. |
+| 2 | The command could not run: a usage error, a missing or unreadable file, an invalid option value, an invalid contract, or a header without a column of the contract. |
 
 On exit code 2, standard output is empty and standard error has one line that starts with `netcsv:` and names the problem:
 

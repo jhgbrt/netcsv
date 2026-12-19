@@ -3,7 +3,7 @@ using Net.Code.Csv.Tool.Commands;
 
 namespace Net.Code.Csv.Tool.Cli;
 
-/// <summary><c>netcsv schema &lt;file&gt; [--csharp TypeName [--namespace ns]] [--out path] [overrides]</c>.</summary>
+/// <summary><c>netcsv schema &lt;file&gt; [--csharp TypeName [--namespace ns]] [--out path] [--json] [overrides]</c>.</summary>
 internal static class SchemaCli
 {
     public static Command Build()
@@ -24,6 +24,8 @@ internal static class SchemaCli
             Description = "Write to this file instead of standard output.",
             HelpName = "path",
         };
+        // schema writes JSON by default; --json is accepted, and ignored, because agents pass it to every command.
+        var json = new Option<bool>("--json") { Description = "Accepted for symmetry with the other commands; has no effect." };
         var detection = new DetectionOptions();
 
         var command = new Command("schema", "Write a JSON schema contract (default) or a C# record for a CSV file.")
@@ -32,6 +34,7 @@ internal static class SchemaCli
             csharp,
             @namespace,
             output,
+            json,
         };
         foreach (var option in detection.All) command.Add(option);
 

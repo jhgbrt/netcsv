@@ -60,7 +60,7 @@ internal static class TypedLineActivator<T>
         /// again one by one, in the order the activator does, and describes the first one that fails. Returns null when
         /// no field fails the same way (the error came from elsewhere, such as the record's constructor).
         /// </summary>
-        public CsvConversionException Diagnose(CsvLineSlice line, long lineNumber, char delimiter, FormatException error)
+        public CsvConversionException Diagnose(CsvLineSlice line, long lineNumber, char delimiter, Exception error)
         {
             for (var i = 0; i < mappings.Length; i++)
             {
@@ -75,7 +75,7 @@ internal static class TypedLineActivator<T>
                 {
                     GetValueObject(line, mapping, converter, useSchemaConverters);
                 }
-                catch (FormatException)
+                catch (Exception e) when (ConversionError.IsConversionFailure(e))
                 {
                     var column = mapping.Column;
                     var format = useSchemaConverters ? column.Format : mapping.Format;

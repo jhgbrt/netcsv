@@ -58,12 +58,6 @@ public class ErrorExitCodeTests : IDisposable
         AssertCouldNotRun(Netcsv.Run("inspect"), "'file'");
     }
 
-    [Fact]
-    public void JsonOnSchema_IsAUsageError()
-    {
-        // schema writes JSON by default; --json belongs to inspect (and validate).
-        AssertCouldNotRun(Netcsv.Run("schema", "x.csv", "--json"), "'--json'");
-    }
 
     [Theory]
     [InlineData(";;")]
