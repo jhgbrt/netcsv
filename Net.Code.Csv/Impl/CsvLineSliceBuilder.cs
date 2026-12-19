@@ -41,6 +41,28 @@ internal sealed class CsvLineSliceBuilder(CsvLayout layout, CsvBehaviour behavio
 
     internal bool HasTentative => _tentativeLength > 0;
 
+    /// <summary>
+    /// Null unless invalid rows are skipped (<see cref="InvalidRowAction.Skip"/>); then called with each line that is
+    /// dropped instead of thrown. Read only on error branches.
+    /// </summary>
+    internal Action<MalformedCsvException> OnRejected { get; set; }
+
+    /// <summary>
+    /// Set by <see cref="ToLine"/> when it dropped the line (a missing field under <see cref="InvalidRowAction.Skip"/>)
+    /// and returned an empty line in its place. The caller must not emit that line, and clears the flag.
+    /// </summary>
+    internal bool LineRejected { get; set; }
+
+    /// <summary>Throws <paramref name="error"/>, or, when invalid rows are skipped, reports it and returns.</summary>
+    internal void RejectOrThrow(MalformedCsvException error)
+    {
+        if (OnRejected is null)
+        {
+            throw error;
+        }
+        OnRejected(error);
+    }
+
     internal CsvLineSliceBuilder PrepareNextLine()
     {
         _fieldCount = 0;
@@ -188,7 +210,11 @@ internal sealed class CsvLineSliceBuilder(CsvLayout layout, CsvBehaviour behavio
             var missingCount = FieldCount.Value - count;
             if (behaviour.MissingFieldAction == MissingFieldAction.ParseError && !lineIsEmpty)
             {
-                throw new MissingFieldCsvException(reader.GetRawData(rawEnd), Location, count);
+                RejectOrThrow(new MissingFieldCsvException(reader.GetRawData(rawEnd), Location, count));
+                // Skipped: drop the line. The empty line returned in its place is never emitted (LineRejected).
+                LineRejected = true;
+                PrepareNextLine();
+                return CsvLineSlice.Empty;
             }
 
             var filler = CsvField.FromString(behaviour.MissingFieldAction == MissingFieldAction.ReplaceByNull ? null : string.Empty);

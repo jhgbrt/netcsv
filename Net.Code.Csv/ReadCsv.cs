@@ -462,8 +462,122 @@ public static class ReadCsv
             cultureInfo: dialect.Culture, behaviour: behaviour ?? CsvBehaviour.Default);
     }
 
-    internal static IEnumerable<T> FromReader<T>(TextReader reader, CsvLayout csvLayout, CsvBehaviour csvBehaviour, CsvSchema schema, CultureInfo cultureInfo = null)
-        => TypedRowEnumerable.FromReader<T>(reader, csvLayout, csvBehaviour, schema, cultureInfo);
+    /// <summary>
+    /// Read a file as CSV with a dialect, and fill <paramref name="report"/> while reading: rows read and rejected,
+    /// and statistics per column. Make sure to dispose the DataReader. See <see cref="CsvReadReport"/>.
+    /// </summary>
+    /// <param name="dialect">The delimiter, quoting, header, encoding and culture to use.</param>
+    /// <param name="path">The full or relative path name.</param>
+    /// <param name="report">A new report, filled while the rows are read.</param>
+    /// <param name="schema">The CSV schema (or schemas, if the file contains multiple result sets).</param>
+    /// <param name="behaviour">How to handle trimming, missing fields, empty lines, stray quotes and invalid rows. Default <see cref="CsvBehaviour.Default"/>.</param>
+    public static IDataReader FromFile(CsvDialect dialect, string path, CsvReadReport report, OneOf<CsvSchema, CsvSchema[]> schema = default, CsvBehaviour behaviour = null)
+    {
+        if (dialect == null) throw new ArgumentNullException(nameof(dialect));
+        if (report == null) throw new ArgumentNullException(nameof(report));
+        var layout = dialect.ToLayout(schema);
+        return new CsvDataReader(OpenFile(path, dialect.Encoding), layout, behaviour ?? CsvBehaviour.Default, dialect.Culture, report);
+    }
+
+    /// <summary>
+    /// Read a stream as CSV with a dialect, and fill <paramref name="report"/> while reading. The stream is not
+    /// disposed with the DataReader. See <see cref="CsvReadReport"/>.
+    /// </summary>
+    /// <param name="dialect">The delimiter, quoting, header, encoding and culture to use.</param>
+    /// <param name="stream">The stream.</param>
+    /// <param name="report">A new report, filled while the rows are read.</param>
+    /// <param name="schema">The CSV schema (or schemas, if the stream contains multiple result sets).</param>
+    /// <param name="behaviour">How to handle trimming, missing fields, empty lines, stray quotes and invalid rows. Default <see cref="CsvBehaviour.Default"/>.</param>
+    public static IDataReader FromStream(CsvDialect dialect, Stream stream, CsvReadReport report, OneOf<CsvSchema, CsvSchema[]> schema = default, CsvBehaviour behaviour = null)
+    {
+        if (dialect == null) throw new ArgumentNullException(nameof(dialect));
+        if (report == null) throw new ArgumentNullException(nameof(report));
+        var layout = dialect.ToLayout(schema);
+        return new CsvDataReader(OpenStream(stream, dialect.Encoding), layout, behaviour ?? CsvBehaviour.Default, dialect.Culture, report);
+    }
+
+    /// <summary>
+    /// Read a string as CSV with a dialect, and fill <paramref name="report"/> while reading. See <see cref="CsvReadReport"/>.
+    /// </summary>
+    /// <param name="dialect">The delimiter, quoting, header and culture to use. The encoding is ignored.</param>
+    /// <param name="input">The CSV text.</param>
+    /// <param name="report">A new report, filled while the rows are read.</param>
+    /// <param name="schema">The CSV schema (or schemas, if the input contains multiple result sets).</param>
+    /// <param name="behaviour">How to handle trimming, missing fields, empty lines, stray quotes and invalid rows. Default <see cref="CsvBehaviour.Default"/>.</param>
+    public static IDataReader FromString(CsvDialect dialect, string input, CsvReadReport report, OneOf<CsvSchema, CsvSchema[]> schema = default, CsvBehaviour behaviour = null)
+    {
+        if (dialect == null) throw new ArgumentNullException(nameof(dialect));
+        if (report == null) throw new ArgumentNullException(nameof(report));
+        var layout = dialect.ToLayout(schema);
+        return new CsvDataReader(new StringReader(input), layout, behaviour ?? CsvBehaviour.Default, dialect.Culture, report);
+    }
+
+    /// <summary>
+    /// Read a file as CSV into records of type <typeparamref name="T"/> with a dialect, and fill
+    /// <paramref name="report"/> while reading. See <see cref="CsvReadReport"/>.
+    /// </summary>
+    /// <param name="dialect">The delimiter, quoting, header, encoding and culture to use.</param>
+    /// <param name="path">The full or relative path name.</param>
+    /// <param name="report">A new report, filled while the records are read.</param>
+    /// <param name="behaviour">How to handle trimming, missing fields, empty lines, stray quotes and invalid rows. Default <see cref="CsvBehaviour.Default"/>.</param>
+    public static IEnumerable<T> FromFile<T>(CsvDialect dialect, string path, CsvReadReport report, CsvBehaviour behaviour = null)
+    {
+        if (dialect == null) throw new ArgumentNullException(nameof(dialect));
+        if (report == null) throw new ArgumentNullException(nameof(report));
+        var schema = new CsvSchemaBuilder(dialect.Culture).From<T>().Schema;
+        return FromReader<T>(OpenFile(path, dialect.Encoding), dialect.ToLayout(schema), behaviour ?? CsvBehaviour.Default, schema, dialect.Culture, report);
+    }
+
+    /// <summary>
+    /// Read a stream as CSV into records of type <typeparamref name="T"/> with a dialect, and fill
+    /// <paramref name="report"/> while reading. The stream is not disposed. See <see cref="CsvReadReport"/>.
+    /// </summary>
+    /// <param name="dialect">The delimiter, quoting, header, encoding and culture to use.</param>
+    /// <param name="stream">The stream.</param>
+    /// <param name="report">A new report, filled while the records are read.</param>
+    /// <param name="behaviour">How to handle trimming, missing fields, empty lines, stray quotes and invalid rows. Default <see cref="CsvBehaviour.Default"/>.</param>
+    public static IEnumerable<T> FromStream<T>(CsvDialect dialect, Stream stream, CsvReadReport report, CsvBehaviour behaviour = null)
+    {
+        if (dialect == null) throw new ArgumentNullException(nameof(dialect));
+        if (report == null) throw new ArgumentNullException(nameof(report));
+        var schema = new CsvSchemaBuilder(dialect.Culture).From<T>().Schema;
+        return FromReader<T>(OpenStream(stream, dialect.Encoding), dialect.ToLayout(schema), behaviour ?? CsvBehaviour.Default, schema, dialect.Culture, report);
+    }
+
+    /// <summary>
+    /// Read a string as CSV into records of type <typeparamref name="T"/> with a dialect, and fill
+    /// <paramref name="report"/> while reading. See <see cref="CsvReadReport"/>.
+    /// </summary>
+    /// <param name="dialect">The delimiter, quoting, header and culture to use. The encoding is ignored.</param>
+    /// <param name="input">The CSV text.</param>
+    /// <param name="report">A new report, filled while the records are read.</param>
+    /// <param name="behaviour">How to handle trimming, missing fields, empty lines, stray quotes and invalid rows. Default <see cref="CsvBehaviour.Default"/>.</param>
+    public static IEnumerable<T> FromString<T>(CsvDialect dialect, string input, CsvReadReport report, CsvBehaviour behaviour = null)
+    {
+        if (dialect == null) throw new ArgumentNullException(nameof(dialect));
+        if (report == null) throw new ArgumentNullException(nameof(report));
+        var schema = new CsvSchemaBuilder(dialect.Culture).From<T>().Schema;
+        return FromReader<T>(new StringReader(input), dialect.ToLayout(schema), behaviour ?? CsvBehaviour.Default, schema, dialect.Culture, report);
+    }
+
+    // Opens a file the way FromFile does: sequential reads, encoding detected when none is given.
+    private static StreamReader OpenFile(string path, Encoding encoding)
+    {
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 64 * 1024, FileOptions.SequentialScan);
+        return OpenStream(stream, encoding, leaveOpen: false);
+    }
+
+    // Opens a stream the way FromStream does: encoding detected when none is given, the stream left open.
+    private static StreamReader OpenStream(Stream stream, Encoding encoding, bool leaveOpen = true)
+    {
+        if (stream == null) throw new ArgumentNullException(nameof(stream));
+        var detectBom = encoding == null || encoding == Encoding.UTF8;
+        var effectiveEncoding = encoding ?? DetectEncoding(stream);
+        return new StreamReader(stream, effectiveEncoding, detectBom, bufferSize: 32 * 1024, leaveOpen: leaveOpen);
+    }
+
+    internal static IEnumerable<T> FromReader<T>(TextReader reader, CsvLayout csvLayout, CsvBehaviour csvBehaviour, CsvSchema schema, CultureInfo cultureInfo = null, CsvReadReport report = null)
+        => TypedRowEnumerable.FromReader<T>(reader, csvLayout, csvBehaviour, schema, cultureInfo, report);
 
     internal static IDataReader FromReader(TextReader reader, CsvLayout csvLayout, CsvBehaviour csvBehaviour, CultureInfo cultureInfo = null)
         => new CsvDataReader(reader, csvLayout, csvBehaviour, cultureInfo);

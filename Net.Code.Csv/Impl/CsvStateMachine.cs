@@ -73,6 +73,15 @@ namespace Net.Code.Csv.Impl
             /// </summary>
             internal int LineNumber => _builder.Location.Line - 1;
 
+            /// <summary>
+            /// Set to skip invalid lines (<see cref="InvalidRowAction.Skip"/>): a line that would throw
+            /// <see cref="MalformedCsvException"/> is dropped and passed to this callback instead. Null (the default) throws.
+            /// </summary>
+            internal Action<MalformedCsvException> OnRejected
+            {
+                set => _builder.OnRejected = value;
+            }
+
             object IEnumerator.Current => Current;
 
             public bool MoveNext()
@@ -94,10 +103,16 @@ namespace Net.Code.Csv.Impl
                     if (!_reader.TryGetSpan(out var span))
                     {
                         // End of input: finalize the current line.
+                        if (_state == ScanState.SkipLine)
+                        {
+                            // The last line was rejected and has no line break: nothing to finalize.
+                            _finished = true;
+                            return false;
+                        }
                         var finalLine = _builder.NextField().ToLine(0);
                         owner.FieldCount = _builder.FieldCount;
                         _finished = true;
-                        if (_behaviour.EmptyLineAction == EmptyLineAction.Skip && finalLine.IsEmpty)
+                        if (finalLine.IsEmpty && (_behaviour.EmptyLineAction == EmptyLineAction.Skip || _builder.LineRejected))
                         {
                             // Empty lines don't escape; return their pooled storage immediately.
                             finalLine.ReturnToPool();
@@ -291,7 +306,10 @@ namespace Net.Code.Csv.Impl
                                     {
                                         if (_strictQuotedWhitespace && _builder.HasTentative)
                                         {
-                                            throw new MalformedCsvException(_reader.GetRawData(baseIndex + i), _builder.Location, _builder.FieldsCount);
+                                            _builder.RejectOrThrow(new MalformedCsvException(_reader.GetRawData(baseIndex + i), _builder.Location, _builder.FieldsCount));
+                                            _state = ScanState.SkipLine;
+                                            i++;
+                                            break;
                                         }
                                         _builder.SetCurrent(c);
                                         _builder.MarkQuoted().DiscardTentative();
@@ -437,7 +455,10 @@ namespace Net.Code.Csv.Impl
                                     {
                                         if (_strictQuotedWhitespace)
                                         {
-                                            throw new MalformedCsvException(_reader.GetRawData(baseIndex + i + 1), _builder.Location, _builder.FieldsCount);
+                                            _builder.RejectOrThrow(new MalformedCsvException(_reader.GetRawData(baseIndex + i + 1), _builder.Location, _builder.FieldsCount));
+                                            _state = ScanState.SkipLine;
+                                            i++;
+                                            break;
                                         }
                                         _builder.AddToTentative();
                                         i++;
@@ -457,12 +478,17 @@ namespace Net.Code.Csv.Impl
                                         i++;
                                         break;
                                     }
-                                    throw new MalformedCsvException(_reader.GetRawData(baseIndex + i + 1), _builder.Location, _builder.FieldsCount);
+                                    _builder.RejectOrThrow(new MalformedCsvException(_reader.GetRawData(baseIndex + i + 1), _builder.Location, _builder.FieldsCount));
+                                    _state = ScanState.SkipLine;
+                                    i++;
+                                    break;
                                 }
 
                             case ScanState.ParseError:
+                            case ScanState.SkipLine:
                                 {
-                                    // Parse error: ignore until newline, then recover at beginning of line.
+                                    // Parse error (AdvanceToNextLine) or a line rejected under InvalidRowAction.Skip:
+                                    // ignore until newline, then recover at beginning of line.
                                     var c = span[i];
                                     _builder.SetCurrent(c);
                                     if (c == '\n')
@@ -487,13 +513,16 @@ namespace Net.Code.Csv.Impl
 
             private bool ShouldReturn(CsvLineSlice line, int consumed)
             {
-                if (_behaviour.EmptyLineAction != EmptyLineAction.Skip || !line.IsEmpty)
+                // A line that is not empty is always returned: one test, as before. A line dropped by ToLine
+                // (InvalidRowAction.Skip) comes back empty, so it is only looked for among empty lines.
+                if (!line.IsEmpty || (_behaviour.EmptyLineAction != EmptyLineAction.Skip && !_builder.LineRejected))
                 {
                     _current = line;
                     _returnedCurrent = false;
                     _reader.Advance(consumed);
                     return true;
                 }
+                _builder.LineRejected = false;
                 line.ReturnToPool();
                 return false;
             }
@@ -521,7 +550,8 @@ internal enum ScanState
     Escaped,
     InsideQuotedField,
     AfterSecondQuote,
-    ParseError
+    ParseError,
+    SkipLine
 }
 
 /*
@@ -568,6 +598,11 @@ AfterSecondQuote
 ParseError
   '\n'         -> BeginningOfLine
   other        -> ParseError
+
+SkipLine (a malformed line under InvalidRowAction.Skip; entered where Throw throws)
+  '\n'         -> BeginningOfLine
+  other        -> SkipLine
+  EOF          -> end, the partial line is dropped
 
 EOF: finalize current field and emit final line.
 */

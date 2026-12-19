@@ -73,6 +73,20 @@ foreach (var row in ReadCsv.FromFile<Row>(inspection.Dialect, "path/to/file.csv"
 }
 ```
 
+Read reports
+------------
+
+Pass a `CsvReadReport` to see what a read did: rows read and rejected, why, on which lines,
+and the range of each column. With `InvalidRowAction.Skip` the reader leaves out bad rows
+instead of throwing, and the report lists them:
+
+```csharp
+var report = new CsvReadReport();
+var skip = CsvBehaviour.Default with { InvalidRowAction = InvalidRowAction.Skip };
+var rows = ReadCsv.FromFile<Row>(inspection.Dialect, "path/to/file.csv", report, skip).ToList();
+Console.Write(report);   // a short text report
+```
+
 Writing
 -------
 

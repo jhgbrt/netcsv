@@ -9,7 +9,12 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
     private readonly IEnumerator<CsvLineSlice> _enumerator;
     private readonly CsvStateMachine.LineEnumerator _lineEnumerator;
 
-    public CsvParser(TextReader textReader, BufferedCharReader bufferedReader, CsvLayout layOut, CsvBehaviour behaviour)
+    /// <param name="onRejected">
+    /// With <see cref="InvalidRowAction.Skip"/>, called for each line dropped, with the name of the column where the
+    /// problem is. May be null. Not called for the header line: a bad header always throws.
+    /// </param>
+    public CsvParser(TextReader textReader, BufferedCharReader bufferedReader, CsvLayout layOut, CsvBehaviour behaviour,
+        Action<MalformedCsvException, string> onRejected = null)
     {
         // Checked before the first line is read: at the end of the input the state machine still yields one final,
         // empty line when empty lines are not skipped.
@@ -18,6 +23,17 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
         _lineEnumerator = (CsvStateMachine.LineEnumerator)_csvStateMachine.Lines().GetEnumerator();
         _enumerator = _lineEnumerator;
         _textReader = textReader;
+
+        Action<MalformedCsvException> reject = null;
+        if (behaviour.InvalidRowAction == InvalidRowAction.Skip)
+        {
+            reject = onRejected is null ? static _ => { } : e => onRejected(e, ColumnName(e.FieldNumber));
+            if (!layOut.HasHeaders)
+            {
+                // The first line is data: it may be skipped too.
+                _lineEnumerator.OnRejected = reject;
+            }
+        }
 
         CsvLineSlice? firstLine = ReadFirstLine();
 
@@ -35,7 +51,13 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
 
         if (!layOut.HasHeaders)
             _cachedLine = firstLine;
+
+        _lineEnumerator.OnRejected = reject;
     }
+
+    // Header is not set yet while the first line is read; then the names are the defaults.
+    private string ColumnName(int field)
+        => Header.Fields is { } names && field < names.Length ? names[field] : $"Column{field}";
 
     public CsvHeader Header { get; }
 
