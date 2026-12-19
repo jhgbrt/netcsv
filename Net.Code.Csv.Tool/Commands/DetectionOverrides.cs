@@ -13,6 +13,17 @@ public sealed record DetectionOverrides(int? MaxRows = null, char? Delimiter = n
     /// <summary>Detect everything, sample the default number of rows.</summary>
     public static DetectionOverrides None { get; } = new();
 
+    /// <summary>
+    /// A delimiter as given on the command line or in a tool call: one character, or <c>tab</c> (also <c>\t</c>).
+    /// </summary>
+    /// <exception cref="NetcsvException">The text is not one character or <c>tab</c>.</exception>
+    public static char ParseDelimiter(string text) => text switch
+    {
+        "tab" or "\\t" => '\t',
+        { Length: 1 } => text[0],
+        _ => throw new NetcsvException($"The delimiter must be one character or 'tab', not '{text}'."),
+    };
+
     /// <summary>The library's inspection options for these overrides.</summary>
     /// <exception cref="NetcsvException">MaxRows is below 1, or the encoding name is unknown.</exception>
     public InspectOptions ToInspectOptions()

@@ -44,6 +44,7 @@ public static class NetcsvCommandLine
         InspectCli.Build(),
         SchemaCli.Build(),
         ValidateCli.Build(),
+        McpCli.Build(),
     };
 
     /// <summary>

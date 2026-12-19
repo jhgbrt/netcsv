@@ -20,6 +20,7 @@ To install it for one repository only, use a tool manifest: `dotnet new tool-man
 | `netcsv inspect <file>` | Detects the dialect, column types and anomalies and prints a report. |
 | `netcsv schema <file>` | Writes a JSON [schema contract](#the-schema-contract), or with `--csharp`, a C# record. |
 | `netcsv validate <file> --schema <contract>` | Reads the whole file with a schema contract and reports the rows that do not fit. |
+| `netcsv mcp [--root <folder>]` | Runs an MCP server for agents on standard input and output: see [The netcsv MCP server](MCP.md). |
 
 `netcsv --help` and `netcsv <command> --help` list the options.
 

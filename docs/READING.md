@@ -50,6 +50,16 @@ Every field is text until you ask for something else. `GetInt32`, `GetDecimal`, 
 
 To get typed values from `GetValue` and the indexer as well, give the reader a [schema](SCHEMAS.md).
 
+`reader.GetLineNumber()` gives the line of the current record, counting from 1, the same way the [errors](ERRORS.md) count: header, empty and comment lines count, line breaks inside quoted fields do not.
+
+```csharp
+using Net.Code.Csv;
+
+using var reader = ReadCsv.FromString("Name,Age\n\nJohn,42", hasHeaders: true);
+reader.Read();
+Console.WriteLine(reader.GetLineNumber()); // 3
+```
+
 ## Column names
 
 With `hasHeaders: true`, the first line gives the column names. Without it, the first line is data and the columns are named `Column0`, `Column1` and so on.

@@ -104,6 +104,10 @@ netcsv validate path/to/file.csv --schema file.schema.json
 
 See [The netcsv command](https://jhgbrt.github.io/netcsv/CLI.html).
 
+For agents in hosts without a shell, `netcsv mcp` runs the same inspection, schema export and validation, plus a
+parsed preview of the rows, as read-only MCP tools, limited to the folders given with `--root`. See
+[The netcsv MCP server](https://jhgbrt.github.io/netcsv/MCP.html).
+
 Writing
 -------
 
