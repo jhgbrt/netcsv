@@ -14,7 +14,9 @@ type-checked.
   property per column, nullable where empty values occur, `[Column("...")]` where the header is not a valid
   identifier, and `[CsvFormat("...")]` for date columns. Reading the file with `ReadCsv.FromFile<T>` and that record
   gives the same values as reading with `ToSchema()`.
-- Not breaking: additive methods only.
+- `CsvColumnProfile.FirstNonFittingLine` gives the line of the first value that does not fit the inferred type, so
+  the `// check:` comment can name it; `Anomalies` is capped at 20 and cannot be relied on for this.
+- Not breaking: additive members only.
 
 Non-goals:
 - No schema file format (JSON or otherwise) in the library; it would need a JSON dependency on netstandard2.1. The CLI
@@ -28,11 +30,12 @@ Non-goals:
 - `schema-export`: turning an inspection into a `CsvSchema` and into C# record source.
 
 ### Modified Capabilities
+- `csv-inspection`: a column profile also reports the line of the first value that does not fit its type.
 
 ## Impact
 
 - Depends on `add-csv-inspect`.
-- Public API: two methods on `CsvInspection` (minor version).
+- Public API: two methods on `CsvInspection` and one property on `CsvColumnProfile` (minor version).
 - Code: `Net.Code.Csv/Impl/Inspection/SchemaExport.cs`; reuses `CsvSchemaBuilder`, `ColumnAttribute` and
   `CsvFormatAttribute`.
 - Docs: a section in `docs/INSPECTING.md` and a link from `docs/SCHEMAS.md`; RELEASE_NOTES.md.

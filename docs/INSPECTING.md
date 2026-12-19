@@ -79,3 +79,74 @@ Console.WriteLine(inspection.Columns[1].Type.Name); // Int32
 By default the inspector reads at most 10 000 data lines and 4 MiB. `RowsSampled` and `ReachedEnd` say how much it read. For a file that is not read to the end, `EstimatedRows` estimates the total from the file length.
 
 A seekable stream is returned to its position after inspection. A non-seekable stream is consumed as far as the sample reaches, so open it again before you read it.
+
+## From inspection to a record
+
+Once the columns are known, someone has to decide what they are: their names, types, which may be empty and which date format applies. `ToCSharp` writes that decision as a C# record, short enough to review and compiled with your project:
+
+```csharp
+using Net.Code.Csv;
+
+var csv = "Id;Amount;Order date\n1;1.234,56;25/12/2026\n2;;03/04/2026\n";
+var inspection = CsvInspector.InspectString(csv);
+
+Console.Write(inspection.ToCSharp("Order", "Shop"));
+// #nullable enable
+//
+// using System;
+// using System.ComponentModel.DataAnnotations.Schema;
+// using Net.Code.Csv;
+//
+// namespace Shop;
+//
+// public record Order(
+//     int Id,
+//     decimal? Amount,
+//     [property: Column("Order date"), CsvFormat("dd/MM/yyyy")] DateTime OrderDate
+// );
+//
+// // Read with the inspected dialect: delimiter ';', header line, decimal separator ',', group separator '.'.
+```
+
+A property is nullable when the column has empty values. A column name that is not a plain identifier becomes PascalCase, with `[Column]` keeping the original name, so you can rename the property freely. Date columns get `[CsvFormat]`. The culture is not part of the record: read the file with `inspection.Dialect`, or a `CsvDialect` with the separators named in the last comment.
+
+Choices the inspector was not sure of are marked `// check:`: an ambiguous date format, an ambiguous decimal separator on a decimal column, values that did not fit the type, with their number and the line of the first (`CsvColumnProfile.FirstNonFittingLine`), and a column name that an earlier column already has (reading by name takes the first):
+
+```csharp
+using Net.Code.Csv;
+
+var csv = "Id,Age,Joined\n" + string.Join("\n", Enumerable.Range(1, 100).Select(i => $"{i},{(i == 56 ? "n/a" : (20 + i % 50).ToString())},{(i % 12) + 1:00}/01/2026"));
+
+Console.Write(CsvInspector.InspectString(csv).ToCSharp("Member"));
+// #nullable enable
+//
+// using System;
+// using Net.Code.Csv;
+//
+// public record Member(
+//     int Id,
+//     int Age, // check: 1 value did not fit (first on line 57)
+//     [property: CsvFormat("dd/MM/yyyy")] DateTime Joined // check: dd/MM/yyyy or MM/dd/yyyy
+// );
+//
+// // Read with the inspected dialect: delimiter ',', header line, decimal separator '.', group separator ','.
+```
+
+Without a record, `ToSchema()` gives a [schema](SCHEMAS.md) with the same types, nullability and formats, in the dialect's culture, for the data reader. Reading with either gives the same values:
+
+```csharp
+using Net.Code.Csv;
+
+var csv = "Id;Amount;Date\n1;1.234,56;25/12/2026\n2;;03/04/2026\n";
+var inspection = CsvInspector.InspectString(csv);
+
+using var reader = ReadCsv.FromString(inspection.Dialect, csv, inspection.ToSchema());
+while (reader.Read())
+{
+    Console.WriteLine($"{reader.GetValue(0)} {(reader.IsDBNull(1) ? "null" : reader.GetValue(1))} {reader.GetDateTime(2):yyyy-MM-dd}");
+}
+// 1 1234.56 2026-12-25
+// 2 null 2026-04-03
+```
+
+Both use the type the inspector chose, even when some sampled values did not fit it: reading such a value fails, so check the marked properties before you rely on them.

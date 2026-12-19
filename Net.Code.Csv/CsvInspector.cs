@@ -92,11 +92,13 @@ public static class CsvInspector
             var type = ValueAnalysis.InferType(nonEmpty.Select(v => v.Value).ToList(), culture);
 
             var nonFitting = 0;
+            long? firstNonFitting = null;
             if (type.Type != typeof(string))
             {
                 foreach (var (line, value) in nonEmpty.Where(v => !type.Fits(v.Value)))
                 {
                     nonFitting++;
+                    firstNonFitting ??= line;
                     anomalies.Add(new(CsvAnomalyKind.TypeMismatch, line, c, value, $"'{value}' is not {type.Type.Name}"));
                 }
             }
@@ -117,6 +119,7 @@ public static class CsvInspector
                 FormatAlternatives = type.Date?.Alternatives ?? [],
                 EmptyCount = values.Count - nonEmpty.Count,
                 NonFittingCount = nonFitting,
+                FirstNonFittingLine = firstNonFitting,
                 Examples = nonEmpty.Select(v => v.Value).Distinct().Take(3).ToList(),
             });
         }
