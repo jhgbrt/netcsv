@@ -15,3 +15,6 @@ BenchmarkDotNet.Artifacts/
 Benchmarks/
 /traces
 /_site
+
+# APM dependencies
+apm_modules/
