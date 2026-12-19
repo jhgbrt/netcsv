@@ -4,6 +4,10 @@ Net.Code.Csv follows semantic versioning: a minor or patch version does not brea
 
 ## 6.2.0 (not yet released)
 
+### Breaking
+
+- **Misplaced group separators are rejected.** `decimal`, `double` and `float` conversions (typed reading, schema columns, the data reader's getters, `GetValue` and indexers) accept the culture's group separator only between groups of digits of the culture's group sizes (`1,234,567.5` in the invariant culture, `1,00,000` in `hi-IN`). Before, .NET skipped a group separator anywhere, so a decimal comma read with the invariant culture (the default) gave a value ten or a hundred times too large without error: `12,5` became 125, `0,125` became 125. Such values now throw `CsvConversionException`, with a hint that names the decimal comma; with `InvalidRowAction.Skip` the row is skipped and reported. A separator at the end of the digits (`1,234,`) or doubled (`1,,234`) is also rejected. **Migration:** read such files with the culture they were written in, such as `cultureInfo: new CultureInfo("nl-BE")` or a `CsvDialect` with that culture, or use `CsvInspector` to detect it. `1,234` still reads as 1234 in the invariant culture. See [Culture and numbers](OPTIONS.md#culture-and-numbers).
+
 ### Added
 
 - **Inspecting an unknown file.** `CsvInspector.InspectFile`, `InspectStream` and `InspectString` read the start of the input and report the delimiter, header, encoding, decimal and group separators, date formats and column types, each with a confidence, plus the lines that do not fit. `ToString()` gives a short text report. See [Inspecting an unknown file](INSPECTING.md).

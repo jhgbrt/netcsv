@@ -72,14 +72,26 @@ class Converter(CultureInfo cultureInfo)
         not null => TimeSpan.ParseExact(value, format, _cultureInfo),
         _ => TimeSpan.Parse(value, _cultureInfo)
     };
-    public decimal ToDecimal(ReadOnlySpan<char> value) => decimal.Parse(value, NumberStyles.Number, _cultureInfo);
+    public decimal ToDecimal(ReadOnlySpan<char> value)
+    {
+        NumberGroups.Check(value, _cultureInfo.NumberFormat);
+        return decimal.Parse(value, NumberStyles.Number, _cultureInfo);
+    }
     public Guid ToGuid(ReadOnlySpan<char> value) => Guid.Parse(value);
     public short ToInt16(ReadOnlySpan<char> value) => short.Parse(value, NumberStyles.Integer, _cultureInfo);
     public int ToInt32(ReadOnlySpan<char> value) => int.Parse(value, NumberStyles.Integer, _cultureInfo);
     public long ToInt64(ReadOnlySpan<char> value) => long.Parse(value, NumberStyles.Integer, _cultureInfo);
     public sbyte ToSByte(ReadOnlySpan<char> value) => sbyte.Parse(value, NumberStyles.Integer, _cultureInfo);
-    public float ToSingle(ReadOnlySpan<char> value) => float.Parse(value, NumberStyles.Float | NumberStyles.AllowThousands, _cultureInfo);
-    public double ToDouble(ReadOnlySpan<char> value) => double.Parse(value, NumberStyles.Float | NumberStyles.AllowThousands, _cultureInfo);
+    public float ToSingle(ReadOnlySpan<char> value)
+    {
+        NumberGroups.Check(value, _cultureInfo.NumberFormat);
+        return float.Parse(value, NumberStyles.Float | NumberStyles.AllowThousands, _cultureInfo);
+    }
+    public double ToDouble(ReadOnlySpan<char> value)
+    {
+        NumberGroups.Check(value, _cultureInfo.NumberFormat);
+        return double.Parse(value, NumberStyles.Float | NumberStyles.AllowThousands, _cultureInfo);
+    }
     public ushort ToUInt16(ReadOnlySpan<char> value) => ushort.Parse(value, NumberStyles.Integer, _cultureInfo);
     public uint ToUInt32(ReadOnlySpan<char> value) => uint.Parse(value, NumberStyles.Integer, _cultureInfo);
     public ulong ToUInt64(ReadOnlySpan<char> value) => ulong.Parse(value, NumberStyles.Integer, _cultureInfo);

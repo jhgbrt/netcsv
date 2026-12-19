@@ -78,6 +78,24 @@ For a few frequent causes the exception has a `Hint`, which is also at the end o
 | `yes`, `no`, `y`, `n`, `ja`, `nee`, `oui`, `non`, `1` or `0`, read as `bool` without a format | Use `[CsvFormat]` with the matching pair, such as `ja` and `nee`. |
 | Several values separated by `;`, a tab, a vertical bar or `,` (other than the delimiter) that each convert, such as `1;2` for an `int` | The file probably uses that character as delimiter. |
 
+A decimal comma read with the invariant culture is an error, not a value ten times too large: a group separator is accepted only between groups of digits of the culture's group sizes (see [Culture and numbers](OPTIONS.md#culture-and-numbers)).
+
+```csharp
+using Net.Code.Csv;
+
+try
+{
+    var rows = ReadCsv.FromString<Row>("Name;Amount\nJan;12,5", delimiter: ';', hasHeaders: true).ToList();
+}
+catch (CsvConversionException e)
+{
+    Console.WriteLine(e.InnerException.Message); // The group separator ',' is not between groups of digits; the culture's numbers use groups of 3 digits.
+    Console.WriteLine(e.Hint); // The value looks like it uses ',' as decimal separator, but the invariant culture uses '.'; read it with a culture that uses ',', such as cultureInfo: new CultureInfo("nl-BE").
+}
+
+record Row(string Name, decimal Amount);
+```
+
 The last case is what a semicolon-separated file read with the default `,` often looks like:
 
 ```csharp
