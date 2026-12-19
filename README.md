@@ -88,6 +88,10 @@ netcsv schema path/to/file.csv --csharp Row
 
 See [The netcsv command](https://jhgbrt.github.io/netcsv/CLI.html).
 
+For agents in hosts without a shell, `netcsv mcp` runs the same inspection and schema export, plus a
+parsed preview of the rows, as read-only MCP tools, limited to the folders given with `--root`. See
+[The netcsv MCP server](https://jhgbrt.github.io/netcsv/MCP.html).
+
 Writing
 -------
 

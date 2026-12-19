@@ -13,7 +13,9 @@ under control.
   (parsed rows from an offset, capped).
 - Files are read only under the roots given with `--root` (repeatable; default the current directory).
 - Every tool result is capped in size and returns structured JSON with a short text summary.
-- Not breaking: the library and the existing CLI commands do not change.
+- Library, additive: `IDataReader.GetLineNumber()`, the line number of the current record of a reader created by
+  `ReadCsv`, so that `csv_preview` can report line numbers through the public API.
+- Not breaking: the existing library API and the existing CLI commands do not change.
 
 Non-goals:
 - No write, convert or delete tools; the server never modifies files.
@@ -28,6 +30,7 @@ Non-goals:
 - `mcp-server`: the `netcsv mcp` server, its tools, the path policy and the output limits.
 
 ### Modified Capabilities
+- `error-diagnostics`: the line number of the current record, counted like the line numbers of the errors.
 
 ## Impact
 
@@ -35,6 +38,8 @@ Non-goals:
   `add-csv-inspect`, `add-schema-export` and `add-read-report`.
 - New package dependency, in the tool only: the official MCP C# SDK (`ModelContextProtocol`) and
   `Microsoft.Extensions.Hosting`. The library is unaffected.
-- Code: `Net.Code.Csv.Tool/Mcp/`; tests in `Net.Code.Csv.Tool.Tests` with an in-memory MCP client.
+- Code: `Net.Code.Csv.Tool/Mcp/`; tests in `Net.Code.Csv.Tool.Tests` with an in-memory MCP client. One extension
+  method in the library (`Extensions.GetLineNumber`); no change to the parser, its hot path or the golden file.
+- Docs: `docs/READING.md` mentions `GetLineNumber()`.
 - Docs: a section in `docs/CLI.md` (or a new `docs/MCP.md`) with host configuration examples for Claude Code, Claude
   Desktop and VS Code; RELEASE_NOTES.md; README.

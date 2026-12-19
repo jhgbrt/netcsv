@@ -45,16 +45,14 @@ internal sealed class DetectionOptions
 
     private static char? ParseDelimiter(ArgumentResult result)
     {
-        var token = result.Tokens.Count > 0 ? result.Tokens[0].Value : "";
-        switch (token)
+        try
         {
-            case "tab" or "\\t":
-                return '\t';
-            case { Length: 1 }:
-                return token[0];
-            default:
-                result.AddError($"The delimiter must be one character or 'tab', not '{token}'.");
-                return null;
+            return DetectionOverrides.ParseDelimiter(result.Tokens.Count > 0 ? result.Tokens[0].Value : "");
+        }
+        catch (NetcsvException e)
+        {
+            result.AddError(e.Message);
+            return null;
         }
     }
 }

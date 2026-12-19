@@ -15,13 +15,13 @@
     <FileVersion>$(NetCsvVersion).0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Title>netcsv</Title>
-    <Description>The netcsv command: inspect an unknown CSV file (delimiter, header, encoding, separators, column types, anomalies) and write a JSON schema contract or a C# record for it. Built on Net.Code.Csv.</Description>
+    <Description>The netcsv command: inspect an unknown CSV file (delimiter, header, encoding, separators, column types, anomalies) and write a JSON schema contract or a C# record for it; netcsv mcp runs the same operations as read-only tools for AI agents (Model Context Protocol). Built on Net.Code.Csv.</Description>
     <Authors>Jeroen Haegebaert</Authors>
     <Copyright>Copyright 2026 Jeroen Haegebaert</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://jhgbrt.github.io/netcsv/CLI.html</PackageProjectUrl>
     <RepositoryUrl>https://github.com/jhgbrt/netcsv</RepositoryUrl>
-    <PackageTags>csv;cli;dotnet-tool</PackageTags>
+    <PackageTags>csv;cli;dotnet-tool;mcp</PackageTags>
     <PackageReleaseNotes>https://jhgbrt.github.io/netcsv/RELEASE_NOTES.html</PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
@@ -29,5 +29,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.CommandLine" Version="3.0.1" />
+    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
   </ItemGroup>
 </Project>

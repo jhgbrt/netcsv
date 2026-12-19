@@ -39,6 +39,43 @@ are constants in this change; options can come later if they prove too tight.
 server cannot prevent that, but it never puts cell values into its own prose, and the tool descriptions say that
 values are file content.
 
+**Result shape: summary, structured content, JSON copy.** Each result has a summary written by the server (counts and
+fixed words only; no column names, values or encoding names from the file), the JSON as `structuredContent`, and the
+same JSON as a second text block. The copy is there because the protocol asks servers to mirror structured content in
+text for clients that read only text; it holds file text only inside the JSON. The tools declare no output schema:
+the `omitted` object is added only when a result is shortened, and a strict client could reject a result that does
+not match a declared schema. The server builds `CallToolResult` itself instead of letting the SDK serialise a return
+value, so it controls both blocks and the error text.
+
+**Errors as tool results.** `NetcsvException` messages (the same sentences the command prints) become error results.
+Any other exception gives only its type name: messages of library exceptions such as `MalformedCsvException` quote
+raw file content. Details go to the log on standard error.
+
+**Shortening.** Sizes are measured as UTF-8 with the default JSON encoder, which escapes non-ASCII characters: an upper
+bound for any client's serialisation. Items are removed from the end of a list by binary search, in a fixed order per
+tool: `csv_inspect` anomalies then columns; `csv_schema` columns, or for C# the last lines; `csv_preview` rows (keeping
+one) then columns. A shortened contract keeps the `omitted` property, which the contract parser refuses as unknown, so
+it cannot be used to validate a file by mistake; the summary says it is incomplete.
+
+**Line numbers through a public accessor.** `csv_preview` needs the line of each row, and the tool uses only the
+library's public API. Counting line breaks in the tool would be wrong for quoted line breaks and skipped empty and
+comment lines, so the library gets one extension method, `IDataReader.GetLineNumber()`, that returns the reader's
+existing internal count (the one `CsvConversionException.LineNumber` uses). It adds no work per character or per
+record. That count does not include line breaks inside quoted fields; the accessor documents that rather than
+changing the count, which would change the error line numbers too.
+
+**Preview reading.** `csv_preview` inspects the file (the same sample as `csv_inspect`) and reads it with the detected
+dialect and `CsvBehaviour.Default` with `MissingFieldAction.ReplaceByNull`, so a short row shows nulls instead of
+ending the preview. A `MalformedCsvException` ends the preview with the line and a message of the server's own.
+
+**SDK 2.5.0, as built.** Tools are static methods with `[McpServerTool(ReadOnly = true, Idempotent = true,
+Destructive = false, OpenWorld = false)]`, registered with `WithTools(IEnumerable<Type>)` on a host from
+`Host.CreateEmptyApplicationBuilder` (no default configuration or logging providers) and `WithStreamServerTransport`.
+`netcsv mcp` passes the raw standard input and output streams and redirects `Console.Out` to standard error, so a
+stray write cannot corrupt the protocol; tests pass an in-memory pipe pair to the same host. Client roots are marked
+obsolete in 2.5.0 (deprecated from protocol revision 2026-07-28, SEP-2577); the server still asks for them when the
+client declares the capability, and falls back to its own roots when the request fails.
+
 **No effect on reading.** The server calls the same command classes as the CLI: no change to the library's hot path,
 streaming or the golden file. `csv_preview` reads only up to `offset + rows` lines and stops.
 
@@ -47,8 +84,11 @@ streaming or the golden file. `csv_preview` reads only up to `offset + rows` lin
 - [SDK churn: the MCP C# SDK and protocol are still moving] → pin the version; the SDK is confined to `Mcp/`; the
   core commands do not reference it.
 - [Path checks bypassed through hard links or races (TOCTOU) on a changed symlink] → the server only reads, so the
-  worst case is reading a file the user could read anyway; the check is done on the opened handle's final path where
-  the platform allows it.
+  worst case is reading a file the user could read anyway. The command opens the canonical path that was checked (all
+  links already resolved), not the path the client sent; a link created or changed between the check and the open is
+  not caught.
+- [Rows with more fields than the header] → the reader drops the extra fields, so `csv_preview` does not show them;
+  `csv_inspect` reports such lines as `fieldCount` anomalies.
 - [Agents ask for preview pages until they have read the whole file] → acceptable: each page is capped, and `inspect`
   and `validate` are the intended tools for whole-file questions.
 
@@ -56,4 +96,5 @@ streaming or the golden file. `csv_preview` reads only up to `offset + rows` lin
 
 - Should the server also expose the schema contract and the inspection report as MCP resources? Proposed: not until a
   host needs it.
-- Confirm the current stable `ModelContextProtocol` version when implementing (task 1.1).
+- Resolved: `ModelContextProtocol` 2.5.0 (current stable, pinned), with `Microsoft.Extensions.Hosting` 11.0.1, the
+  version the SDK's `Hosting.Abstractions` dependency requires.

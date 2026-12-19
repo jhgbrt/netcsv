@@ -43,6 +43,7 @@ public static class NetcsvCommandLine
     {
         InspectCli.Build(),
         SchemaCli.Build(),
+        McpCli.Build(),
     };
 
     /// <summary>
