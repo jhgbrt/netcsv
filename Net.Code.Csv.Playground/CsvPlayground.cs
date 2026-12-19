@@ -288,7 +288,7 @@ internal sealed class CsvPlayground
             var first = true;
             foreach (var line in rejection.Lines)
             {
-                var more = first && rejection.Count > rejection.Lines.Count ? $" ({rejection.Count - rejection.Lines.Count:N0} more rows)" : string.Empty;
+                var more = first && rejection.Count > rejection.Lines.Count ? $" ({PlaygroundText.N(rejection.Count - rejection.Lines.Count)} more not listed)" : string.Empty;
                 items.Add(new PlaygroundProblem(
                     ProblemSource.Read,
                     rejection.Reason.ToString(),
@@ -309,13 +309,17 @@ internal sealed class CsvPlayground
             report.ToString());
     }
 
-    private static string Describe(CsvRejection rejection) => rejection.Reason switch
+    private static string Describe(CsvRejection rejection)
     {
-        CsvRejectionReason.Conversion => $"Does not convert to the column's type ({rejection.Count:N0} rows)",
-        CsvRejectionReason.MissingField => $"Too few fields ({rejection.Count:N0} rows)",
-        CsvRejectionReason.MalformedQuote => $"A quote in the wrong place ({rejection.Count:N0} rows)",
-        _ => rejection.Reason.ToString(),
-    };
+        var rows = rejection.Count == 1 ? "1 row" : $"{PlaygroundText.N(rejection.Count)} rows";
+        return rejection.Reason switch
+        {
+            CsvRejectionReason.Conversion => $"Does not convert to the column's type ({rows})",
+            CsvRejectionReason.MissingField => $"Too few fields ({rows})",
+            CsvRejectionReason.MalformedQuote => $"A quote in the wrong place ({rows})",
+            _ => rejection.Reason.ToString(),
+        };
+    }
 
     /// <summary>The typed values of a column, converted the first time they are asked for; null for a text column.</summary>
     public TypedColumn? Typed(int column)
@@ -500,7 +504,13 @@ internal sealed class CsvPlayground
         }
         catch (CsvConversionException e)
         {
-            return (e.InnerException?.Message ?? e.Message, e.Hint);
+            // The library's message without the line and field of the one-value read, which are not the cell's. The
+            // inner exception's message is left out: published WebAssembly apps carry resource keys, not the texts.
+            // The contract's culture is the invariant one with its separators, so name the separator, not the culture.
+            var numeric = column.Type == typeof(decimal) || column.Type == typeof(double) || column.Type == typeof(float);
+            var how = (e.Format is null ? string.Empty : $", format '{e.Format}'")
+                + (numeric ? $", decimal separator '{Contract!.Dialect!.DecimalSeparator}'" : string.Empty);
+            return ($"Cannot convert '{raw}' to {e.TargetType?.Name ?? column.TypeName}{how}.", e.Hint);
         }
         catch (Exception e) when (e is FormatException or MalformedCsvException or ArgumentException)
         {

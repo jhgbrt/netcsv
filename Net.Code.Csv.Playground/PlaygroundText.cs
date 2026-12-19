@@ -28,6 +28,9 @@ internal static class PlaygroundText
     /// <summary>An encoding as the dialect bar shows it: its web name.</summary>
     public static string Encoding(Encoding? encoding) => encoding?.WebName ?? "unknown";
 
+    /// <summary>A type as the schema contract names it, such as <c>Int32</c>.</summary>
+    public static string TypeName(Type type) => Net.Code.Csv.Tool.Contract.ContractTypes.NameOf(type) ?? type.Name;
+
     /// <summary>A number with thousands separators, the same in every browser language.</summary>
     public static string N(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 }

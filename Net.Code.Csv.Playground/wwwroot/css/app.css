@@ -1,1 +1,146 @@
+/* Net.Code.Csv playground: the layout. Colours, fonts and the header come from the site's stylesheet
+   (../assets/site.css), so the playground follows the site's palette and its light/dark choice. */
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; font-size: 15px; }
+#app { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.loading { margin: auto; padding: 2rem; color: var(--muted); text-align: center; }
+.muted { color: var(--muted); }
+code { font: .9em var(--mono); }
 
+.playground { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .55rem; padding: .7rem 1rem .8rem; }
+
+/* ---------- Toolbar and dialect bar ---------- */
+.toolbar, .dialect { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; }
+.toolbar label, .dialect label { display: inline-flex; align-items: center; gap: .45rem; color: var(--muted); font-size: .85rem; font-weight: 600; }
+.dialect { padding: .45rem .7rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.dialect label span:first-child { white-space: nowrap; }
+.toolbar .grow { flex: 1; }
+.toolbar .source { font: .8rem var(--mono); color: var(--heading); max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toolbar .private { color: var(--muted); font-size: .8rem; }
+.group-separator { color: var(--muted); font-size: .8rem; }
+
+select, input[type="text"], textarea {
+  font: inherit; font-size: .85rem; color: var(--heading); background: var(--panel);
+  border: 1px solid var(--line-strong); border-radius: 8px; padding: .28rem .5rem;
+}
+select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.button-like {
+  position: relative; display: inline-flex; align-items: center; gap: .4rem; cursor: pointer;
+  font: inherit; font-size: .85rem; font-weight: 600; color: var(--heading); background: var(--panel);
+  border: 1px solid var(--line-strong); border-radius: 8px; padding: .3rem .7rem;
+}
+.button-like:hover:not(:disabled) { border-color: var(--accent); }
+.button-like:disabled { opacity: .5; cursor: default; }
+.button-like.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+/* The file picker: the input covers its label, so a click anywhere on it opens the dialog. */
+label.open { color: var(--heading); }
+label.open input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+button.link { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
+
+.badge { font: 600 .68rem var(--mono); text-transform: uppercase; letter-spacing: .04em; padding: .12rem .36rem; border-radius: 5px; background: var(--raised); color: var(--muted); }
+.badge.high { background: color-mix(in srgb, #2e9d5b 18%, var(--panel)); color: color-mix(in srgb, #2e9d5b 75%, var(--heading)); }
+.badge.medium { background: color-mix(in srgb, var(--warm) 18%, var(--panel)); color: var(--warm); }
+.badge.low { background: color-mix(in srgb, #d64545 18%, var(--panel)); color: color-mix(in srgb, #d64545 80%, var(--heading)); }
+.badge.given { background: var(--accent-soft); color: var(--accent-strong); }
+
+.paste { display: flex; flex-direction: column; gap: .4rem; }
+.paste textarea { min-height: 8rem; resize: vertical; font: .82rem/1.45 var(--mono); }
+.paste-actions { display: flex; gap: .5rem; }
+
+.notice, .error {
+  margin: 0; padding: .45rem .8rem; border-radius: 8px; font-size: .85rem; color: var(--heading);
+  background: color-mix(in srgb, var(--warm) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--warm) 45%, var(--line));
+}
+
+/* ---------- Workspace: sheet and side panel ---------- */
+.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 23rem; gap: .8rem; }
+.sheet-area { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
+.sheet-status { display: flex; flex-wrap: wrap; gap: .3rem 1rem; min-height: 1.4rem; color: var(--muted); font-size: .82rem; }
+.empty { margin: auto; max-width: 30rem; text-align: center; color: var(--muted); }
+
+.sheet {
+  flex: 1; min-height: 0; overflow: auto; position: relative;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  font: .8rem/1 var(--mono);
+}
+.row { display: grid; grid-template-columns: var(--cols); width: max-content; min-width: 100%; height: 28px; }
+.row:not(.head):not(.filters):hover .cell { background: color-mix(in srgb, var(--accent) 5%, var(--panel)); }
+.row.selected .cell { background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
+.cell {
+  height: 28px; padding: 0 .5rem; line-height: 27px; overflow: hidden; white-space: pre; text-overflow: ellipsis;
+  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--text); background: var(--panel);
+}
+.cell.number { text-align: right; }
+.cell.misfit { color: #c0392b; background: color-mix(in srgb, #d64545 10%, var(--panel)); }
+[data-theme="dark"] .cell.misfit { color: #ff8a80; }
+.cell.empty-cell { background: var(--bg-soft); }
+.cell.current { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cell.line { position: sticky; left: 0; z-index: 1; text-align: right; color: var(--muted); background: var(--bg-soft); }
+
+/* The header and filter rows stay at the top; the line column stays at the left. */
+.row.head, .row.filters { position: sticky; z-index: 2; }
+.row.head { top: 0; height: 34px; }
+.row.filters { top: 34px; height: 32px; }
+.row.head .cell, .row.filters .cell { background: var(--raised); color: var(--heading); }
+.row.head .cell { height: 34px; display: flex; align-items: center; gap: .35rem; position: relative; font-family: "Schibsted Grotesk", system-ui, sans-serif; font-size: .82rem; }
+.row.head .cell.line, .row.filters .cell.line { z-index: 3; justify-content: flex-end; font: 600 .7rem var(--mono); color: var(--muted); }
+.row.filters .cell { height: 32px; display: flex; align-items: center; gap: .25rem; padding: 0 .25rem; }
+.row.filters select, .row.filters input { min-width: 0; padding: .12rem .25rem; font-size: .75rem; border-radius: 5px; }
+.row.filters select { flex: 0 1 auto; max-width: 7.5rem; }
+.row.filters input { flex: 1 1 3rem; width: 3rem; }
+.filter-label { font: 600 .7rem var(--mono); }
+button.sort { display: inline-flex; align-items: center; gap: .25rem; min-width: 0; flex: 1; border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+button.sort .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.sort .arrow { color: var(--accent); font-size: .7rem; }
+.type { flex: none; font: 600 .64rem var(--mono); padding: .1rem .3rem; border-radius: 4px; background: var(--accent-soft); color: var(--accent-strong); }
+.resize { position: absolute; top: 0; right: -4px; width: 8px; height: 100%; cursor: col-resize; z-index: 4; touch-action: none; }
+.resize:hover { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* ---------- Side panel ---------- */
+.side { min-height: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.side-tabs { display: flex; border-bottom: 1px solid var(--line); }
+.side-tabs button { flex: 1; border: 0; border-bottom: 2px solid transparent; background: none; padding: .55rem .4rem; cursor: pointer; font: 600 .8rem "Schibsted Grotesk", system-ui, sans-serif; color: var(--muted); }
+.side-tabs button[aria-selected="true"] { color: var(--accent-strong); border-bottom-color: var(--accent); }
+.side-panel { flex: 1; min-height: 0; overflow: auto; padding: .7rem .8rem; font-size: .85rem; line-height: 1.45; }
+.side-panel p { margin: 0 0 .6rem; }
+.problems, .profiles { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.problems button {
+  width: 100%; text-align: left; cursor: pointer; display: grid; gap: .1rem; font: inherit; font-size: .8rem; color: var(--text);
+  background: var(--bg-soft); border: 1px solid var(--line); border-left: 3px solid var(--warm); border-radius: 6px; padding: .35rem .55rem;
+}
+.problems button.inspection { border-left-color: var(--muted); }
+.problems button:hover, .problems button:focus-visible { border-color: var(--accent); }
+.problems .where { font: 600 .75rem var(--mono); color: var(--heading); }
+.problems .reason { font: .7rem var(--mono); color: var(--muted); }
+.hint { color: var(--warm); }
+.profiles li { padding: .35rem 0; border-bottom: 1px solid var(--line); }
+.profiles .name { font-weight: 700; color: var(--heading); }
+.profiles .facts { display: block; color: var(--muted); font-size: .78rem; }
+.details { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .8rem; margin: 0; }
+.details dt { color: var(--muted); font-weight: 600; }
+.details dd { margin: 0; overflow-wrap: anywhere; }
+.details .raw { white-space: pre-wrap; background: var(--bg-soft); padding: .05rem .3rem; border-radius: 4px; }
+.export h2 { font-size: .95rem; margin: .9rem 0 .3rem; color: var(--heading); }
+.export h2:first-child { margin-top: 0; }
+.export .actions { display: flex; gap: .4rem; margin-bottom: .4rem; }
+.export pre.code { margin: 0; max-height: 16rem; overflow: auto; padding: .6rem .7rem; border-radius: 8px; background: var(--code-bg); color: var(--code-text); font: .74rem/1.45 var(--mono); }
+
+/* ---------- Drop zone: shown by playground.js while files are dragged over the page ---------- */
+.drop-zone {
+  position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); border: 3px dashed var(--accent);
+}
+.drop-zone p { font-size: 1.3rem; font-weight: 700; color: var(--heading); pointer-events: none; }
+.drop-zone input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: copy; }
+body.dragging .drop-zone { display: flex; }
+
+#blazor-error-ui { display: none; position: fixed; inset: auto 0 0 0; padding: .7rem 1.2rem; background: var(--warm); color: #000; z-index: 70; }
+#blazor-error-ui .reload { color: inherit; font-weight: 700; margin-left: .5rem; }
+
+@media (max-width: 960px) {
+  html, body { height: auto; }
+  .workspace { grid-template-columns: 1fr; }
+  .sheet { min-height: 70vh; }
+  .side { max-height: 60vh; }
+  .toolbar .private { display: none; }
+}

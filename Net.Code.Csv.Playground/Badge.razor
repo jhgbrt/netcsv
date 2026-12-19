@@ -1,0 +1,16 @@
+@* How sure the inspection is about a detected value; "given" when the user chose it. *@
+<span class="badge @PlaygroundText.Confidence(Confidence)" title="@Title">@PlaygroundText.Confidence(Confidence)</span>
+
+@code {
+    /// <summary>The confidence to show.</summary>
+    [Parameter]
+    public Confidence Confidence { get; set; }
+
+    private string Title => Confidence switch
+    {
+        Confidence.High => "Detected: all the evidence agrees",
+        Confidence.Medium => "Detected: most of the evidence agrees, or a tie was broken",
+        Confidence.Low => "Detected with little evidence: check it",
+        _ => "Your choice, not detected",
+    };
+}

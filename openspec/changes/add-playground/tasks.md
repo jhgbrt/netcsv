@@ -16,10 +16,10 @@
 
 ## 3. UI
 
-- [ ] 3.1 Drop zone, file picker, paste, sample picker
-- [ ] 3.2 Dialect bar with confidences and overrides
-- [ ] 3.3 Sheet on `Virtualize`: sticky header and line numbers, type badges, resize, sort, filter row, cell selection
-- [ ] 3.4 Problems panel with jump to line; cell details panel; export menu; copy link
+- [x] 3.1 Drop zone, file picker, paste, sample picker
+- [x] 3.2 Dialect bar with confidences and overrides
+- [x] 3.3 Sheet on `Virtualize`: sticky header and line numbers, type badges, resize, sort, filter row, cell selection
+- [x] 3.4 Problems panel with jump to line; cell details panel; export menu; copy link
 
 ## 4. Publish
 

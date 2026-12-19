@@ -1,10 +1,779 @@
+@using System.Globalization
+@implements IDisposable
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
 <PageTitle>Playground · Net.Code.Csv</PageTitle>
-<p>@_status</p>
+
+<header class="site-header">
+    <div class="brand-group">
+        <a class="home-link" href="https://jhgbrt.github.io/" aria-label="jhgbrt: all projects"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#5b3fd9" stroke="none" /><path d="M8 22 15 11 24 20" stroke="#fff" stroke-width="2.5" fill="none" /><circle cx="8" cy="22" r="3.5" fill="#fff" stroke="none" /><circle cx="15" cy="11" r="3.5" fill="#fff" stroke="none" /><circle cx="24" cy="20" r="3.5" fill="#fff" stroke="none" /></svg><span>jhgbrt</span></a>
+        <span class="slash" aria-hidden="true">/</span>
+        <a class="brand" href="../">Net.Code.Csv</a>
+    </div>
+    <nav class="tabs" aria-label="Site">
+        <a href="../">Get started</a>
+        <a href="../READING.html">Guide</a>
+        <a href="../RELEASE_NOTES.html">Reference</a>
+        <a href="./" aria-current="page">Playground</a>
+        <a href="https://www.nuget.org/packages/Net.Code.Csv">NuGet</a>
+        <a href="https://github.com/jhgbrt/netcsv">GitHub</a>
+    </nav>
+    <div class="tools">
+        <button type="button" class="theme-toggle" aria-label="Switch between light and dark" @onclick="ToggleTheme">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" /></svg>
+        </button>
+    </div>
+</header>
+
+<main class="playground">
+    <div class="toolbar">
+        <label>
+            Sample
+            <select value="@SampleValue" @onchange="SampleChanged" disabled="@_busy">
+                @foreach (var sample in Samples.All)
+                {
+                    <option value="@sample.Name">@sample.Title</option>
+                }
+                @if (_input is { Source: not InputSource.Sample })
+                {
+                    <option value="">@(_input.Source == InputSource.File ? "Your file" : "Pasted text")</option>
+                }
+                else if (_input is null)
+                {
+                    <option value="">None</option>
+                }
+            </select>
+        </label>
+        <label class="button-like open" title="Open a CSV file from your computer; it is read in this page and never uploaded">
+            Open file
+            <InputFile OnChange="FileChosen" accept=".csv,.tsv,.txt,.tab,.psv,text/csv,text/plain" disabled="@_busy" />
+        </label>
+        <button type="button" class="button-like" aria-expanded="@(_pasteOpen ? "true" : "false")" @onclick="TogglePaste" disabled="@_busy">Paste text</button>
+        @if (_input is not null)
+        {
+            <span class="source" title="@_input.Name">@_input.Name · @Size(_input.TotalBytes)</span>
+        }
+        <span class="grow"></span>
+        <span class="private">Runs in your browser: files are not uploaded.</span>
+        <button type="button" class="button-like" @onclick="CopyLink" disabled="@(_input is null)">@(_linkCopied ? "Link copied" : "Copy link")</button>
+    </div>
+
+    @if (_pasteOpen)
+    {
+        <div class="paste">
+            <textarea spellcheck="false" aria-label="CSV text" placeholder="Paste CSV text here, for example a,b&#10;1,2" @bind="_pasteText" @bind:event="oninput"></textarea>
+            <div class="paste-actions">
+                <button type="button" class="button-like primary" @onclick="ReadPasted" disabled="@(string.IsNullOrEmpty(_pasteText) || _busy)">Read text</button>
+                <button type="button" class="button-like" @onclick="TogglePaste">Cancel</button>
+            </div>
+        </div>
+    }
+
+    @if (_playground is { Detected: { } detected, Dialect: { } dialect, Contract.Dialect: { } contract })
+    {
+        <div class="dialect" aria-label="Dialect">
+            <label>
+                <span>Delimiter</span>
+                <select value="@(_overrides.Delimiter is { } d ? DialectOverrides.DelimiterName(d) : "")" @onchange="DelimiterChanged" disabled="@_busy">
+                    <option value="">@PlaygroundText.Delimiter(detected.Dialect.Delimiter) (detected)</option>
+                    @foreach (var candidate in DialectOverrides.Delimiters.Where(c => c != detected.Dialect.Delimiter))
+                    {
+                        <option value="@DialectOverrides.DelimiterName(candidate)">@PlaygroundText.Delimiter(candidate)</option>
+                    }
+                </select>
+                <Badge Confidence="@(_overrides.Delimiter is null ? detected.DelimiterConfidence : Confidence.Given)" />
+            </label>
+            <label>
+                <span>Quote</span>
+                <select value="@(_overrides.Quote switch { null => "", "" => "none", var q => q })" @onchange="QuoteChanged" disabled="@_busy">
+                    <option value="">@PlaygroundText.Quote(detected.Dialect.Quote) (default)</option>
+                    @foreach (var candidate in new[] { "\"", "'", "none" }.Where(c => c != PlaygroundText.Quote(detected.Dialect.Quote)))
+                    {
+                        <option value="@candidate">@candidate</option>
+                    }
+                </select>
+            </label>
+            <label>
+                <span>Header row</span>
+                <select value="@(_overrides.HasHeaders switch { true => "yes", false => "no", null => "" })" @onchange="HeadersChanged" disabled="@_busy">
+                    <option value="">@(detected.Dialect.HasHeaders ? "yes" : "no") (detected)</option>
+                    <option value="@(detected.Dialect.HasHeaders ? "no" : "yes")">@(detected.Dialect.HasHeaders ? "no" : "yes")</option>
+                </select>
+                <Badge Confidence="@(_overrides.HasHeaders is null ? detected.HeaderConfidence : Confidence.Given)" />
+            </label>
+            <label>
+                <span>Encoding</span>
+                <select value="@(_overrides.Encoding ?? "")" @onchange="EncodingChanged" disabled="@(_busy || _input?.Source == InputSource.Text)">
+                    <option value="">@PlaygroundText.Encoding(detected.Dialect.Encoding) (detected)</option>
+                    @foreach (var name in DialectOverrides.Encodings.Where(n => !string.Equals(n, detected.Dialect.Encoding?.WebName, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        <option value="@name">@name</option>
+                    }
+                </select>
+                <Badge Confidence="@(_overrides.Encoding is null ? detected.EncodingConfidence : Confidence.Given)" />
+            </label>
+            <label>
+                <span>Decimal separator</span>
+                <select value="@(_overrides.DecimalSeparator?.ToString() ?? "")" @onchange="DecimalChanged" disabled="@_busy">
+                    <option value="">@detected.DecimalSeparator (detected)</option>
+                    <option value="@(detected.DecimalSeparator == "," ? "." : ",")">@(detected.DecimalSeparator == "," ? "." : ",")</option>
+                </select>
+                <Badge Confidence="@(_overrides.DecimalSeparator is null ? detected.NumberFormatConfidence : Confidence.Given)" />
+            </label>
+            <span class="group-separator" title="The group (thousands) separator follows the decimal separator">group <code>@contract.GroupSeparator</code></span>
+            @if (!_overrides.IsEmpty)
+            {
+                <button type="button" class="button-like" @onclick="ResetOverrides" disabled="@_busy">Use detected values</button>
+            }
+        </div>
+    }
+
+    @foreach (var notice in Notices)
+    {
+        <p class="notice" role="status">@notice</p>
+    }
+
+    <div class="workspace">
+        <section class="sheet-area" aria-label="Sheet">
+            <div class="sheet-status">
+                <span aria-live="polite">@_status</span>
+                @if (_playground is { Error: null } && !_busy)
+                {
+                    <span>@PlaygroundText.RowCount(_view.Length, _playground.Store.RowCount)</span>
+                    @if (_filters.Values.Any(f => f.IsActive))
+                    {
+                        <button type="button" class="link" @onclick="ClearFilters">Clear filters</button>
+                    }
+                    @if (_sort is not null)
+                    {
+                        <span>sorted by @_playground.Columns[_sort.Column].Name @(_sort.Descending ? "(descending)" : "(ascending)")</span>
+                    }
+                }
+            </div>
+
+            @if (_playground is { Error: { } error })
+            {
+                <p class="error" role="alert">@error</p>
+            }
+            else if (_playground is { } playground)
+            {
+                <div class="sheet" style="--cols: @Columns(playground)" role="grid" aria-rowcount="@(_view.Length + 1)" aria-colcount="@(playground.Columns.Count + 1)">
+                    <div class="row head" role="row">
+                        <div class="cell line" role="columnheader">Line</div>
+                        @foreach (var column in playground.Columns)
+                        {
+                            var index = column.Index;
+                            <div class="cell head" role="columnheader" aria-sort="@AriaSort(index)">
+                                <button type="button" class="sort" title="Sort by @column.Name" @onclick="() => SortBy(index)">
+                                    <span class="name">@column.Name</span>
+                                    <span class="arrow" aria-hidden="true">@SortArrow(index)</span>
+                                </button>
+                                <span class="type" title="@(column.Format is null ? column.TypeName : $"{column.TypeName}, format {column.Format}")">@column.TypeName</span>
+                                <span class="resize" data-column="@index" aria-hidden="true"></span>
+                            </div>
+                        }
+                    </div>
+                    <div class="row filters" role="row">
+                        <div class="cell line" role="columnheader"><span class="filter-label">Filter</span></div>
+                        @foreach (var column in playground.Columns)
+                        {
+                            var index = column.Index;
+                            var filter = FilterOf(index);
+                            <div class="cell filter" role="columnheader">
+                                <select aria-label="Filter @column.Name" value="@filter.Kind" @onchange="e => FilterKindChanged(index, e)">
+                                    @foreach (var kind in ColumnFilter.KindsFor(column.Type))
+                                    {
+                                        <option value="@kind">@ColumnFilter.Label(kind)</option>
+                                    }
+                                </select>
+                                @if (filter.Kind is FilterKind.Contains or FilterKind.Equals)
+                                {
+                                    <input type="text" aria-label="Text in @column.Name" value="@filter.Text" @oninput="e => FilterTextChanged(index, filter with { Text = e.Value as string })" />
+                                }
+                                else if (filter.Kind == FilterKind.Range)
+                                {
+                                    <input type="text" class="bound" aria-label="From" placeholder="from" title="As in the file, or 2024-01-31 / 2.5" value="@filter.Min" @oninput="e => FilterTextChanged(index, filter with { Min = e.Value as string })" />
+                                    <input type="text" class="bound" aria-label="To" placeholder="to" title="As in the file, or 2024-01-31 / 2.5" value="@filter.Max" @oninput="e => FilterTextChanged(index, filter with { Max = e.Value as string })" />
+                                }
+                            </div>
+                        }
+                    </div>
+                    <Virtualize Items="_view" ItemSize="RowHeight" OverscanCount="12" Context="row">
+                        <div class="row @(_selected?.Row == row ? "selected" : null)" role="row" @key="row">
+                            <div class="cell line" role="rowheader">@playground.Store.LineNumber(row)</div>
+                            @for (var c = 0; c < playground.Columns.Count; c++)
+                            {
+                                var column = c;
+                                <div class="@CellClass(playground, row, column)" role="gridcell" @onclick="() => SelectCell(row, column)">@playground.Store.Text(row, column)</div>
+                            }
+                        </div>
+                    </Virtualize>
+                </div>
+            }
+            else if (_waitingForFile)
+            {
+                <div class="empty">
+                    <p><strong>This link holds dialect settings for a file.</strong> The file itself is never put in a link: open it, and the settings are applied.</p>
+                </div>
+            }
+        </section>
+
+        <aside class="side" aria-label="Details">
+            <div class="side-tabs" role="tablist">
+                <button type="button" role="tab" aria-selected="@(_tab == Tab.Problems ? "true" : "false")" @onclick="() => _tab = Tab.Problems">Problems@(ProblemCount is { } count ? $" ({count})" : "")</button>
+                <button type="button" role="tab" aria-selected="@(_tab == Tab.Cell ? "true" : "false")" @onclick="() => _tab = Tab.Cell">Cell</button>
+                <button type="button" role="tab" aria-selected="@(_tab == Tab.Columns ? "true" : "false")" @onclick="() => _tab = Tab.Columns">Columns</button>
+                <button type="button" role="tab" aria-selected="@(_tab == Tab.Export ? "true" : "false")" @onclick="() => _tab = Tab.Export">Export</button>
+            </div>
+            <div class="side-panel" role="tabpanel">
+                @switch (_tab)
+                {
+                    case Tab.Problems:
+                        @if (_playground?.Problems is { } problems)
+                        {
+                            @if (problems.Items.Count == 0)
+                            {
+                                <p class="muted">No problems: every row reads with the detected schema.</p>
+                            }
+                            else
+                            {
+                                <p class="muted">@PlaygroundText.N(problems.RowsRejected) rows rejected by a read with <code>InvalidRowAction.Skip</code>; @problems.AnomalyCount anomalies in the inspected sample. Select one to go to its line.</p>
+                                <ul class="problems">
+                                    @foreach (var problem in problems.Items)
+                                    {
+                                        <li>
+                                            <button type="button" class="@(problem.Source == ProblemSource.Read ? "read" : "inspection")" @onclick="() => JumpTo(problem)">
+                                                <span class="where">Line @PlaygroundText.N(problem.LineNumber)@(problem.ColumnName is { } name ? $" · {name}" : "")</span>
+                                                <span class="reason">@problem.Reason</span>
+                                                <span class="message">@problem.Message@(problem.Value is { } value ? $": '{value}'" : "")</span>
+                                                @if (problem.Hint is { } hint)
+                                                {
+                                                    <span class="hint">@hint</span>
+                                                }
+                                            </button>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        }
+                        else if (_playground is { Error: null })
+                        {
+                            <p class="muted">Reading the rows with the schema…</p>
+                        }
+                        break;
+                    case Tab.Cell:
+                        @if (_details is { } details)
+                        {
+                            <dl class="details">
+                                <dt>Column</dt><dd>@details.ColumnName <span class="type">@details.TypeName</span></dd>
+                                <dt>Line</dt><dd>@PlaygroundText.N(details.LineNumber)</dd>
+                                <dt>Text in the file</dt><dd><code class="raw">@(details.Raw.Length == 0 ? "(empty)" : details.Raw)</code></dd>
+                                <dt>Value</dt><dd>@(details.State switch { CellState.Empty => "null (empty)", CellState.Value => details.Value, _ => "none: the text does not convert" })</dd>
+                                @if (details.Error is { } cellError)
+                                {
+                                    <dt>Error</dt><dd>@cellError</dd>
+                                }
+                                @if (details.Hint is { } cellHint)
+                                {
+                                    <dt>Hint</dt><dd class="hint">@cellHint</dd>
+                                }
+                            </dl>
+                        }
+                        else
+                        {
+                            <p class="muted">Select a cell to see its text, its value and why it does not convert.</p>
+                        }
+                        break;
+                    case Tab.Columns:
+                        @if (_playground?.Inspection is { } inspection)
+                        {
+                            <p class="muted">What <code>CsvInspector</code> found in the first @PlaygroundText.N(inspection.RowsSampled) rows@(inspection.ReachedEnd ? " (all of them)" : "").</p>
+                            <ul class="profiles">
+                                @foreach (var profile in inspection.Columns)
+                                {
+                                    <li>
+                                        <span class="name">@profile.Name</span> <span class="type">@PlaygroundText.TypeName(profile.Type)</span>
+                                        @if (profile.Format is { } format)
+                                        {
+                                            <span class="muted"> format <code>@format</code> (@PlaygroundText.Confidence(profile.FormatConfidence))</span>
+                                        }
+                                        <span class="facts">@profile.EmptyCount empty · @profile.NonFittingCount do not fit@(profile.Examples.Count > 0 ? " · e.g. " + string.Join(", ", profile.Examples) : "")</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        break;
+                    case Tab.Export:
+                        @if (_playground is { Error: null } exportable)
+                        {
+                            <section class="export">
+                                <h2>Schema contract</h2>
+                                <p class="muted">The same JSON as <code>netcsv schema</code>@(_overrides.IsEmpty ? "" : ", with your dialect changes"); <code>netcsv validate --schema</code> checks files against it.</p>
+                                <div class="actions">
+                                    <button type="button" class="button-like" @onclick="DownloadContract">Download</button>
+                                    <button type="button" class="button-like" @onclick="() => Copy(exportable.ContractJson(), Copied.Contract)">@(_copied == Copied.Contract ? "Copied" : "Copy")</button>
+                                </div>
+                                <pre class="code"><code>@exportable.ContractJson()</code></pre>
+                                <h2>C# record</h2>
+                                <p class="muted">As <code>CsvInspection.ToCSharp</code> writes it (<code>netcsv schema --csharp @exportable.TypeName</code>).</p>
+                                <div class="actions">
+                                    <button type="button" class="button-like" @onclick="DownloadCSharp">Download</button>
+                                    <button type="button" class="button-like" @onclick="() => Copy(exportable.CSharp(), Copied.CSharp)">@(_copied == Copied.CSharp ? "Copied" : "Copy")</button>
+                                </div>
+                                <pre class="code"><code>@exportable.CSharp()</code></pre>
+                                <h2>Rows</h2>
+                                <p class="muted">The @PlaygroundText.N(_view.Length) rows that pass the filters, in the current order, with the file's dialect.</p>
+                                <div class="actions">
+                                    <button type="button" class="button-like" @onclick="DownloadRows">Download CSV</button>
+                                </div>
+                            </section>
+                        }
+                        break;
+                }
+            </div>
+        </aside>
+    </div>
+</main>
+
+<div class="drop-zone" aria-hidden="true">
+    <p>Drop the CSV file to read it here, in your browser</p>
+    <InputFile OnChange="FileChosen" tabindex="-1" />
+</div>
+
 @code {
-    private string _status = "Loading";
+    private const int RowHeight = 28;
+    private const int DefaultWidth = 150;
+
+    private enum Tab { Problems, Cell, Columns, Export }
+
+    private enum Copied { None, Contract, CSharp }
+
+    private CsvPlayground? _playground;
+    private PlaygroundInput? _input;
+    private DialectOverrides _overrides = DialectOverrides.None;
+    private int[] _view = [];
+    private readonly Dictionary<int, ColumnFilter> _filters = [];
+    private readonly List<int> _widths = [];
+    private SortOrder? _sort;
+    private (int Row, int Column)? _selected;
+    private CellDetails? _details;
+    private Tab _tab = Tab.Problems;
+    private Copied _copied;
+    private string _status = "Loading…";
+    private bool _busy;
+    private bool _pasteOpen;
+    private string _pasteText = string.Empty;
+    private bool _linkCopied;
+    private string? _linkNote;
+    private bool _waitingForFile;
+    private CancellationTokenSource? _pending;
+    private CancellationTokenSource? _loading;
+    private DotNetObjectReference<App>? _self;
+
+    private string SampleValue => _input is { Source: InputSource.Sample } input ? input.Name : string.Empty;
+
+    private string SchemaFileName => Path.GetFileNameWithoutExtension(_input?.Name ?? "file") + ".schema.json";
+
+    private long? ProblemCount => _playground?.Problems is { } problems ? problems.Items.Count : null;
+
+    private IEnumerable<string> Notices => (_playground?.Notices ?? []).Concat(_linkNote is null ? [] : [_linkNote]);
+
     protected override async Task OnInitializedAsync()
     {
-        var p = await CsvPlayground.LoadAsync(PlaygroundInput.FromSample("windows-1252"));
-        _status = $"{p.Error} {p.Dialect?.Encoding?.WebName} {p.Store.RowCount} rows {p.Store.Text(0, 0)} {p.Store.Text(0, 1)}";
+        var link = PlaygroundLink.Parse(new Uri(Navigation.Uri).Query);
+        _overrides = link.Dialect;
+        if (link.Text is { } text)
+        {
+            await Open(PlaygroundInput.FromText(text));
+        }
+        else if (link.Sample is { } sample)
+        {
+            await Open(PlaygroundInput.FromSample(sample));
+        }
+        else if (!_overrides.IsEmpty)
+        {
+            _waitingForFile = true;
+            _status = "Open a file.";
+        }
+        else
+        {
+            await Open(PlaygroundInput.FromSample(Samples.DefaultName));
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _self = DotNetObjectReference.Create(this);
+            await TryJs("playground.init", _self);
+        }
+    }
+
+    /// <summary>Called by playground.js when a column was resized.</summary>
+    [JSInvokable]
+    public void ColumnResized(int column, int width)
+    {
+        while (_widths.Count <= column)
+        {
+            _widths.Add(DefaultWidth);
+        }
+
+        _widths[column] = width;
+        StateHasChanged();
+    }
+
+    private async Task Open(PlaygroundInput input)
+    {
+        _loading?.Cancel();
+        _loading = new CancellationTokenSource();
+        var token = _loading.Token;
+        _busy = true;
+        _input = input;
+        _waitingForFile = false;
+        _linkCopied = false;
+        _linkNote = null;
+        _status = "Reading…";
+        StateHasChanged();
+        await Task.Delay(1);
+
+        CsvPlayground playground;
+        try
+        {
+            playground = await CsvPlayground.LoadAsync(input, _overrides, progress: async rows =>
+            {
+                _status = $"Reading… {PlaygroundText.N(rows)} rows";
+                StateHasChanged();
+                await Task.Delay(1);
+            }, cancellationToken: token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        _playground = playground;
+        _overrides = playground.Overrides;
+        _filters.Clear();
+        _sort = null;
+        _selected = null;
+        _details = null;
+        _widths.Clear();
+        _widths.AddRange(playground.Columns.Select(InitialWidth));
+        _view = playground.Query(_filters, null);
+        _busy = false;
+        _status = playground.Error is null ? string.Empty : "The input could not be read.";
+        await TryJs("playground.setQuery", PlaygroundLink.For(input, _overrides).ToQuery());
+        await TryJs("playground.scrollToTop");
+        StateHasChanged();
+        await Task.Delay(1);
+
+        try
+        {
+            await playground.ReadProblemsAsync(async rows =>
+            {
+                _status = $"Checking rows… {PlaygroundText.N(rows)}";
+                StateHasChanged();
+                await Task.Delay(1);
+            }, token);
+            _status = string.Empty;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private Task Reload() => _input is null ? Task.CompletedTask : Open(_input);
+
+    private async Task SampleChanged(ChangeEventArgs e)
+    {
+        if (Samples.Find(e.Value as string) is { } sample)
+        {
+            _overrides = DialectOverrides.None;
+            await Open(PlaygroundInput.FromSample(sample.Name));
+        }
+    }
+
+    private async Task FileChosen(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        var limits = PlaygroundLimits.Default;
+        var wanted = (int)Math.Min(file.Size, limits.MaxBytes);
+        var bytes = new byte[wanted];
+        _busy = true;
+        _status = $"Opening {file.Name}…";
+        StateHasChanged();
+        try
+        {
+            await using var stream = file.OpenReadStream(maxAllowedSize: long.MaxValue);
+            var read = 0;
+            while (read < wanted)
+            {
+                var n = await stream.ReadAsync(bytes.AsMemory(read, wanted - read));
+                if (n == 0)
+                {
+                    break;
+                }
+
+                read += n;
+            }
+
+            if (read < wanted)
+            {
+                Array.Resize(ref bytes, read);
+            }
+        }
+        catch (IOException exception)
+        {
+            _busy = false;
+            _status = $"{file.Name} could not be read: {exception.Message}";
+            return;
+        }
+
+        if (!_waitingForFile)
+        {
+            _overrides = DialectOverrides.None;
+        }
+
+        await Open(PlaygroundInput.FromFile(file.Name, bytes, file.Size));
+    }
+
+    private void TogglePaste() => _pasteOpen = !_pasteOpen;
+
+    private async Task ReadPasted()
+    {
+        _pasteOpen = false;
+        _overrides = DialectOverrides.None;
+        await Open(PlaygroundInput.FromText(_pasteText));
+    }
+
+    private Task DelimiterChanged(ChangeEventArgs e) => Override(_overrides with { Delimiter = DialectOverrides.ParseDelimiter(e.Value as string) });
+
+    private Task QuoteChanged(ChangeEventArgs e) => Override(_overrides with { Quote = (e.Value as string) switch { "" or null => null, "none" => "", var q => q } });
+
+    private Task HeadersChanged(ChangeEventArgs e) => Override(_overrides with { HasHeaders = (e.Value as string) switch { "yes" => true, "no" => false, _ => null } });
+
+    private Task EncodingChanged(ChangeEventArgs e) => Override(_overrides with { Encoding = e.Value as string is { Length: > 0 } name ? name : null });
+
+    private Task DecimalChanged(ChangeEventArgs e) => Override(_overrides with { DecimalSeparator = (e.Value as string) switch { "." => '.', "," => ',', _ => null } });
+
+    private Task ResetOverrides() => Override(DialectOverrides.None);
+
+    private Task Override(DialectOverrides overrides)
+    {
+        _overrides = overrides;
+        return Reload();
+    }
+
+    private ColumnFilter FilterOf(int column) => _filters.TryGetValue(column, out var filter) ? filter : ColumnFilter.None;
+
+    private async Task FilterKindChanged(int column, ChangeEventArgs e)
+    {
+        var kind = Enum.TryParse<FilterKind>(e.Value as string, out var parsed) ? parsed : FilterKind.None;
+        _filters[column] = FilterOf(column) with { Kind = kind };
+        await Requery();
+    }
+
+    /// <summary>Waits for a pause in typing, so that a large sheet is not filtered on every key.</summary>
+    private async Task FilterTextChanged(int column, ColumnFilter filter)
+    {
+        _filters[column] = filter;
+        _pending?.Cancel();
+        _pending = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(300, _pending.Token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        await Requery();
+    }
+
+    private async Task ClearFilters()
+    {
+        _filters.Clear();
+        await Requery();
+    }
+
+    private async Task SortBy(int column)
+    {
+        _sort = _sort?.Column != column ? new SortOrder(column)
+            : !_sort.Descending ? new SortOrder(column, Descending: true)
+            : null;
+        await Requery();
+    }
+
+    private async Task Requery()
+    {
+        if (_playground is not { Error: null } playground)
+        {
+            return;
+        }
+
+        _busy = true;
+        _status = "Sorting and filtering…";
+        StateHasChanged();
+        await Task.Delay(1);
+        _view = playground.Query(_filters, _sort);
+        _busy = false;
+        _status = string.Empty;
+        await TryJs("playground.scrollToTop");
+    }
+
+    private void SelectCell(int row, int column)
+    {
+        if (_playground is null)
+        {
+            return;
+        }
+
+        _selected = (row, column);
+        _details = _playground.Details(row, column);
+        _tab = Tab.Cell;
+    }
+
+    private async Task JumpTo(PlaygroundProblem problem)
+    {
+        if (_playground is not { } playground)
+        {
+            return;
+        }
+
+        var row = playground.Store.FindRow(problem.LineNumber);
+        if (row < 0)
+        {
+            return;
+        }
+
+        var position = Array.IndexOf(_view, row);
+        if (position < 0)
+        {
+            // Filtered out: show every row again, in the file order, so the line can be shown.
+            _filters.Clear();
+            _sort = null;
+            _view = playground.Query(_filters, null);
+            position = row;
+        }
+
+        _selected = (row, problem.ColumnIndex ?? 0);
+        _details = playground.Details(row, problem.ColumnIndex ?? 0);
+        StateHasChanged();
+        await Task.Delay(1);
+        await TryJs("playground.scrollToRow", position, RowHeight);
+    }
+
+    private string CellClass(CsvPlayground playground, int row, int column)
+    {
+        var info = playground.Columns[column];
+        var classes = "cell";
+        if (!info.IsText && info.Type != typeof(bool) && info.Type != typeof(Guid))
+        {
+            classes += " number";
+        }
+
+        if (playground.Store.Cell(row, column).IsEmpty)
+        {
+            classes += " empty-cell";
+        }
+        else if (!info.IsText && playground.Typed(column)!.State(row) == CellState.DoesNotFit)
+        {
+            classes += " misfit";
+        }
+
+        if (_selected is { } selected && selected.Row == row && selected.Column == column)
+        {
+            classes += " current";
+        }
+
+        return classes;
+    }
+
+    /// <summary>Room for the column name and its type, and some for the values; the user can resize from there.</summary>
+    private static int InitialWidth(PlaygroundColumn column)
+        => Math.Clamp((int)(8.2 * column.Name.Length + 6.6 * column.TypeName.Length + 48), column.IsText ? 140 : 100, 280);
+
+    private string Columns(CsvPlayground playground)
+        => "4.5rem " + string.Join(' ', playground.Columns.Select(c => $"{(c.Index < _widths.Count ? _widths[c.Index] : DefaultWidth)}px"));
+
+    private string SortArrow(int column) => _sort?.Column != column ? string.Empty : _sort.Descending ? "▼" : "▲";
+
+    private string AriaSort(int column) => _sort?.Column != column ? "none" : _sort.Descending ? "descending" : "ascending";
+
+    private async Task CopyLink()
+    {
+        if (_input is null)
+        {
+            return;
+        }
+
+        _linkCopied = await Copy(Navigation.BaseUri + PlaygroundLink.For(_input, _overrides).ToQuery());
+        _linkNote = _input.Source == InputSource.File
+            ? "The link holds your dialect settings only: the file itself is not in the link. Whoever opens it opens the file themselves."
+            : null;
+    }
+
+    private async Task Copy(string text, Copied what)
+    {
+        _copied = await Copy(text) ? what : Copied.None;
+    }
+
+    private async Task<bool> Copy(string text)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("playground.copy", text);
+            return true;
+        }
+        catch (JSException)
+        {
+            // The browser refused clipboard access; the text stays on the page.
+            return false;
+        }
+    }
+
+    private Task Download(string name, string text, string type) => TryJs("playground.download", name, text, type);
+
+    private Task DownloadContract() => _playground is { } playground
+        ? Download(SchemaFileName, playground.ContractJson(), "application/json")
+        : Task.CompletedTask;
+
+    private Task DownloadCSharp() => _playground is { } playground
+        ? Download(playground.TypeName + ".cs", playground.CSharp(), "text/plain")
+        : Task.CompletedTask;
+
+    private Task DownloadRows() => _playground is { } playground
+        ? Download(playground.ExportFileName, playground.ExportCsv(_view), "text/csv")
+        : Task.CompletedTask;
+
+    private Task ToggleTheme() => TryJs("playground.toggleTheme");
+
+    private async Task TryJs(string identifier, params object?[] args)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(identifier, args);
+        }
+        catch (JSException)
+        {
+            // Without the script the page still works: no resizing, scrolling to a problem or downloads.
+        }
+    }
+
+    private static string Size(long bytes) => bytes >= 1024 * 1024
+        ? (bytes / (1024.0 * 1024.0)).ToString("0.#", CultureInfo.InvariantCulture) + " MB"
+        : bytes >= 1024 ? (bytes / 1024.0).ToString("0.#", CultureInfo.InvariantCulture) + " kB"
+        : bytes.ToString(CultureInfo.InvariantCulture) + " bytes";
+
+    public void Dispose()
+    {
+        _pending?.Cancel();
+        _pending?.Dispose();
+        _loading?.Cancel();
+        _loading?.Dispose();
+        _self?.Dispose();
     }
 }
