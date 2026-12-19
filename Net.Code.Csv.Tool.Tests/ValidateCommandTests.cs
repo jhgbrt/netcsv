@@ -360,6 +360,30 @@ public class ValidateCommandTests : IDisposable
     }
 
     [Fact]
+    public void Validate_HeaderOnly_IsValidWithEveryContractColumn()
+    {
+        var path = _folder.File("ages.csv", "Id,Age\n");
+
+        var result = Netcsv.Run("validate", path, "--schema", AgesContract(), "--json");
+
+        Assert.Equal(0, result.ExitCode);
+        using var json = JsonDocument.Parse(result.Out);
+        Assert.Equal(0, json.RootElement.GetProperty("rowsRead").GetInt64());
+        Assert.Equal(["Id", "Age"], json.RootElement.GetProperty("columns").EnumerateArray().Select(c => c.GetProperty("name").GetString()));
+    }
+
+    [Fact]
+    public void Validate_ShortFirstDataLine_IsARejectedRow()
+    {
+        var path = _folder.File("ages.csv", "Id,Age\n1\n2,3\n");
+
+        var result = Netcsv.Run("validate", path, "--schema", AgesContract());
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("missing field, column 'Age': 1 row, line 2", result.Out);
+    }
+
+    [Fact]
     public void Validate_ValueOutOfRange_ExitsWith2AndNamesTheColumn()
     {
         var path = _folder.File("ages.csv", "Id,Age\n1,42\n2,99999999999\n3,7\n");

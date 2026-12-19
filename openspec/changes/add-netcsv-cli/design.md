@@ -67,11 +67,12 @@ as a no-op would suggest a second format; it is a usage error (exit code 2).
 that both assemblies carry it. The tool's informational version has no commit suffix, so `netcsv --version` prints
 the package version.
 
-**Exit codes 0 / 1 / 2.** 0: ran and found nothing wrong; 1: ran and found rejected rows (validate only); 2: could not
+**Exit codes 0 / 1 / 2.** 0: ran and found nothing wrong; 1: ran and found that the file does not fit its contract
+(validate only: rows rejected, or empty values in a column that is not nullable); 2: could not
 run. This lets `netcsv validate` gate a pipeline step.
 
 **Text output by default, `--json` for machines.** The text form is the same `ToString()` the library produces, so
-the CLI adds no second wording to keep in step. The JSON form serialises the result types with System.Text.Json source
+the CLI adds no second wording to keep in step; `validate` adds only its section on empty values (see below). The JSON form serialises the result types with System.Text.Json source
 generation (trimming-safe, no reflection).
 
 **No effect on reading.** The tool calls the library's public API only: no change to the hot path, streaming or the

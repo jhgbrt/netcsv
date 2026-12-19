@@ -39,7 +39,7 @@ public static class NetcsvCommandLine
     }
 
     /// <summary>The root command with its subcommands.</summary>
-    public static RootCommand BuildRootCommand() => new("Inspect CSV files and write schemas for them.")
+    public static RootCommand BuildRootCommand() => new("Inspect CSV files, write schemas for them and validate them against a schema.")
     {
         InspectCli.Build(),
         SchemaCli.Build(),

@@ -141,7 +141,7 @@ The last section appears only when a column that is not `nullable` in the contra
 
 How the file is read:
 
-- With the contract's dialect; `--delimiter` and `--encoding` replace the contract's delimiter and encoding. The other values come from the contract only.
+- With the contract given with `--schema` (or `-s`) and its dialect; `--delimiter` and `--encoding` replace the contract's delimiter and encoding. The other values come from the contract only.
 - With `InvalidRowAction.Skip` and the default `CsvBehaviour` otherwise: unquoted fields are trimmed, empty lines are skipped and a quote inside a quoted field is kept as text.
 - Columns are matched to the header by name, so their order in the file does not matter and columns that are not in the contract are not checked. A contract column that is not in the header stops the command with exit code 2. Without a header line (`hasHeaders` false), columns are read by position.
 - A value out of range for its type, such as `99999999999` for `Int32`, stops the command with exit code 2 and a message that names the column and the data row: the library does not skip such values yet.
