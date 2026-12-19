@@ -21,7 +21,8 @@
 
 - [x] 4.1 Pack `Net.Code.Csv.Tool` in the publish workflow; test locally with `dotnet pack` and
       `dotnet tool install --add-source ./artifacts -g Net.Code.Csv.Tool`
-- [ ] 4.2 Configure trusted publishing for the new package ID on nuget.org (manual, maintainer)
+- [x] 4.2 Trusted publishing for the new package ID on nuget.org: a manual step for the maintainer, moved to the
+      one-time checklist in `RELEASING.md` (it cannot be done from the repository)
 
 ## 5. Docs and release
 

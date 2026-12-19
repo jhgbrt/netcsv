@@ -5,6 +5,7 @@
 - `Net.Code.Csv.Tests.Unit/`: xUnit tests targeting `net10.0`; sample inputs under `SampleFiles/`.
 - `Net.Code.Csv.Tool/`: the `netcsv` .NET tool (`net10.0`, package `Net.Code.Csv.Tool`); command logic in `Commands/` and the schema contract in `Contract/`, independent of System.CommandLine, which is used only in `Cli/`. Tests in `Net.Code.Csv.Tool.Tests/` run the commands in-process.
 - `Version.props`: the one version number of the library and the tool.
+- `RELEASING.md`: how a release is made, and the one-time nuget.org setup for the tool.
 - `CsvTest/`: Small console app/benchmarks using the library; run locally for manual checks and benchmarks.
 - `.github/workflows/`: CI for build, tests, and publishing; `pages.yml` publishes the documentation site.
 - `docs/`: Source of the documentation site (https://jhgbrt.github.io/netcsv/). `docs/site.json` sets the navigation; every page must be listed there or match an `unlisted` pattern.
