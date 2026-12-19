@@ -258,6 +258,37 @@ public class ConversionErrorTests
         Assert.Contains("format 'yes|no'", e.Message);
     }
 
+    [Fact]
+    public void Getter_SuccessPath_DoesNotAllocate()
+    {
+        using var reader = ReadCsv.FromString("Id,Age\n1,42\n", hasHeaders: true);
+        reader.Read();
+        reader.GetInt32(1);
+        reader.GetDecimal(1);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 10_000; i++)
+        {
+            reader.GetInt32(1);
+            reader.GetDecimal(1);
+        }
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void TypedReading_TypeConverterProperty_ThrowsWithLocation()
+    {
+        // Enums convert through their TypeConverter, which throws a FormatException for an unknown name.
+        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Scheduled>("Day\nMonday\nFunday\n", hasHeaders: true).ToList());
+        Assert.Equal(3, e.LineNumber);
+        Assert.Equal("Funday", e.RawValue);
+        Assert.Equal(typeof(DayOfWeek), e.TargetType);
+    }
+
+    private record Scheduled(DayOfWeek Day);
+
     // AsEnumerable over a data reader
 
     [Fact]

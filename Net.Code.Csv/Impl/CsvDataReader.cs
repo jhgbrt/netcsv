@@ -330,9 +330,14 @@ internal class CsvDataReader : IDataReader
         }
         catch (FormatException e) when (e is not CsvConversionException)
         {
-            throw CreateConversionException(i, typeof(T), e, s => convert(s.AsSpan()));
+            throw CreateConversionException(i, e, convert);
         }
     }
+
+    // Separate from GetValue<T>: a lambda there would capture its parameter, and C# allocates the closure for a captured
+    // parameter on every call, including the ones that succeed.
+    private CsvConversionException CreateConversionException<T>(int i, Exception inner, CsvSpanConverter<T> convert)
+        => CreateConversionException(i, typeof(T), inner, s => convert(s.AsSpan()));
 
     private T GetValueCore<T>(int i, CsvSpanConverter<T> convert)
     {
