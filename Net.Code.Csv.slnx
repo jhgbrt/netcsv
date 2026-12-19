@@ -7,6 +7,8 @@
   </Project>
   <Project Path="Net.Code.Csv.Contract/Net.Code.Csv.Contract.csproj">
   </Project>
+  <Project Path="Net.Code.Csv.Playground/Net.Code.Csv.Playground.csproj">
+  </Project>
   <Project Path="Net.Code.Csv.Site/Net.Code.Csv.Site.csproj">
   </Project>
   <Project Path="Net.Code.Csv.Tool/Net.Code.Csv.Tool.csproj">

@@ -1,0 +1,42 @@
+OrderId;Customer;OrderDate;Amount;Paid;Note
+1001;Claes Bakkerij;05/04/2024;1.711,38;true;
+1002;Peeters & Zonen;27/05/2024;251,75;false;
+1003;Dubois SA;02/05/2024;567,81;true;"Deliver to the side entrance,
+not the shop"
+1004;Peeters & Zonen;14/04/2024;188,12;true;
+1005;Peeters & Zonen;18/04/2024;159,95;true;
+1006;Maes NV;21/06/2024;1.533,29;true;
+1007;Dubois SA;19/04/2024;134,99;true;
+1008;Jansen BV;18/02/2024;764,19;false;
+1009;De Smet;18/01/2024;1.501,61;false;"Customer says ""urgent"""
+1010;Mertens;27/06/2024;478,76;true;
+1011;Dubois SA;19/06/2024;497,49;false;
+1012;Peeters & Zonen;18/06/2024;169,59;true;
+1013;Dubois SA;07/04/2024;1.788,62;false;
+1014;Vermeulen;11/04/2024;1.540,01;false;
+1015;Claes Bakkerij;10/02/2024;2.087,41;true;
+1016;Dupont;25/02/2024;219,57;false;
+1017;Mertens;16/03/2024;n/a;false;
+1018;Willems;20/01/2024;314,50;false;
+1019;De Smet;25/03/2024;403,41;false;
+1020;Goossens;02/06/2024;208,47;false;
+1021;Claes Bakkerij;23/03/2024;1.563,10;false;
+1022;Dubois SA;26/04/2024;185,25;true;Paid in two parts
+1023;Willems;16/06/2024;1.746,03;true;
+1024;Jansen BV;24/06/2024;816,61;false;
+1025;Willems;23/04/2024;2.330,32;false;
+1026;Jansen BV;15/03/2024;445,52
+1027;Wouters;02/02/2024;2.018,87;false;
+1028;De Smet;24/02/2024;1.048,06;false;
+1029;Jacobs;28/04/2024;216,23;true;
+1030;Wouters;13/05/2024;733,33;true;
+1031;Hermans;31/02/2024;734,86;false;
+1032;Claes Bakkerij;22/04/2024;609,90;true;
+1033;Peeters & Zonen;06/02/2024;613,06;true;
+1034;Jansen BV;16/05/2024;483,00;false;
+1035;"Lambert; Lambert";01/02/2024;1.103,24;false;
+1036;Dubois SA;19/03/2024;333,96;true;
+1037;Wouters;28/06/2024;2.096,57;false;
+1038;Goossens;13/04/2024;276,41;false;
+1039;Lambert;13/01/2024;504,67;true;
+1040;Maes NV;15/02/2024;293,17;false;

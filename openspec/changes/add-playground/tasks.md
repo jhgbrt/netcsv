@@ -3,16 +3,16 @@
 - [ ] 1.1 Create `Net.Code.Csv.Playground` as in graph and netpdf (csproj settings, Program.cs, App.razor with the site
       header, wwwroot with base href `./`); read a sample with `CsvInspector` and a schema data reader in the browser;
       check code-page encodings, trimming and the download size; record findings in design.md
-- [ ] 1.2 Decide how the contract mapping is shared with the tool (shared project or linked files), and do it
+- [x] 1.2 Decide how the contract mapping is shared with the tool (shared project or linked files), and do it
 
 ## 2. Core (plain classes, tests in Net.Code.Csv.Tests.Unit/Playground)
 
-- [ ] 2.1 `Samples` from embedded repository files; `CsvPlayground` loading a file, pasted text or sample into
+- [x] 2.1 `Samples` from embedded repository files; `CsvPlayground` loading a file, pasted text or sample into
       inspection plus column store, with the size and row limit and progress
-- [ ] 2.2 Typed columns on demand; sort and filters (text, range, boolean, empty, does not fit) combined with AND
-- [ ] 2.3 Problems: anomalies plus a read with Skip and a report, with line numbers
-- [ ] 2.4 Exports: contract JSON equal to `netcsv schema`, C# record, filtered rows as CSV
-- [ ] 2.5 `PlaygroundLink`: parse and write, round trip, unknown and broken parameters ignored, dropped files excluded
+- [x] 2.2 Typed columns on demand; sort and filters (text, range, boolean, empty, does not fit) combined with AND
+- [x] 2.3 Problems: anomalies plus a read with Skip and a report, with line numbers
+- [x] 2.4 Exports: contract JSON equal to `netcsv schema`, C# record, filtered rows as CSV
+- [x] 2.5 `PlaygroundLink`: parse and write, round trip, unknown and broken parameters ignored, dropped files excluded
 
 ## 3. UI
 

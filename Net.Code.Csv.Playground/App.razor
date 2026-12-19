@@ -1,0 +1,10 @@
+<PageTitle>Playground · Net.Code.Csv</PageTitle>
+<p>@_status</p>
+@code {
+    private string _status = "Loading";
+    protected override async Task OnInitializedAsync()
+    {
+        var p = await CsvPlayground.LoadAsync(PlaygroundInput.FromSample("windows-1252"));
+        _status = $"{p.Error} {p.Dialect?.Encoding?.WebName} {p.Store.RowCount} rows {p.Store.Text(0, 0)} {p.Store.Text(0, 1)}";
+    }
+}

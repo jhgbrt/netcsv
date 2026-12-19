@@ -13,6 +13,8 @@
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Net.Code.Csv\Net.Code.Csv.csproj" />
+		<ProjectReference Include="..\Net.Code.Csv.Playground\Net.Code.Csv.Playground.csproj" />
+		<ProjectReference Include="..\Net.Code.Csv.Tool\Net.Code.Csv.Tool.csproj" />
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="Markdig" Version="1.6.0" />
