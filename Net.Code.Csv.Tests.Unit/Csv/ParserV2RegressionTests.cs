@@ -306,14 +306,15 @@ public class ParserV2RegressionTests
     // results were recorded from the original (V1) parser before it was removed (see
     // ParserV2Golden.txt). Each entry holds the line count, the error (if any) and a hash of
     // the parsed fields.
-    private static (List<string[]> Lines, string Error) Parse(string input, Net.Code.Csv.Impl.CsvLayout layout, Net.Code.Csv.Impl.CsvBehaviour behaviour)
+    private static (List<string[]> Lines, string Error) Parse(string input, Net.Code.Csv.Impl.CsvLayout layout, Net.Code.Csv.Impl.CsvBehaviour behaviour,
+        Action<MalformedCsvException, string> onRejected = null)
     {
         var lines = new List<string[]>();
         try
         {
             var text = new StringReader(input);
             var buffered = new Net.Code.Csv.Impl.BufferedCharReader(text);
-            var parser = new Net.Code.Csv.Impl.CsvParser(text, buffered, layout, behaviour);
+            var parser = new Net.Code.Csv.Impl.CsvParser(text, buffered, layout, behaviour, onRejected);
             lines.Add(parser.Header.Fields);
             var enumerator = parser.GetEnumerator();
             while (enumerator.MoveNext())
@@ -408,6 +409,43 @@ public class ParserV2RegressionTests
     {
         var (input, layout, behaviour) = FuzzCase(seed);
         AssertMatchesGolden($"fuzz:{seed}", Parse(input, layout, behaviour));
+    }
+
+    // The fuzz cases again, with missing fields as errors, read with InvalidRowAction.Skip. The 'skip:' entries were
+    // recorded from the Skip implementation itself (there is no older parser to compare with), so the test also checks
+    // the property that makes them right: up to the first bad line, skipping returns exactly what throwing returns,
+    // and without bad lines it returns the same lines. The error column gives the number of dropped lines and the first ten as line:field.
+    [Theory]
+    [MemberData(nameof(FuzzSeeds))]
+    public void RandomInput_WithSkip_DropsOnlyBadLines_AndMatchesGolden(int seed)
+    {
+        var (input, layout, behaviour) = FuzzCase(seed);
+        behaviour = behaviour with { MissingFieldAction = MissingFieldAction.ParseError };
+
+        var thrown = Parse(input, layout, behaviour);
+        var rejected = new List<string>();
+        var skipped = Parse(input, layout, behaviour with { InvalidRowAction = InvalidRowAction.Skip },
+            (e, column) => rejected.Add($"{e.LineNumber}:{e.FieldNumber}"));
+
+        Assert.True(skipped.Lines.Count >= thrown.Lines.Count);
+        for (var i = 0; i < thrown.Lines.Count; i++)
+        {
+            Assert.Equal(thrown.Lines[i], skipped.Lines[i]);
+        }
+        if (thrown.Error is null)
+        {
+            Assert.Empty(rejected);
+            Assert.Equal(thrown.Lines.Count, skipped.Lines.Count);
+        }
+        else if (skipped.Error is not null)
+        {
+            // Only a bad header still throws.
+            Assert.Equal(thrown.Error, skipped.Error);
+            Assert.Empty(thrown.Lines);
+        }
+
+        var result = (skipped.Lines, skipped.Error ?? (rejected.Count == 0 ? null : $"skipped {rejected.Count}: {string.Join(";", rejected.Take(10))}"));
+        AssertMatchesGolden($"skip:{seed}", result);
     }
 
     private static readonly string[] BoundaryFields =
