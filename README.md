@@ -73,6 +73,21 @@ foreach (var row in ReadCsv.FromFile<Row>(inspection.Dialect, "path/to/file.csv"
 }
 ```
 
+From the shell: netcsv
+----------------------
+
+The `netcsv` .NET tool runs the inspection from the shell and writes a JSON schema contract or a
+C# record for a file. `--json` gives machine-readable output for scripts and agents:
+
+```sh
+dotnet tool install -g Net.Code.Csv.Tool
+netcsv inspect path/to/file.csv
+netcsv schema path/to/file.csv --out file.schema.json
+netcsv schema path/to/file.csv --csharp Row
+```
+
+See [The netcsv command](https://jhgbrt.github.io/netcsv/CLI.html).
+
 Writing
 -------
 

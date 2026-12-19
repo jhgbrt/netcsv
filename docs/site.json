@@ -31,6 +31,7 @@
         { "path": "READING.md", "title": "Reading with a data reader" },
         { "path": "TYPED_READING.md", "title": "Reading into your own types" },
         { "path": "INSPECTING.md", "title": "Inspecting an unknown file" },
+        { "path": "CLI.md", "title": "The netcsv command" },
         { "path": "WRITING.md", "title": "Writing" },
         { "path": "OPTIONS.md", "title": "Layout and behaviour" },
         { "path": "SCHEMAS.md", "title": "Schemas" },

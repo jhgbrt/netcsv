@@ -28,7 +28,16 @@ record source instead. Output SHALL go to standard output, or to the path given 
 ### Requirement: Schema contract format
 The JSON contract SHALL contain `netcsv-schema` (the format version, 1), `dialect` (delimiter, quote, escape, comment,
 hasHeaders, encoding, decimalSeparator, groupSeparator) and `columns` (name, type, nullable, format). Reading a
-contract with an unknown version or an unknown type SHALL fail with exit code 2 and a message naming the problem.
+contract with an unknown version, an unknown type or an unknown property SHALL fail with exit code 2 and a message
+naming the problem. A dialect property that is left out SHALL take the `CsvDialect` default.
+
+#### Scenario: Unknown type
+- **WHEN** a contract has a column `Id` with type `Integer`
+- **THEN** reading it fails with a message naming column `Id` and type `Integer`
+
+#### Scenario: Round trip
+- **WHEN** a contract with every type name is mapped to a `CsvDialect` and a `CsvSchema` and back
+- **THEN** the result serialises to the same JSON
 
 #### Scenario: Unknown version
 - **WHEN** `netcsv validate data.csv --schema s.json` runs with a contract whose `netcsv-schema` is 2
@@ -58,6 +67,10 @@ at least one was.
 ### Requirement: Errors and exit codes
 Usage errors, unreadable files and invalid contracts SHALL exit with code 2 and write a one-line message to standard
 error; standard output SHALL then be empty.
+
+#### Scenario: Usage error
+- **WHEN** `netcsv inspect data.csv --colour` runs
+- **THEN** the exit code is 2, standard error names `--colour` on one line, and standard output is empty
 
 #### Scenario: Missing file
 - **WHEN** `netcsv inspect missing.csv` runs and the file does not exist

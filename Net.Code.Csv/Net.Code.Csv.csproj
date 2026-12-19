@@ -1,10 +1,11 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Version.props" />
   <PropertyGroup>
     <TargetFrameworks>netstandard2.1</TargetFrameworks>
     <SignAssembly>False</SignAssembly>
     <Title>Net.Code.Csv</Title>
-    <Version>6.1.0</Version>
+    <Version>$(NetCsvVersion)</Version>
     <Copyright>Copyright 2010 Sébastien Loron, 2021 Jeroen Haegebaert</Copyright>
     <Description>.net library used for csv reading and writing.</Description>
     <Authors>Jeroen Haegebaert</Authors>
@@ -14,8 +15,8 @@
     <RepositoryUrl>https://github.com/jhgbrt/netcsv</RepositoryUrl>
     <PackageTags>csv</PackageTags>
     <PackageReleaseNotes>https://jhgbrt.github.io/netcsv/RELEASE_NOTES.html</PackageReleaseNotes>
-    <AssemblyVersion>6.1.0.0</AssemblyVersion>
-    <FileVersion>6.1.0.0</FileVersion>
+    <AssemblyVersion>$(NetCsvVersion).0</AssemblyVersion>
+    <FileVersion>$(NetCsvVersion).0</FileVersion>
     <LangVersion>preview</LangVersion>
   </PropertyGroup>
   <ItemGroup>

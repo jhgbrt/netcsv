@@ -7,6 +7,8 @@ context: |
   There is one parser (Impl/CsvParser.cs + Impl/CsvStateMachine.cs); CsvParserKind and CsvBehaviour.Parser are
   [Obsolete] no-ops until 7.0. Tests: xUnit in Net.Code.Csv.Tests.Unit (net10.0), including ParserV2RegressionTests
   against Csv/ParserV2Golden.txt and DocumentationSnippetTests, which compile and run the C# blocks in docs/.
+  The netcsv .NET tool (Net.Code.Csv.Tool, net10.0, System.CommandLine, tests in Net.Code.Csv.Tool.Tests) calls the
+  library's public API only; its command logic is independent of the argument parser so that other surfaces can reuse it.
   Benchmarks: CsvTest (BenchmarkDotNet). Docs site built from docs/ by Net.Code.Csv.Site; navigation in docs/site.json.
   Rules: see AGENTS.md. Earlier design notes are in docs/design/ (history, read only; new decisions are OpenSpec changes).
 
