@@ -26,6 +26,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Net.Code.Csv\Net.Code.Csv.csproj" />
+    <ProjectReference Include="..\Net.Code.Csv.Contract\Net.Code.Csv.Contract.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.CommandLine" Version="3.0.1" />

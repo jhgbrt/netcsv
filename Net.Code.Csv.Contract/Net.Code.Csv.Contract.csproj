@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The schema contract of netcsv (netcsv-schema JSON) and its mapping to CsvDialect and CsvSchema: shared by the
+       netcsv tool and the playground, which must not depend on the tool's command line, MCP server or hosting. Not a
+       package of its own: the tool package carries the assembly. The namespaces are the tool's, as before the move. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Net.Code.Csv.Tool</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Net.Code.Csv\Net.Code.Csv.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="netcsv" />
+  </ItemGroup>
+</Project>

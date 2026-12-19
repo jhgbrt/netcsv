@@ -150,7 +150,7 @@ public static class SchemaContractMapping
             SchemaContract? contract;
             try
             {
-                contract = root.Deserialize(NetcsvJson.Context.SchemaContract);
+                contract = root.Deserialize(ContractJson.Context.SchemaContract);
             }
             catch (JsonException e)
             {
@@ -177,7 +177,7 @@ public static class SchemaContractMapping
     }
 
     /// <summary>The JSON text of a contract, indented, ending without a line break.</summary>
-    public static string ToJson(SchemaContract contract) => NetcsvJson.Serialize(contract, NetcsvJson.Context.SchemaContract);
+    public static string ToJson(SchemaContract contract) => JsonSerializer.Serialize(contract, ContractJson.Context.SchemaContract);
 
     /// <summary>Check a contract: the version, a dialect and columns, single characters, separators, encoding, types.</summary>
     /// <exception cref="NetcsvException">The first problem found.</exception>
