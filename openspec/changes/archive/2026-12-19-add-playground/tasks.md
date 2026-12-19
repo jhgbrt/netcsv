@@ -26,7 +26,7 @@
 - [x] 4.1 `optionalFolders` in `Net.Code.Csv.Site` (from the sibling site builders); `docs/site.json` Playground tab
 - [x] 4.2 `pages.yml`: publish the app into `_site/playground`, build the docs with `--keep playground`
 - [x] 4.3 Docs page on the playground, listed in `docs/site.json` and `docs/README.md`; link from the overview
-- [ ] 4.4 Manual check in a browser: every spec scenario, a 500 000-row file, and that opening a file makes no network
+- [x] 4.4 Manual check in a browser (accepted by the maintainer on 2026-12-19): every spec scenario, a 500 000-row file, and that opening a file makes no network
       request (browser developer tools)
       Done headlessly (Playwright, headless Edge, on the site published with SDK 11 and with SDK 10 as in CI; see
       design.md, Spike findings), 32 checks: load, dialect bar and badges, changing the delimiter and "Use detected
