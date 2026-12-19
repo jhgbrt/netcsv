@@ -8,6 +8,7 @@ interface ICsvParser
     CsvHeader Header { get; }
     bool IsAtEnd { get; }
     int FieldCount { get; }
+    int LineNumber { get; }
     IEnumerator<CsvLineSlice> GetEnumerator();
     void Dispose();
 }
@@ -39,10 +40,15 @@ internal class CsvDataReader : IDataReader
     private CsvSchema _schema;
     private int[] _sourceOrdinals;
     private bool _eof;
+    // Lines read by the parsers of earlier result sets: each result set starts a new parser, which counts from 1.
+    private long _lineOffset;
     internal CsvSchema Schema => _schema;
     internal CsvHeader Header => _header;
     internal Converter Converter => _converter;
     internal CsvLineSlice CurrentLine => _line;
+    /// <summary>The line number (from 1) in the input of the current record, across result sets.</summary>
+    internal long LineNumber => _lineOffset + _parser.LineNumber;
+    internal char Delimiter => _layout.Delimiter;
     public CsvDataReader(TextReader reader, CsvLayout csvLayout, CsvBehaviour csvBehaviour, CultureInfo cultureInfo)
     {
         _reader = reader;
@@ -183,7 +189,40 @@ internal class CsvDataReader : IDataReader
             return null;
         }
 
-        return _schema[i].FromSpan(span);
+        var column = _schema[i];
+        try
+        {
+            return column.FromSpan(span);
+        }
+        catch (FormatException e) when (e is not CsvConversionException)
+        {
+            throw CreateConversionException(i, column.Type, e);
+        }
+    }
+
+    /// <summary>
+    /// Describes a field of the current record that failed to convert to <paramref name="targetType"/>, using the
+    /// schema column's conversion (or, without a schema or for a text column, <paramref name="convert"/>).
+    /// </summary>
+    internal CsvConversionException CreateConversionException(int i, Type targetType, Exception inner, Func<string, object> convert = null)
+    {
+        var index = GetIndex(i);
+        var raw = _line.GetField(index).GetString();
+        string format = null;
+        CultureInfo culture = _converter.Culture;
+        Func<string, bool> converts = convert is null ? null : s => convert(s) is not null;
+        if (_schema is not null)
+        {
+            var column = _schema[i];
+            if (column.Type != typeof(string) || convert is null)
+            {
+                format = column.Format;
+                culture = TypedSpanConverter.CultureOf(column.FromSpan);
+                converts = s => column.FromSpan(s.AsSpan()) is not null;
+            }
+        }
+
+        return ConversionError.Create(LineNumber, index, GetName(i), raw, targetType, format, culture, Delimiter, converts, inner);
     }
 
     public int GetValues(object[] values)
@@ -284,6 +323,18 @@ internal class CsvDataReader : IDataReader
     object IDataRecord.this[string name] => GetValue(GetOrdinal(name));
 
     private T GetValue<T>(int i, CsvSpanConverter<T> convert)
+    {
+        try
+        {
+            return GetValueCore(i, convert);
+        }
+        catch (FormatException e) when (e is not CsvConversionException)
+        {
+            throw CreateConversionException(i, typeof(T), e, s => convert(s.AsSpan()));
+        }
+    }
+
+    private T GetValueCore<T>(int i, CsvSpanConverter<T> convert)
     {
         var span = GetRawValueSpan(i, out var isnull);
 
@@ -438,6 +489,7 @@ internal class CsvDataReader : IDataReader
             // (a file that ends with a line break would otherwise report an empty last one).
             do
             {
+                _lineOffset += _parser.LineNumber;
                 InitializeResultSet();
             }
             while (_header.Length == 0 && !_parser.IsAtEnd);

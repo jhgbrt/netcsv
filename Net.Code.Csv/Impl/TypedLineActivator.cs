@@ -10,7 +10,7 @@ internal static class TypedLineActivator<T>
     // culture or in the conversion functions of their schema columns.
     private static readonly Dictionary<ActivatorCacheKey, Func<CsvLineSlice, Converter, CsvColumn[], T>> Cache = new();
 
-    internal static Func<CsvLineSlice, T> Get(CsvSchema schema, CsvHeader header, Converter converter, bool useSchemaConverters)
+    internal static TypedLineReader Get(CsvSchema schema, CsvHeader header, Converter converter, bool useSchemaConverters)
     {
         schema ??= Schema.From<T>();
         var baseMappings = ActivatorMapping.GetMappings(typeof(T), schema);
@@ -37,7 +37,69 @@ internal static class TypedLineActivator<T>
             }
         }
 
-        return line => activator(line, converter, columns);
+        return new TypedLineReader(activator, mappings, columns, converter, useSchemaConverters);
+    }
+
+    /// <summary>
+    /// Reads records of <typeparamref name="T"/> from lines, and explains a conversion error afterwards.
+    /// </summary>
+    internal sealed class TypedLineReader(
+        Func<CsvLineSlice, Converter, CsvColumn[], T> activator,
+        PropertyMapping[] mappings,
+        CsvColumn[] columns,
+        Converter converter,
+        bool useSchemaConverters)
+    {
+        public T Read(CsvLineSlice line) => activator(line, converter, columns);
+
+        /// <summary>
+        /// Called after <see cref="Read"/> threw <paramref name="error"/> for <paramref name="line"/>: converts the fields
+        /// again one by one, in the order the activator does, and describes the first one that fails. Returns null when
+        /// no field fails the same way (the error came from elsewhere, such as the record's constructor).
+        /// </summary>
+        public CsvConversionException Diagnose(CsvLineSlice line, long lineNumber, char delimiter, FormatException error)
+        {
+            for (var i = 0; i < mappings.Length; i++)
+            {
+                var mapping = mappings[i] with { Column = columns[i] };
+                var targetType = mapping.Property.PropertyType.GetUnderlyingType();
+                if (targetType == typeof(string))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    GetValueObject(line, mapping, converter, useSchemaConverters);
+                }
+                catch (FormatException)
+                {
+                    var column = mapping.Column;
+                    var format = useSchemaConverters ? column.Format : mapping.Format;
+                    var culture = useSchemaConverters ? TypedSpanConverter.CultureOf(column.FromSpan) : converter.Culture;
+                    Func<string, bool> converts = useSchemaConverters
+                        ? s => column.FromSpan(s.AsSpan()) is not null
+                        : s => TypedLineValueAccessor.ConvertUsingConverter(converter, targetType, s.AsSpan(), format) is not null;
+                    return ConversionError.Create(
+                        lineNumber,
+                        mapping.SourceOrdinal,
+                        column.Name,
+                        line.GetField(mapping.SourceOrdinal).GetString(),
+                        targetType,
+                        format,
+                        culture,
+                        delimiter,
+                        converts,
+                        error);
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
+
+            return null;
+        }
     }
 
     private static PropertyMapping[] GetPropertyMappings(ActivatorPropertyMapping[] baseMappings, CsvHeader header)
@@ -306,7 +368,7 @@ internal static class TypedLineActivator<T>
         }
     }
 
-    private readonly record struct PropertyMapping(
+    internal readonly record struct PropertyMapping(
         PropertyInfo Property,
         int SourceOrdinal,
         string Format,
@@ -601,7 +663,7 @@ internal static class TypedLineValueAccessor
         return ConvertUsingConverter(converter, targetType, span, format);
     }
 
-    private static object ConvertUsingConverter(Converter converter, Type targetType, ReadOnlySpan<char> span, string format)
+    internal static object ConvertUsingConverter(Converter converter, Type targetType, ReadOnlySpan<char> span, string format)
     {
         if (targetType == typeof(bool))
         {

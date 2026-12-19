@@ -8,6 +8,11 @@ Net.Code.Csv follows semantic versioning: a minor or patch version does not brea
 
 - **Inspecting an unknown file.** `CsvInspector.InspectFile`, `InspectStream` and `InspectString` read the start of the input and report the delimiter, header, encoding, decimal and group separators, date formats and column types, each with a confidence, plus the lines that do not fit. `ToString()` gives a short text report. See [Inspecting an unknown file](INSPECTING.md).
 - **`CsvDialect`** holds a delimiter, quote, header setting, encoding and culture. Every `ReadCsv` method has a new overload that takes one as its first argument, such as `ReadCsv.FromString<T>(dialect, input)`, so a detected dialect can be read back directly.
+- **`CsvConversionException`** says where a field failed to convert and how: `LineNumber`, `FieldNumber`, `ColumnName`, `RawValue`, `TargetType`, `Format` and `Culture`, with the original exception as `InnerException`. For a decimal comma read with a `.` culture, a day-first date read month-first, a yes/no word read as `bool`, and a value that holds several values split by another delimiter, its `Hint` names the likely cause. See [Errors](ERRORS.md#conversion-errors).
+
+### Changed
+
+- **A field that does not convert throws `CsvConversionException`** instead of the bare `FormatException` of the .NET parse method, in typed reading and in the data reader's getters, `GetValue` and indexers. It derives from `FormatException`, so `catch (FormatException)` still works. Code that checks the exact type (`e.GetType() == typeof(FormatException)`, `Assert.Throws<FormatException>`) or the message text must change: catch or assert `CsvConversionException` (or use `Assert.ThrowsAny<FormatException>`), and read `InnerException.Message` for the original message. An `OverflowException` is not wrapped.
 
 ## 6.1.0
 

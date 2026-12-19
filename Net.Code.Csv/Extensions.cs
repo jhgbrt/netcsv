@@ -256,9 +256,51 @@ public static class Extensions
         var activator = GetActivator(type, schema);
         while (reader.Read())
         {
-            var item = activator(reader);
+            object item;
+            try
+            {
+                item = activator(reader);
+            }
+            catch (FormatException e) when (e is not CsvConversionException && reader is CsvDataReader csvReader)
+            {
+                var error = DiagnoseConversion(csvReader, type, schema, e);
+                if (error is null)
+                {
+                    throw;
+                }
+                throw error;
+            }
             yield return item;
         }
+    }
+
+    // Called after the activator failed: converts the mapped fields again in the activator's order and describes the
+    // first that fails, with the original error as inner exception. Null when none fails the same way.
+    private static CsvConversionException DiagnoseConversion(CsvDataReader reader, Type type, CsvSchema schema, FormatException error)
+    {
+        foreach (var mapping in ActivatorMapping.GetMappings(type, schema ?? Schema.From(type)))
+        {
+            var targetType = mapping.Property.PropertyType.GetUnderlyingType();
+            if (targetType == typeof(string))
+            {
+                continue;
+            }
+
+            try
+            {
+                reader.GetValue(mapping.SchemaOrdinal);
+            }
+            catch (CsvConversionException)
+            {
+                return reader.CreateConversionException(mapping.SchemaOrdinal, targetType, error);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     internal static dynamic ToExpando(this IDataRecord rdr) => Dynamic.From(rdr.NameValues().ToDictionary(p => p.name, p => p.value));

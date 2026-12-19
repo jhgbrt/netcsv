@@ -46,7 +46,7 @@ while (reader.Read())
 // Jane 37 Leuven
 ```
 
-Every field is text until you ask for something else. `GetInt32`, `GetDecimal`, `GetDateTime`, `GetBoolean`, `GetGuid` and the other typed getters convert the text when you call them, using the culture you pass as `cultureInfo:` (the invariant culture by default). A field that cannot be converted throws a `FormatException`.
+Every field is text until you ask for something else. `GetInt32`, `GetDecimal`, `GetDateTime`, `GetBoolean`, `GetGuid` and the other typed getters convert the text when you call them, using the culture you pass as `cultureInfo:` (the invariant culture by default). A field that cannot be converted throws a [`CsvConversionException`](ERRORS.md#conversion-errors), a `FormatException` that says which line and column failed.
 
 To get typed values from `GetValue` and the indexer as well, give the reader a [schema](SCHEMAS.md).
 

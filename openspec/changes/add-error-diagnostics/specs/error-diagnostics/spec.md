@@ -1,10 +1,14 @@
 ## ADDED Requirements
 
 ### Requirement: Conversion errors carry their context
-When a field cannot be converted to its target type during typed reading or through a schema getter, the reader SHALL
-throw `CsvConversionException`, which derives from `FormatException`, with the line number (from 1), the field number
-(from 0), the column name, the raw value, the target type, the format (if any), the culture name, and the original
-exception as `InnerException`. The message SHALL contain the line, the column name, the raw value and the target type.
+The reader SHALL throw `CsvConversionException`, which derives from `FormatException`, when a field cannot be
+converted to its target type with a `FormatException` during typed reading (the generic `ReadCsv` methods,
+`AsEnumerable<T>()` and `AsEnumerable(Type)` over a data reader) or through the data reader's typed getters,
+`GetValue`, `GetValues` or indexers (with or without a schema). It carries the line number (from 1, counted like
+`MalformedCsvException.LineNumber`), the field number (the field's position in the line, from 0), the column name, the
+raw value, the target type, the format (if any), the culture name (null when the conversion is a function supplied by
+the caller), and the original exception as `InnerException`. The message SHALL contain the line, the column name, the
+raw value and the target type. An `OverflowException` SHALL NOT be wrapped.
 
 #### Scenario: Integer column with text
 - **WHEN** `Id,Age\n1,42\n2,abc\n` is read with `hasHeaders: true` into `record Row(int Id, int Age)`
@@ -14,6 +18,15 @@ exception as `InnerException`. The message SHALL contain the line, the column na
 #### Scenario: Existing catch blocks keep working
 - **WHEN** the same input is read inside `try { ... } catch (FormatException) { ... }`
 - **THEN** the catch block handles the exception
+
+#### Scenario: Data reader getter
+- **WHEN** `Id,Age\n1,42\n2,abc\n` is read with `hasHeaders: true` as an `IDataReader`, and `GetInt32(1)` is called on the
+  second record
+- **THEN** a `CsvConversionException` is thrown with LineNumber 3, FieldNumber 1, ColumnName `Age` and RawValue `abc`
+
+#### Scenario: Value out of range
+- **WHEN** `Id,Age\n1,99999999999\n` is read with `hasHeaders: true` into `record Row(int Id, int Age)`
+- **THEN** an `OverflowException` is thrown, not a `CsvConversionException`
 
 ### Requirement: Hint for a decimal comma
 The exception SHALL have a hint saying that the value uses `,` as decimal separator and the culture uses `.`, when a
@@ -28,7 +41,8 @@ and the culture's decimal separator is `.`.
 ### Requirement: Hint for day-first dates
 The exception SHALL have a hint that the value looks day-first, naming the format `dd/MM/yyyy` (with the separator
 used), when a DateTime conversion fails, the raw value has the form `a/b/yyyy` (or with `.` or `-`), the first number
-is greater than 12, and the format or culture is month-first.
+is greater than 12 and at most 31, the second number is from 1 to 12, and the format (or, without a format, the
+culture's short date pattern) is month-first: the month comes before both the day and the year.
 
 #### Scenario: 25/12/2026 with a US-style format
 - **WHEN** `25/12/2026` is converted with `[CsvFormat("MM/dd/yyyy")]`
@@ -46,7 +60,8 @@ a Boolean conversion without a format fails on one of `yes`, `no`, `y`, `n`, `ja
 ### Requirement: Hint for a wrong delimiter
 The exception SHALL have a hint naming the likely delimiter when a conversion to a non-string type fails and the
 raw value contains `;`, a tab, `|` or `,` other than the configured delimiter, and every part of the value split on
-that character converts to the target type or is empty.
+that character converts to the target type or is empty, with at least one part not empty. The decimal-comma rule is
+tried first.
 
 #### Scenario: Semicolon file read with comma
 - **WHEN** `a;b\n1;2\n` is read into `record Row(int a, int b)` with the default delimiter `,` and `hasHeaders: true`

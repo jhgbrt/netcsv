@@ -11,6 +11,8 @@ class Converter(CultureInfo cultureInfo)
 {
     private readonly CultureInfo _cultureInfo = cultureInfo ?? CultureInfo.InvariantCulture;
 
+    internal CultureInfo Culture => _cultureInfo;
+
     public bool ToBoolean(ReadOnlySpan<char> value)
         => bool.Parse(value);
     public bool ToBoolean(ReadOnlySpan<char> value, string format)

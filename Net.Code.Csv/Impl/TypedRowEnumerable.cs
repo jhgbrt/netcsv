@@ -28,7 +28,22 @@ internal static class TypedRowEnumerable
 
         while (reader.Read())
         {
-            yield return activator(reader.CurrentLine);
+            var line = reader.CurrentLine;
+            T item;
+            try
+            {
+                item = activator.Read(line);
+            }
+            catch (FormatException e) when (e is not CsvConversionException)
+            {
+                var error = activator.Diagnose(line, reader.LineNumber, reader.Delimiter, e);
+                if (error is null)
+                {
+                    throw;
+                }
+                throw error;
+            }
+            yield return item;
         }
     }
 
@@ -50,7 +65,21 @@ internal static class TypedRowEnumerable
                 yield break;
             }
 
-            yield return activator(line);
+            T item;
+            try
+            {
+                item = activator.Read(line);
+            }
+            catch (FormatException e) when (e is not CsvConversionException)
+            {
+                var error = activator.Diagnose(line, parser.LineNumber, layout.Delimiter, e);
+                if (error is null)
+                {
+                    throw;
+                }
+                throw error;
+            }
+            yield return item;
         }
     }
 }

@@ -33,7 +33,7 @@ Console.WriteLine(person); // Person { Name = John, Age = 42, City = Ghent }
 record Person(string Name, int Age, string City);
 ```
 
-A column whose name matches exactly wins over one that differs only in case. A property without a column of its name takes the column at its own position instead, which is rarely what you want: when a read fails with a `FormatException`, check the header names first.
+A column whose name matches exactly wins over one that differs only in case. A property without a column of its name takes the column at its own position instead, which is rarely what you want: when a read fails with a [`CsvConversionException`](ERRORS.md#conversion-errors), check the header names first.
 
 Without a header line, the columns are matched by position: the first column to the first property, and so on.
 

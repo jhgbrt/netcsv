@@ -124,7 +124,7 @@ public class WriteCsvTests
         var data = "foo";
         var reader = ReadCsv.FromString(data, schema: new CsvSchemaBuilder().AddBoolean("BooleanColumn", "yes", "no", false).Schema);
         reader.Read();
-        Assert.Throws<FormatException>(() => _ = reader[0]);
+        Assert.Throws<CsvConversionException>(() => _ = reader[0]);
     }
 
     class ItemWithBoolean

@@ -1,7 +1,11 @@
 ## Context
 
-Conversions run through `CsvSpanConverter<T>` delegates stored on `CsvColumn` and called from
-`CsvDataReader.GetSchemaRaw<T>`/`GetSchemaNullableRaw<T>` (typed reading) and the `IDataReader` getters. A failure
+Conversions run in three places. Typed reading (`ReadCsv.FromX<T>`, and `AsEnumerable<T>()` over a data reader) uses a
+compiled activator per record (`Impl/TypedLineActivator.cs`) that calls `TypedLineValueAccessor` (the reader's
+`Converter` and culture) or, for `AsEnumerable<T>()` over a reader with a schema, the schema columns'
+`CsvSpanConverter` delegates; it sees only the line, not the line number. `AsEnumerable(Type)` uses the activator in
+`Extensions.cs`, which calls `CsvDataReader.GetSchemaRaw<T>`/`GetSchemaNullableRaw<T>` (its only caller). The
+`IDataReader` getters, `GetValue` and the indexers convert in `CsvDataReader`. A failure
 surfaces as whatever the BCL parse method throws, mostly `FormatException`, sometimes `OverflowException`. The reader
 knows the current line (`Location`) and the schema, but not at the point the delegate throws, because nothing catches
 there. `MalformedCsvException` is thrown by the state machine with raw data, line, column and field number; this
@@ -19,12 +23,27 @@ silently gives `Name = "Jan;1.234"`, `Amount = 56`. Only the first case reaches 
 
 ## Decisions
 
-**Catch at the reader, not in each converter.** `GetSchemaRaw<T>` and the getters wrap the converter call in
-`try/catch (FormatException)` and rethrow `CsvConversionException` with the reader's location and the column. A
-`try` block is expected to cost little when nothing throws, but it may stop the JIT from inlining `GetSchemaRaw<T>`;
-the benchmark requirement and task 4.1 measure this before the change is accepted. If it costs, the fallback is to
-move the `try` into a non-inlined wrapper used only for typed reading. Alternative:
-make each converter return a result type; rejected as a larger change to the hot path and to the public delegate.
+**Catch once per record in typed reading, once per call in the getters.** (Changed during implementation: the first
+version wrapped the converter call in `GetSchemaRaw<T>`, but typed reading does not go through it.) The loops that run
+the activators (`TypedRowEnumerable` for `ReadCsv.FromX<T>` and `AsEnumerable<T>()`, `Extensions.AsEnumerable(Type)`)
+put one `try/catch (FormatException e) when (e is not CsvConversionException)` around the activator call. Only after
+a failure do they find the field: they convert the mapped fields of the same line again, one by one in the activator's
+order, and describe the first that fails, with the original exception as inner exception. If none fails the same way
+(the constructor threw, for example), the original exception is rethrown. The accessors, the compiled activators and
+`GetSchemaRaw<T>` do not change, so their inlining does not change; the success path gains one `try` region per
+record. The data reader's `GetValue(int)` wraps the column's conversion, and the typed getters call a wrapper around
+the old `GetValue<T>` body (now `GetValueCore<T>`), adding one call per getter. Alternative: make each converter
+return a result type; rejected as a larger change to the hot path and to the public delegate.
+
+**Line numbers come from the parser's line enumerator.** `CsvStateMachine.LineEnumerator.LineNumber` (added by
+`add-csv-inspect`) is exposed read-only through `CsvParser`/`ICsvParser`; nothing new is tracked. It counts like
+`MalformedCsvException`: the header, comment lines and skipped empty lines count, a line break inside a quoted field
+does not. A new result set (`EmptyLineAction.NextResult`) starts a new parser that counts from 1, so the data reader
+adds the lines of the earlier result sets.
+
+**Culture is the one the failing conversion used.** The reader's culture for typed reading and the getters; for a
+schema column, the culture of the `CsvSchemaBuilder` that made it (kept on the internal `TypedSpanConverter`); null
+for a conversion function supplied by the caller, in which case the culture-dependent hints are skipped.
 
 **Derive from `FormatException`.** Callers that catch `FormatException` keep working. Alternative: derive from
 `MalformedCsvException` so one catch covers all CSV errors; rejected because it would break existing
@@ -47,7 +66,7 @@ parser, its hot path and the golden file do not change.
 
 - [Code asserting the exact `FormatException` type or message breaks] → release note with the migration
   (`Assert.ThrowsAny<FormatException>`), and the repository's own test is updated.
-- [Lost inlining of `GetSchemaRaw<T>` slows typed reading] → measured in task 4.1; fallback described above.
+- [The `try` region per record or the extra call per getter slows reading] → measured in task 4.1.
 - [A hint is wrong for an unusual file] → hints are phrased as "looks like", and the raw value is always included so
   the caller can judge.
 - [Raw values in exception messages may contain personal data that ends up in logs] → same as `MalformedCsvException`

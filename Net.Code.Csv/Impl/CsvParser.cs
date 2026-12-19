@@ -7,6 +7,7 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
     private bool _disposed;
     private CsvLineSlice? _cachedLine;
     private readonly IEnumerator<CsvLineSlice> _enumerator;
+    private readonly CsvStateMachine.LineEnumerator _lineEnumerator;
 
     public CsvParser(TextReader textReader, BufferedCharReader bufferedReader, CsvLayout layOut, CsvBehaviour behaviour)
     {
@@ -14,7 +15,8 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
         // empty line when empty lines are not skipped.
         IsAtEnd = !bufferedReader.TryGetSpan(out _);
         _csvStateMachine = new CsvStateMachine(bufferedReader, layOut, behaviour);
-        _enumerator = _csvStateMachine.Lines().GetEnumerator();
+        _lineEnumerator = (CsvStateMachine.LineEnumerator)_csvStateMachine.Lines().GetEnumerator();
+        _enumerator = _lineEnumerator;
         _textReader = textReader;
 
         CsvLineSlice? firstLine = ReadFirstLine();
@@ -41,6 +43,12 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
     public bool IsAtEnd { get; }
 
     public int FieldCount => _csvStateMachine.FieldCount ?? -1;
+
+    /// <summary>
+    /// The line number (from 1) of the line last returned, counted like <see cref="MalformedCsvException.LineNumber"/>.
+    /// Also right for the first line when it is cached because there is no header: nothing is read after it.
+    /// </summary>
+    public int LineNumber => _lineEnumerator.LineNumber;
 
     private IEnumerable<CsvLineSlice> Lines()
     {
