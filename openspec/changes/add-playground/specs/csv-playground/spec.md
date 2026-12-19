@@ -92,3 +92,16 @@ dialect, a C# record as `CsvInspection.ToCSharp` writes it, and the rows that pa
 #### Scenario: Export filtered rows
 - **WHEN** a filter leaves 12 of 100 rows and the user exports CSV
 - **THEN** the file has the header and those 12 rows, in the current sort order, with the detected dialect
+
+### Requirement: Share links
+The playground SHALL keep its state in the address: `?sample=<name>` for an unchanged sample, or the pasted text
+deflated and base64url-encoded, plus every dialect override that differs from the detected value. It SHALL NOT put the
+content of a dropped or opened file in the address, and SHALL ignore unknown or undecodable parameters.
+
+#### Scenario: Copy a link to a sample with an override
+- **WHEN** the user opens the sample `semicolon`, sets the decimal separator to `,` and copies the link
+- **THEN** opening that link shows the same sample with the same override
+
+#### Scenario: Dropped file
+- **WHEN** a dropped file is open and the user copies the link
+- **THEN** the link holds only the dialect overrides, and the page says that the file itself is not in the link

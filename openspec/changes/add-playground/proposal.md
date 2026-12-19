@@ -19,6 +19,8 @@ someone reading the docs, and a tool to produce a schema contract or C# record w
 - **Cell details**: raw text, converted value, and the conversion error if any.
 - **Export**: the schema contract (`netcsv-schema` JSON, the same as `netcsv schema`), a C# record, and the filtered
   rows as CSV.
+- **Share links**: the address holds the sample or pasted text and the dialect overrides, as in the graph and netpdf
+  playgrounds. A dropped file is never put in a link.
 
 Non-goals: editing cells; formulas; charts; files on a server or in the cloud; saving sessions.
 
@@ -32,10 +34,12 @@ Non-goals: editing cells; formulas; charts; files on a server or in the cloud; s
 
 ## Impact
 
-- New projects `Net.Code.Csv.Playground` (Blazor WebAssembly, net10.0) and `Net.Code.Csv.Playground.Tests` (xUnit and
-  bUnit), in `Net.Code.Csv.slnx`.
-- Dependency: `Microsoft.AspNetCore.Components.QuickGrid` (Microsoft, MIT). No commercial components.
-- Reuses the library's public API and the tool's contract mapping (`SchemaContractMapping`), which moves to a place
-  both can reference without the playground depending on System.CommandLine or the MCP SDK.
-- `.github/workflows/pages.yml` publishes the app into `_site/playground/`; the docs site links to it.
+- New project `Net.Code.Csv.Playground` (Blazor WebAssembly, net10.0), built like the playgrounds of the sibling
+  repositories `graph` and `netpdf`: `Microsoft.AspNetCore.Components.WebAssembly` and `.Gateway` 11.0.1 (MIT), no
+  component libraries; tests in `Net.Code.Csv.Tests.Unit/Playground/`.
+- Reuses the library's public API and the tool's contract mapping (`SchemaContractMapping`), which has to become
+  usable without System.CommandLine, the MCP SDK and hosting.
+- `.github/workflows/pages.yml` publishes the app into `_site/playground/` and builds the docs with
+  `--keep playground`; `docs/site.json` gets a Playground tab; `Net.Code.Csv.Site` gets the `optionalFolders` setting
+  from the sibling site builders so links into the playground are checked.
 - Docs: a short page on the playground, linked from the overview.
