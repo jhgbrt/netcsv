@@ -11,6 +11,27 @@ class Converter(CultureInfo cultureInfo)
 {
     private readonly CultureInfo _cultureInfo = cultureInfo ?? CultureInfo.InvariantCulture;
 
+    // Read once: NumberGroupSizes returns a new copy on every call, and the common case below needs only one char.
+    private readonly NumberFormatInfo _numberFormat = (cultureInfo ?? CultureInfo.InvariantCulture).NumberFormat;
+    private readonly int[] _groupSizes = (cultureInfo ?? CultureInfo.InvariantCulture).NumberFormat.NumberGroupSizes;
+    // The group separator when it is one ordinary character, else '\0' (no separator, several characters, or a
+    // no-break space, which also matches a space): then every value goes through NumberGroups.Check.
+    private readonly char _groupChar = NumberGroups.SimpleSeparator((cultureInfo ?? CultureInfo.InvariantCulture).NumberFormat);
+
+    // A number without the group separator costs one IndexOf; NumberGroups.Check is not inlined, so the converters
+    // stay small.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private void CheckGroups(ReadOnlySpan<char> value)
+    {
+        if (_groupChar != '\0' && value.IndexOf(_groupChar) < 0)
+        {
+            return;
+        }
+        NumberGroups.Check(value, _numberFormat, _groupSizes);
+    }
+
+    internal CultureInfo Culture => _cultureInfo;
+
     public bool ToBoolean(ReadOnlySpan<char> value)
         => bool.Parse(value);
     public bool ToBoolean(ReadOnlySpan<char> value, string format)
@@ -70,14 +91,26 @@ class Converter(CultureInfo cultureInfo)
         not null => TimeSpan.ParseExact(value, format, _cultureInfo),
         _ => TimeSpan.Parse(value, _cultureInfo)
     };
-    public decimal ToDecimal(ReadOnlySpan<char> value) => decimal.Parse(value, NumberStyles.Number, _cultureInfo);
+    public decimal ToDecimal(ReadOnlySpan<char> value)
+    {
+        CheckGroups(value);
+        return decimal.Parse(value, NumberStyles.Number, _cultureInfo);
+    }
     public Guid ToGuid(ReadOnlySpan<char> value) => Guid.Parse(value);
     public short ToInt16(ReadOnlySpan<char> value) => short.Parse(value, NumberStyles.Integer, _cultureInfo);
     public int ToInt32(ReadOnlySpan<char> value) => int.Parse(value, NumberStyles.Integer, _cultureInfo);
     public long ToInt64(ReadOnlySpan<char> value) => long.Parse(value, NumberStyles.Integer, _cultureInfo);
     public sbyte ToSByte(ReadOnlySpan<char> value) => sbyte.Parse(value, NumberStyles.Integer, _cultureInfo);
-    public float ToSingle(ReadOnlySpan<char> value) => float.Parse(value, NumberStyles.Float | NumberStyles.AllowThousands, _cultureInfo);
-    public double ToDouble(ReadOnlySpan<char> value) => double.Parse(value, NumberStyles.Float | NumberStyles.AllowThousands, _cultureInfo);
+    public float ToSingle(ReadOnlySpan<char> value)
+    {
+        CheckGroups(value);
+        return float.Parse(value, NumberStyles.Float | NumberStyles.AllowThousands, _cultureInfo);
+    }
+    public double ToDouble(ReadOnlySpan<char> value)
+    {
+        CheckGroups(value);
+        return double.Parse(value, NumberStyles.Float | NumberStyles.AllowThousands, _cultureInfo);
+    }
     public ushort ToUInt16(ReadOnlySpan<char> value) => ushort.Parse(value, NumberStyles.Integer, _cultureInfo);
     public uint ToUInt32(ReadOnlySpan<char> value) => uint.Parse(value, NumberStyles.Integer, _cultureInfo);
     public ulong ToUInt64(ReadOnlySpan<char> value) => ulong.Parse(value, NumberStyles.Integer, _cultureInfo);

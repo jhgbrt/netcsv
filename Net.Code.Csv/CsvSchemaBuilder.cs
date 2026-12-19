@@ -105,7 +105,7 @@ public class CsvSchemaBuilder(CultureInfo cultureInfo)
 
     private CsvSchemaBuilder Add<T>((string columnName, string propertyName)  name, string format, CsvSpanConverterWithFormat<T> convert, bool allowNull)
     {
-        _columns.Add(new (name.columnName, name.propertyName, typeof(T), TypedSpanConverter<T>.Create(s => convert(s, format)), allowNull)
+        _columns.Add(new (name.columnName, name.propertyName, typeof(T), TypedSpanConverter<T>.Create(s => convert(s, format), _converter.Culture), allowNull)
         {
             Format = format
         });

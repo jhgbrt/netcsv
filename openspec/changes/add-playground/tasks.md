@@ -1,0 +1,35 @@
+## 1. Spike
+
+- [ ] 1.1 Create `Net.Code.Csv.Playground` as in graph and netpdf (csproj settings, Program.cs, App.razor with the site
+      header, wwwroot with base href `./`); read a sample with `CsvInspector` and a schema data reader in the browser;
+      check code-page encodings, trimming and the download size; record findings in design.md
+- [ ] 1.2 Decide how the contract mapping is shared with the tool (shared project or linked files), and do it
+
+## 2. Core (plain classes, tests in Net.Code.Csv.Tests.Unit/Playground)
+
+- [ ] 2.1 `Samples` from embedded repository files; `CsvPlayground` loading a file, pasted text or sample into
+      inspection plus column store, with the size and row limit and progress
+- [ ] 2.2 Typed columns on demand; sort and filters (text, range, boolean, empty, does not fit) combined with AND
+- [ ] 2.3 Problems: anomalies plus a read with Skip and a report, with line numbers
+- [ ] 2.4 Exports: contract JSON equal to `netcsv schema`, C# record, filtered rows as CSV
+- [ ] 2.5 `PlaygroundLink`: parse and write, round trip, unknown and broken parameters ignored, dropped files excluded
+
+## 3. UI
+
+- [ ] 3.1 Drop zone, file picker, paste, sample picker
+- [ ] 3.2 Dialect bar with confidences and overrides
+- [ ] 3.3 Sheet on `Virtualize`: sticky header and line numbers, type badges, resize, sort, filter row, cell selection
+- [ ] 3.4 Problems panel with jump to line; cell details panel; export menu; copy link
+
+## 4. Publish
+
+- [ ] 4.1 `optionalFolders` in `Net.Code.Csv.Site` (from the sibling site builders); `docs/site.json` Playground tab
+- [ ] 4.2 `pages.yml`: publish the app into `_site/playground`, build the docs with `--keep playground`
+- [ ] 4.3 Docs page on the playground, listed in `docs/site.json` and `docs/README.md`; link from the overview
+- [ ] 4.4 Manual check in a browser: every spec scenario, a 500 000-row file, and that opening a file makes no network
+      request (browser developer tools)
+
+## 5. Checks
+
+- [ ] 5.1 `dotnet build Net.Code.Csv.slnx -c Release` (0 warnings), `dotnet test -c Release`, site build with the
+      playground published, `openspec validate --all`

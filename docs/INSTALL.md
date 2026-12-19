@@ -1,6 +1,6 @@
 # Install
 
-Net.Code.Csv is a single NuGet package, [Net.Code.Csv](https://www.nuget.org/packages/Net.Code.Csv). It targets .NET Standard 2.1, so it runs on .NET Core 3.0 and later, including every current .NET version. It does not run on .NET Framework, which does not implement .NET Standard 2.1.
+The library is a single NuGet package, [Net.Code.Csv](https://www.nuget.org/packages/Net.Code.Csv). It targets .NET Standard 2.1, so it runs on .NET Core 3.0 and later, including every current .NET version. It does not run on .NET Framework, which does not implement .NET Standard 2.1.
 
 ## Add the package
 
@@ -37,6 +37,14 @@ Install-Package Net.Code.Csv
 ```
 
 The package depends on two small packages, which NuGet installs with it: `Ude.NetStandard`, which detects the encoding of a file, and `Microsoft.Bcl.AsyncInterfaces`, for writing from an `IAsyncEnumerable<T>`.
+
+## The netcsv command
+
+The [netcsv command](CLI.md) inspects a CSV file and writes a schema for it from the shell. It is a .NET tool in its own package, [Net.Code.Csv.Tool](https://www.nuget.org/packages/Net.Code.Csv.Tool), and needs .NET 10:
+
+```sh
+dotnet tool install -g Net.Code.Csv.Tool
+```
 
 ## Check that it works
 

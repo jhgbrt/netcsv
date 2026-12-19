@@ -57,6 +57,57 @@ foreach (var person in ReadCsv.FromFile<Person>("path/to/file.csv", hasHeaders: 
 `[CsvFormat]` is optional. It sets the format for dates, times and booleans
 (for booleans, `"true|false"` form, e.g. `"yes|no"` or `"Y|N"`).
 
+Inspecting an unknown file
+--------------------------
+
+`CsvInspector` detects the delimiter, header, encoding, number and date formats and column
+types of a file you have not seen before, says how sure it is, and lists the lines that do not fit.
+Its dialect reads the file back:
+
+```csharp
+var inspection = CsvInspector.InspectFile("path/to/file.csv");
+Console.Write(inspection);   // a short text report
+foreach (var row in ReadCsv.FromFile<Row>(inspection.Dialect, "path/to/file.csv"))
+{
+    Console.WriteLine(row);
+}
+```
+
+Read reports
+------------
+
+Pass a `CsvReadReport` to see what a read did: rows read and rejected, why, on which lines,
+and the range of each column. With `InvalidRowAction.Skip` the reader leaves out bad rows
+instead of throwing, and the report lists them:
+
+```csharp
+var report = new CsvReadReport();
+var skip = CsvBehaviour.Default with { InvalidRowAction = InvalidRowAction.Skip };
+var rows = ReadCsv.FromFile<Row>(inspection.Dialect, "path/to/file.csv", report, skip).ToList();
+Console.Write(report);   // a short text report
+```
+
+From the shell: netcsv
+----------------------
+
+The `netcsv` .NET tool runs the inspection from the shell, writes a JSON schema contract or a
+C# record for a file, and validates a file against a contract (exit code 1 when rows do not fit).
+`--json` gives machine-readable output for scripts and agents:
+
+```sh
+dotnet tool install -g Net.Code.Csv.Tool
+netcsv inspect path/to/file.csv
+netcsv schema path/to/file.csv --out file.schema.json
+netcsv schema path/to/file.csv --csharp Row
+netcsv validate path/to/file.csv --schema file.schema.json
+```
+
+See [The netcsv command](https://jhgbrt.github.io/netcsv/CLI.html).
+
+For agents in hosts without a shell, `netcsv mcp` runs the same inspection, schema export and validation, plus a
+parsed preview of the rows, as read-only MCP tools, limited to the folders given with `--root`. See
+[The netcsv MCP server](https://jhgbrt.github.io/netcsv/MCP.html).
+
 Writing
 -------
 

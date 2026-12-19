@@ -8,6 +8,7 @@ interface ICsvParser
     CsvHeader Header { get; }
     bool IsAtEnd { get; }
     int FieldCount { get; }
+    int LineNumber { get; }
     IEnumerator<CsvLineSlice> GetEnumerator();
     void Dispose();
 }
@@ -39,12 +40,31 @@ internal class CsvDataReader : IDataReader
     private CsvSchema _schema;
     private int[] _sourceOrdinals;
     private bool _eof;
+    // Null unless the read has a report or skips invalid rows: on the default path, Read() only tests it for null.
+    private readonly ReaderRowCheck _rows;
+    private readonly CsvReadReport _report;
+    private readonly Action<MalformedCsvException, string> _onRejected;
+    // Lines read by the parsers of earlier result sets: each result set starts a new parser, which counts from 1.
+    private long _lineOffset;
     internal CsvSchema Schema => _schema;
     internal CsvHeader Header => _header;
     internal Converter Converter => _converter;
     internal CsvLineSlice CurrentLine => _line;
-    public CsvDataReader(TextReader reader, CsvLayout csvLayout, CsvBehaviour csvBehaviour, CultureInfo cultureInfo)
+    /// <summary>The line number (from 1) in the input of the current record, across result sets.</summary>
+    internal long LineNumber => _lineOffset + _parser.LineNumber;
+    internal char Delimiter => _layout.Delimiter;
+    public CsvDataReader(TextReader reader, CsvLayout csvLayout, CsvBehaviour csvBehaviour, CultureInfo cultureInfo, CsvReadReport report = null)
     {
+        _report = report;
+        if (report is not null || csvBehaviour.InvalidRowAction == InvalidRowAction.Skip)
+        {
+            _rows = new ReaderRowCheck(this, report, csvBehaviour.InvalidRowAction == InvalidRowAction.Skip);
+        }
+        if (report is not null)
+        {
+            // A method group, not a lambda: a lambda capturing the parameter would allocate on every read.
+            _onRejected = RejectLine;
+        }
         _reader = reader;
         _layout = csvLayout;
         _behaviour = csvBehaviour;
@@ -67,12 +87,15 @@ internal class CsvDataReader : IDataReader
 
     private void InitializeResultSet()
     {
-        _parser = CsvParserFactory.Create(_reader, _charReader, _layout, _behaviour);
+        _parser = CsvParserFactory.Create(_reader, _charReader, _layout, _behaviour, _onRejected);
         _line = CsvLineSlice.Empty;
         _enumerator = _parser.GetEnumerator();
         if (_schemas?.MoveNext() ?? false)
             _schema = _schemas.Current;
         _sourceOrdinals = BuildSourceOrdinals(_schema, _header);
+        // A parser created at the end of the input, or between two empty lines, starts no result set (see Read), so
+        // it gets no columns.
+        _rows?.BeginResultSet(addColumns: !_parser.IsAtEnd && _header.Length > 0);
     }
 
     // Maps schema column ordinal -> ordinal in the current header (or the column ordinal itself
@@ -183,7 +206,40 @@ internal class CsvDataReader : IDataReader
             return null;
         }
 
-        return _schema[i].FromSpan(span);
+        var column = _schema[i];
+        try
+        {
+            return column.FromSpan(span);
+        }
+        catch (Exception e) when (ConversionError.IsConversionFailure(e))
+        {
+            throw CreateConversionException(i, column.Type, e);
+        }
+    }
+
+    /// <summary>
+    /// Describes a field of the current record that failed to convert to <paramref name="targetType"/>, using the
+    /// schema column's conversion (or, without a schema or for a text column, <paramref name="convert"/>).
+    /// </summary>
+    internal CsvConversionException CreateConversionException(int i, Type targetType, Exception inner, Func<string, object> convert = null)
+    {
+        var index = GetIndex(i);
+        var raw = _line.GetField(index).GetString();
+        string format = null;
+        CultureInfo culture = _converter.Culture;
+        Func<string, bool> converts = convert is null ? null : s => convert(s) is not null;
+        if (_schema is not null)
+        {
+            var column = _schema[i];
+            if (column.Type != typeof(string) || convert is null)
+            {
+                format = column.Format;
+                culture = TypedSpanConverter.CultureOf(column.FromSpan);
+                converts = s => column.FromSpan(s.AsSpan()) is not null;
+            }
+        }
+
+        return ConversionError.Create(LineNumber, index, GetName(i), raw, targetType, format, culture, Delimiter, converts, inner);
     }
 
     public int GetValues(object[] values)
@@ -284,6 +340,23 @@ internal class CsvDataReader : IDataReader
     object IDataRecord.this[string name] => GetValue(GetOrdinal(name));
 
     private T GetValue<T>(int i, CsvSpanConverter<T> convert)
+    {
+        try
+        {
+            return GetValueCore(i, convert);
+        }
+        catch (Exception e) when (ConversionError.IsConversionFailure(e))
+        {
+            throw CreateConversionException(i, e, convert);
+        }
+    }
+
+    // Separate from GetValue<T>: a lambda there would capture its parameter, and C# allocates the closure for a captured
+    // parameter on every call, including the ones that succeed.
+    private CsvConversionException CreateConversionException<T>(int i, Exception inner, CsvSpanConverter<T> convert)
+        => CreateConversionException(i, typeof(T), inner, s => convert(s.AsSpan()));
+
+    private T GetValueCore<T>(int i, CsvSpanConverter<T> convert)
     {
         var span = GetRawValueSpan(i, out var isnull);
 
@@ -424,9 +497,70 @@ internal class CsvDataReader : IDataReader
 
     public bool Read()
     {
-        if (_eof || !_enumerator.MoveNext())
+        if (!ReadLine())
+        {
+            return false;
+        }
+        return _rows is null || AcceptOrReadNext(record: true);
+    }
+
+    /// <summary>
+    /// Like <see cref="Read"/>, but with <paramref name="record"/> false the row is not yet counted in the report: typed
+    /// reading converts it first, then calls <see cref="RecordRow"/> or <see cref="RejectRow"/>.
+    /// </summary>
+    internal bool ReadRow(bool record) => ReadLine() && (_rows is null || AcceptOrReadNext(record));
+
+    /// <summary>Counts the current row in the report, after <see cref="ReadRow"/> with record false.</summary>
+    internal void RecordRow() => _rows?.Record();
+
+    /// <summary>Records a row that typed reading could not convert, after <see cref="ReadRow"/> with record false.</summary>
+    internal void RejectRow(CsvConversionException error) => _rows?.Reject(error);
+
+    /// <summary>Whether rows that fail are skipped (<see cref="InvalidRowAction.Skip"/>).</summary>
+    internal bool SkipsInvalidRows => _behaviour.InvalidRowAction == InvalidRowAction.Skip;
+
+    /// <summary>The raw text of field <paramref name="i"/> (by schema ordinal); false when it is null or missing.</summary>
+    internal bool TryGetRawSpan(int i, out ReadOnlySpan<char> span)
+    {
+        var index = GetIndex(i);
+        if (index >= _line.Length)
+        {
+            span = default;
+            return false;
+        }
+
+        var field = _line.GetField(index);
+        span = field.Span;
+        return !field.IsNull;
+    }
+
+    // Parser line numbers restart in each result set; the report counts across them.
+    private void RejectLine(MalformedCsvException error, string column) => _report.Reject(error, column, _lineOffset);
+
+    private bool AcceptOrReadNext(bool record)
+    {
+        do
+        {
+            if (_rows.Accept(record))
+            {
+                return true;
+            }
+        }
+        while (ReadLine());
+        return false;
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private bool ReadLine()
+    {
+        if (_eof)
+        {
+            return false;
+        }
+        if (!_enumerator.MoveNext())
         {
             _eof = true;
+            _report?.Complete();
             return false;
         }
 
@@ -438,6 +572,7 @@ internal class CsvDataReader : IDataReader
             // (a file that ends with a line break would otherwise report an empty last one).
             do
             {
+                _lineOffset += _parser.LineNumber;
                 InitializeResultSet();
             }
             while (_header.Length == 0 && !_parser.IsAtEnd);
@@ -445,6 +580,7 @@ internal class CsvDataReader : IDataReader
             if (_parser.IsAtEnd)
             {
                 _eof = true;
+                _report?.Complete();
             }
             return false;
         }

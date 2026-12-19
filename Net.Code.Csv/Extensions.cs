@@ -256,9 +256,51 @@ public static class Extensions
         var activator = GetActivator(type, schema);
         while (reader.Read())
         {
-            var item = activator(reader);
+            object item;
+            try
+            {
+                item = activator(reader);
+            }
+            catch (Exception e) when (ConversionError.IsConversionFailure(e) && reader is CsvDataReader csvReader)
+            {
+                var error = DiagnoseConversion(csvReader, type, schema, e);
+                if (error is null)
+                {
+                    throw;
+                }
+                throw error;
+            }
             yield return item;
         }
+    }
+
+    // Called after the activator failed: converts the mapped fields again in the activator's order and describes the
+    // first that fails, with the original error as inner exception. Null when none fails the same way.
+    private static CsvConversionException DiagnoseConversion(CsvDataReader reader, Type type, CsvSchema schema, Exception error)
+    {
+        foreach (var mapping in ActivatorMapping.GetMappings(type, schema ?? Schema.From(type)))
+        {
+            var targetType = mapping.Property.PropertyType.GetUnderlyingType();
+            if (targetType == typeof(string))
+            {
+                continue;
+            }
+
+            try
+            {
+                reader.GetValue(mapping.SchemaOrdinal);
+            }
+            catch (CsvConversionException)
+            {
+                return reader.CreateConversionException(mapping.SchemaOrdinal, targetType, error);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     internal static dynamic ToExpando(this IDataRecord rdr) => Dynamic.From(rdr.NameValues().ToDictionary(p => p.name, p => p.value));
@@ -268,4 +310,16 @@ public static class Extensions
     }
     public static string[] GetFieldHeaders(this IDataReader reader)
         => reader.GetSchemaTable().Rows.OfType<DataRow>().Select(r => r["ColumnName"]).OfType<string>().ToArray();
+
+    /// <summary>
+    /// The line number, counting from 1, of the current record of a reader created by <see cref="ReadCsv"/>, counted
+    /// like <see cref="CsvConversionException.LineNumber"/>: header, empty and comment lines count; line breaks inside
+    /// quoted fields do not.
+    /// </summary>
+    /// <param name="reader">A reader created by <see cref="ReadCsv"/>, positioned on a record by <c>Read()</c>.</param>
+    /// <exception cref="ArgumentException">The reader was not created by <see cref="ReadCsv"/>.</exception>
+    public static long GetLineNumber(this IDataReader reader)
+        => reader is CsvDataReader csv
+            ? csv.LineNumber
+            : throw new ArgumentException("The reader was not created by ReadCsv.", nameof(reader));
 }

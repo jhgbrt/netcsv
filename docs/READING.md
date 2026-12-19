@@ -46,9 +46,19 @@ while (reader.Read())
 // Jane 37 Leuven
 ```
 
-Every field is text until you ask for something else. `GetInt32`, `GetDecimal`, `GetDateTime`, `GetBoolean`, `GetGuid` and the other typed getters convert the text when you call them, using the culture you pass as `cultureInfo:` (the invariant culture by default). A field that cannot be converted throws a `FormatException`.
+Every field is text until you ask for something else. `GetInt32`, `GetDecimal`, `GetDateTime`, `GetBoolean`, `GetGuid` and the other typed getters convert the text when you call them, using the culture you pass as `cultureInfo:` (the invariant culture by default). A field that cannot be converted throws a [`CsvConversionException`](ERRORS.md#conversion-errors), a `FormatException` that says which line and column failed.
 
 To get typed values from `GetValue` and the indexer as well, give the reader a [schema](SCHEMAS.md).
+
+`reader.GetLineNumber()` gives the line of the current record, counting from 1, the same way the [errors](ERRORS.md) count: header, empty and comment lines count, line breaks inside quoted fields do not.
+
+```csharp
+using Net.Code.Csv;
+
+using var reader = ReadCsv.FromString("Name,Age\n\nJohn,42", hasHeaders: true);
+reader.Read();
+Console.WriteLine(reader.GetLineNumber()); // 3
+```
 
 ## Column names
 

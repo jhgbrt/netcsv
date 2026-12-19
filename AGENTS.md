@@ -3,6 +3,9 @@
 ## Project Structure & Module Organization
 - `Net.Code.Csv/`: Core library (targets `netstandard2.1`); public entry points in `ReadCsv.cs` and `WriteCsv.cs`; internal engines under `Impl/` (parser, state machine, layout).
 - `Net.Code.Csv.Tests.Unit/`: xUnit tests targeting `net10.0`; sample inputs under `SampleFiles/`.
+- `Net.Code.Csv.Tool/`: the `netcsv` .NET tool (`net10.0`, package `Net.Code.Csv.Tool`); command logic in `Commands/` and the schema contract in `Contract/`, independent of System.CommandLine, which is used only in `Cli/`. Tests in `Net.Code.Csv.Tool.Tests/` run the commands in-process.
+- `Version.props`: the one version number of the library and the tool.
+- `RELEASING.md`: how a release is made, and the one-time nuget.org setup for the tool.
 - `CsvTest/`: Small console app/benchmarks using the library; run locally for manual checks and benchmarks.
 - `.github/workflows/`: CI for build, tests, and publishing; `pages.yml` publishes the documentation site.
 - `docs/`: Source of the documentation site (https://jhgbrt.github.io/netcsv/). `docs/site.json` sets the navigation; every page must be listed there or match an `unlisted` pattern.
@@ -30,7 +33,7 @@
 - Test:
   `dotnet test -c Release`
 - Sample run: `dotnet run --project CsvTest -c Release` (uses `CsvTest/test.csv`).
-- Pack (NuGet): `dotnet pack Net.Code.Csv -c Release -o ./artifacts`.
+- Pack (NuGet): `dotnet pack Net.Code.Csv -c Release -o ./artifacts` and `dotnet pack Net.Code.Csv.Tool -c Release -o ./artifacts`.
 - Docs site: `dotnet run --project Net.Code.Csv.Site -c Release -- docs _site`, then serve `_site` over HTTP (e.g. `python -m http.server -d _site`).
 - Docs examples: `DocumentationSnippetTests` compiles every ```` ```csharp ```` block in `docs/` and runs those that state their output in `// ...` comments; mark a block ```` ```csharp fragment ```` to skip it.
 
@@ -61,5 +64,5 @@
 ## Architecture Notes
 - Entry points: `ReadCsv`/`WriteCsv` create `CsvLayout` + `CsvBehaviour` and drive a streaming state machine.
 - Internals: `Impl/` contains parser, header detection, and conversion helpers; prefer extending via behavior/layout rather than ad‑hoc parsing.
-- Parser: there is a single parser (`Impl/CsvParser.cs` + `Impl/CsvStateMachine.cs`); the old V1 parser has been removed (see git history). `CsvParserKind` and `CsvBehaviour.Parser` are `[Obsolete]` no-ops kept for source compatibility until the next major version.
+- Parser: there is a single parser (`Impl/CsvParser.cs` + `Impl/CsvStateMachine.cs`); the old V1 parser has been removed (see git history). `CsvParserKind` and `CsvBehaviour.Parser` were removed in 7.0.
 - Parser regression tests: `ParserV2RegressionTests` compares fuzz and buffer-boundary cases against `Csv/ParserV2Golden.txt` (recorded from V1). If a deliberate behaviour change breaks these, regenerate the affected entries and explain why in the PR.

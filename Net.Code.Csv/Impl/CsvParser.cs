@@ -7,15 +7,36 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
     private bool _disposed;
     private CsvLineSlice? _cachedLine;
     private readonly IEnumerator<CsvLineSlice> _enumerator;
+    private readonly CsvStateMachine.LineEnumerator _lineEnumerator;
+    private readonly Action<MalformedCsvException, string> _onRejected;
 
-    public CsvParser(TextReader textReader, BufferedCharReader bufferedReader, CsvLayout layOut, CsvBehaviour behaviour)
+    /// <param name="onRejected">
+    /// With <see cref="InvalidRowAction.Skip"/>, called for each line dropped, with the name of the column where the
+    /// problem is. May be null. Not called for the header line: a bad header always throws.
+    /// </param>
+    public CsvParser(TextReader textReader, BufferedCharReader bufferedReader, CsvLayout layOut, CsvBehaviour behaviour,
+        Action<MalformedCsvException, string> onRejected = null)
     {
         // Checked before the first line is read: at the end of the input the state machine still yields one final,
         // empty line when empty lines are not skipped.
         IsAtEnd = !bufferedReader.TryGetSpan(out _);
         _csvStateMachine = new CsvStateMachine(bufferedReader, layOut, behaviour);
-        _enumerator = _csvStateMachine.Lines().GetEnumerator();
+        _lineEnumerator = (CsvStateMachine.LineEnumerator)_csvStateMachine.Lines().GetEnumerator();
+        _enumerator = _lineEnumerator;
         _textReader = textReader;
+
+        // No lambda captures a parameter here: that would allocate a closure on every parser, also without Skip.
+        Action<MalformedCsvException> reject = null;
+        if (behaviour.InvalidRowAction == InvalidRowAction.Skip)
+        {
+            _onRejected = onRejected;
+            reject = onRejected is null ? static _ => { } : RejectLine;
+            if (!layOut.HasHeaders)
+            {
+                // The first line is data: it may be skipped too.
+                _lineEnumerator.OnRejected = reject;
+            }
+        }
 
         CsvLineSlice? firstLine = ReadFirstLine();
 
@@ -33,7 +54,15 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
 
         if (!layOut.HasHeaders)
             _cachedLine = firstLine;
+
+        _lineEnumerator.OnRejected = reject;
     }
+
+    private void RejectLine(MalformedCsvException error) => _onRejected(error, ColumnName(error.FieldNumber));
+
+    // Header is not set yet while the first line is read; then the names are the defaults.
+    private string ColumnName(int field)
+        => Header.Fields is { } names && field < names.Length ? names[field] : $"Column{field}";
 
     public CsvHeader Header { get; }
 
@@ -41,6 +70,12 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
     public bool IsAtEnd { get; }
 
     public int FieldCount => _csvStateMachine.FieldCount ?? -1;
+
+    /// <summary>
+    /// The line number (from 1) of the line last returned, counted like <see cref="MalformedCsvException.LineNumber"/>.
+    /// Also right for the first line when it is cached because there is no header: nothing is read after it.
+    /// </summary>
+    public int LineNumber => _lineEnumerator.LineNumber;
 
     private IEnumerable<CsvLineSlice> Lines()
     {
