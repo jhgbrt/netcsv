@@ -12,14 +12,14 @@ dotnet add package Net.Code.Csv
 
 ```xml tab="PackageReference"
 <ItemGroup>
-  <PackageReference Include="Net.Code.Csv" Version="6.1.0" />
+  <PackageReference Include="Net.Code.Csv" Version="{{version}}" />
 </ItemGroup>
 ```
 
 ```xml tab="Central package management"
 <!-- Directory.Packages.props -->
 <ItemGroup>
-  <PackageVersion Include="Net.Code.Csv" Version="6.1.0" />
+  <PackageVersion Include="Net.Code.Csv" Version="{{version}}" />
 </ItemGroup>
 
 <!-- In the project file -->

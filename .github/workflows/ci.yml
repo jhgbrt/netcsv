@@ -1,22 +1,35 @@
 name: CI
 
-on: [push]
+# Builds, tests and packs on every push to master and every pull request. The packages are kept as a workflow artifact
+# only: release.yml publishes them (RELEASING.md).
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
-    
     steps:
-    - uses: actions/checkout@v7
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: 10.0.x
-    - name: build
-      run: dotnet build --configuration Release
-    - name: test
-      run: |
-        dotnet test --no-build --configuration Release Net.Code.Csv.Tests.Unit
-        dotnet test --no-build --configuration Release Net.Code.Csv.Tool.Tests
-
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          # The SDK in global.json builds everything; the tests also run on .NET 10.0.
+          dotnet-version: 10.0.x
+          global-json-file: global.json
+      - name: Build
+        run: dotnet build Net.Code.Csv.slnx -c Release
+      - name: Test
+        run: dotnet test Net.Code.Csv.slnx -c Release --no-build
+      - name: Pack
+        run: |
+          dotnet pack Net.Code.Csv/Net.Code.Csv.csproj -c Release --no-build -o artifacts
+          dotnet pack Net.Code.Csv.Tool/Net.Code.Csv.Tool.csproj -c Release --no-build -o artifacts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: artifacts/*.nupkg
+          if-no-files-found: error

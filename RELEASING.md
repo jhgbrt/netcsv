@@ -1,17 +1,45 @@
 # Releasing
 
-Net.Code.Csv and the `netcsv` tool (`Net.Code.Csv.Tool`) are released together with one version number, set in
-`Version.props`.
+For maintainers. `Net.Code.Csv` and the `netcsv` tool (`Net.Code.Csv.Tool`) are released together with one version
+number. They are published to nuget.org by the `release` workflow (`.github/workflows/release.yml`) when a version tag
+is pushed, and the tag is pushed by one explicit step: `tools/release.sh`. Work goes straight to `master`, without
+branches or pull requests; every push to `master` runs CI and deploys the documentation site and the playground. The
+five jhgbrt libraries (graph, netcsv, netpdf, yadal, diff-match-patch) build and release the same way.
 
-## Once, before the first release of the tool
+## Setup (done)
 
-- On nuget.org, add `Net.Code.Csv.Tool` to the trusted publishing policy that `Net.Code.Csv` already uses (same
-  repository and workflow, `build-and-publish.yml`). Until then the workflow pushes the library and then fails on the
-  tool.
+Redo only when an account or the repository changes.
 
-## Each release
+1. nuget.org *Trusted Publishing* policy for `Net.Code.Csv` and `Net.Code.Csv.Tool`: owner `jhgbrt`, repository
+   `netcsv`, workflow file `release.yml`, environment `release`.
+2. GitHub environment `release` with the secret `NUGET_USER`: the nuget.org profile name, not the email address.
+3. *Settings > Pages > Source*: *GitHub Actions*, for the documentation site.
 
-1. Set the version in `Version.props`; remove "(not yet released)" from its heading in `docs/RELEASE_NOTES.md`.
-2. Merge to `master`; CI must pass. The documentation site deploys on push to `master`.
-3. Run the "build-and-publish" workflow by hand (Actions → build-and-publish → Run workflow). It builds, tests, packs
-   both packages and pushes them to nuget.org.
+## Between releases
+
+Every change that users notice goes under `## Unreleased` at the top of the release notes (`docs/RELEASE_NOTES.md`),
+in the commit that makes it. Link to that section as `RELEASE_NOTES.md#unreleased`. The site shows the latest version
+on nuget.org next to its title and in place of `{{version}}` in the pages (such as the install snippets), so the
+documentation never names a version by hand.
+
+## Release a version
+
+On `master`, with nothing to commit and nothing to pull:
+
+```bash
+bash tools/release.sh 7.0.1
+```
+
+The script sets the version (`NetCsvVersion` in `Version.props`), turns the `Unreleased` section into the 7.0.1
+section with today's date (links to `#unreleased` follow), builds and runs the tests, commits "Release 7.0.1", tags
+`v7.0.1` and pushes `master` and the tag together. A version already on nuget.org can't be published again.
+
+Then, without anything else to do:
+
+1. The push to `master` deploys the site with the release notes.
+2. The tag starts the `release` workflow. It fails without publishing anything when the tag doesn't match the version
+   or when a test fails. Otherwise it pushes each `.nupkg` with its `.snupkg` (a re-run skips the files already on
+   nuget.org), waits until nuget.org serves the version (a few minutes; a new package ID up to an hour), and deploys
+   the site again, which then shows the new version.
+
+nuget.org packages can't be deleted. To withdraw a version, unlist it on nuget.org and release a fixed version.

@@ -11,14 +11,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" />
-  <!-- The documentation site's stylesheet (same origin): the playground shares its palette and header. -->
+  <!-- The documentation site's stylesheet and script (same origin): the playground shares its palette, header, theme
+       toggle and search. -->
   <link rel="stylesheet" href="../assets/site.css" />
   <link rel="stylesheet" href="css/app.css" />
   <script>document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
+  <script src="../assets/site.js" defer></script>
   <script type="importmap"></script>
   <link rel="preload" id="webassembly" />
 </head>
-<body>
+<body class="layout-playground" data-root="../">
+  <!-- The site build replaces this block with the documentation site's header (Net.Code.Csv.Site, Theme/header.html),
+       so the playground has the same menu. The fallback is for running the playground on its own. -->
+  <!-- site:header -->
+  <header class="site-header"><div class="brand-group"><a class="brand" href="../">Net.Code.Csv</a></div></header>
+  <!-- /site:header -->
   <div id="app"><p class="loading">Loading the playground: the .NET runtime and the library run in your browser…</p></div>
   <div id="blazor-error-ui">Something went wrong. <a href="" class="reload">Reload</a></div>
   <script src="js/playground.js"></script>

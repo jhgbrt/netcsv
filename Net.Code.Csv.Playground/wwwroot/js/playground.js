@@ -1,7 +1,6 @@
 // Net.Code.Csv playground: the few things Blazor cannot do on its own. Shows the drop zone while files are dragged
-// over the page, resizes columns, scrolls the sheet to a row, downloads text, keeps the address in step and switches
-// the theme like the documentation site does. File content never leaves the browser: it is read by Blazor's
-// InputFile and handed to .NET in the same page.
+// over the page, resizes columns, scrolls the sheet to a row, downloads text and keeps the address in step.
+// File content never leaves the browser: it is read by Blazor's InputFile and handed to .NET in the same page.
 window.playground = (() => {
   let depth = 0;
   const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
@@ -68,11 +67,6 @@ window.playground = (() => {
     },
     copy(text) {
       return navigator.clipboard.writeText(text);
-    },
-    toggleTheme() {
-      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-      document.documentElement.dataset.theme = next;
-      localStorage.setItem("theme", next);
     },
   };
 })();

@@ -2,7 +2,7 @@ schema: spec-driven
 
 # Project context, shown to agents when they create change artifacts.
 context: |
-  Net.Code.Csv: a CSV reader and writer for .NET, released on nuget.org (6.x, semantic versioning). The library
+  Net.Code.Csv: a CSV reader and writer for .NET, released on nuget.org (7.x, semantic versioning). The library
   (Net.Code.Csv/) targets netstandard2.1; public entry points are ReadCsv and WriteCsv, internals live under Impl/.
   There is one parser (Impl/CsvParser.cs + Impl/CsvStateMachine.cs). Tests: xUnit in Net.Code.Csv.Tests.Unit (net10.0), including ParserV2RegressionTests
   against Csv/ParserV2Golden.txt and DocumentationSnippetTests, which compile and run the C# blocks in docs/.
@@ -13,6 +13,10 @@ context: |
   with the docs site under /playground/; its logic is in plain classes tested in Net.Code.Csv.Tests.Unit/Playground.
   Benchmarks: CsvTest (BenchmarkDotNet). Docs site built from docs/ by Net.Code.Csv.Site; navigation in docs/site.json.
   Rules: see AGENTS.md. Earlier design notes are in docs/design/ (history, read only; new decisions are OpenSpec changes).
+  Delivery: no branches or pull requests; commits go straight to master, and every push deploys the site and playground.
+  A release is an explicit step (tools/release.sh <version>, RELEASING.md): it dates the '## Unreleased' section of
+  docs/RELEASE_NOTES.md, tags v<version>, and release.yml publishes to nuget.org. Changes users notice go under
+  '## Unreleased'; docs write {{version}} instead of a version number.
 
 rules:
   proposal:
