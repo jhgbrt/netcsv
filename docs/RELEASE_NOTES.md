@@ -2,6 +2,20 @@
 
 Net.Code.Csv follows semantic versioning: a minor or patch version does not break code that compiles against an earlier version with the same major number.
 
+## Unreleased
+
+### Changed
+
+- **The repository moved.** `jhgbrt/netcsv` is now [co-creative/netcsv](https://github.com/co-creative/netcsv), one of the co-creative .NET libraries. GitHub redirects the old repository address. The package IDs `Net.Code.Csv` and `Net.Code.Csv.Tool` and the namespaces do not change.
+- **The documentation site moved** to [co-creative.github.io/netcsv](https://co-creative.github.io/netcsv/), the playground with it. The packages' project, repository and release-notes links point there.
+- **The site links to the other co-creative libraries**: the header leads to all co-creative projects, and the footer lists the libraries under their new names.
+
+### New
+
+- **`llms.txt` and `llms-full.txt`.** The site publishes an index of its pages for language models, and the Markdown of every page next to its HTML page.
+- **[For agents](FOR_AGENTS.md).** A page for coding agents and the people who review their code: the call for each task, the rules to follow and the fix for each error.
+- **A licence file.** The repository has the MIT licence the packages declare in a `LICENSE` file.
+
 ## 7.0.0
 
 ### Breaking
