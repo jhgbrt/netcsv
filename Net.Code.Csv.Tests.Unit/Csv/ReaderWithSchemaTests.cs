@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Threading.Tasks;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
 
@@ -17,35 +18,45 @@ public class ReadCsvWithSchemaTests
             "John";Peters;19701115;123;US$ 5.98;;2147483647;2020-11-13T10:20:30.0000000+02:00;yes;
             """;
 
-    static void Verify(IMyItem item)
+    static async Task Verify(IMyItem item)
     {
-        Assert.Equal("John", item.First);
-        Assert.Equal("Peters", item.Last.Value);
-        Assert.Equal(new DateTime(1970, 11, 15), item.BirthDate);
-        Assert.Equal(123, item.Quantity);
-        Assert.Equal(new Amount("US$", 5.98m), item.Price);
-        Assert.Null(item.Count);
-        Assert.Equal(new DateTimeOffset(2020, 11, 13, 10, 20, 30, TimeSpan.FromHours(2)), item.SomeDateTimeOffset);
-        Assert.True(item.IsActive);
-        Assert.Null(item.NullableCustom);
+        await Assert.That(item.First).IsEqualTo("John");
+        await Assert.That(item.Last.Value).IsEqualTo("Peters");
+        await Assert.That(item.BirthDate).IsEqualTo(new DateTime(1970, 11, 15));
+        await Assert.That(item.Quantity).IsEqualTo(123);
+        await Assert.That(item.Price).IsEqualTo(new Amount("US$", 5.98m));
+        await Assert.That(item.Count).IsNull();
+        await Assert.That(item.SomeDateTimeOffset).IsEqualTo(new DateTimeOffset(2020, 11, 13, 10, 20, 30, TimeSpan.FromHours(2)));
+        await Assert.That(item.IsActive).IsTrue();
+        await Assert.That(item.NullableCustom).IsNull();
     }
 
-    static void Verify(dynamic item)
+    // The members of a dynamic item are typed first: TUnit's assertions are extension methods, which dynamic calls can't bind.
+    static async Task Verify(dynamic item)
     {
-        Assert.Equal("John", item.First);
-        Assert.Equal("Peters", item.Last.Value);
-        Assert.Equal(new DateTime(1970, 11, 15), item.BirthDate);
-        Assert.Equal(123, item.Quantity);
-        Assert.Equal(new Amount("US$", 5.98m), item.Price);
-        Assert.Null(item.Count);
-        Assert.Equal(new DateTimeOffset(2020, 11, 13, 10, 20, 30, TimeSpan.FromHours(2)), item.SomeDateTimeOffset);
-        Assert.True(item.IsActive);
-        Assert.Null(item.NullableCustom);
+        string first = item.First;
+        string last = item.Last.Value;
+        DateTime birthDate = item.BirthDate;
+        int quantity = item.Quantity;
+        Amount price = item.Price;
+        object count = item.Count;
+        DateTimeOffset someDateTimeOffset = item.SomeDateTimeOffset;
+        bool isActive = item.IsActive;
+        object nullableCustom = item.NullableCustom;
+        await Assert.That(first).IsEqualTo("John");
+        await Assert.That(last).IsEqualTo("Peters");
+        await Assert.That(birthDate).IsEqualTo(new DateTime(1970, 11, 15));
+        await Assert.That(quantity).IsEqualTo(123);
+        await Assert.That(price).IsEqualTo(new Amount("US$", 5.98m));
+        await Assert.That(count).IsNull();
+        await Assert.That(someDateTimeOffset).IsEqualTo(new DateTimeOffset(2020, 11, 13, 10, 20, 30, TimeSpan.FromHours(2)));
+        await Assert.That(isActive).IsTrue();
+        await Assert.That(nullableCustom).IsNull();
     }
 
 
-    [Fact]
-    public void WhenSchemaIsManuallyCreated_ExpectedValuesAreReturned()
+    [Test]
+    public async Task WhenSchemaIsManuallyCreated_ExpectedValuesAreReturned()
     {
         CsvSchema schema = new CsvSchemaBuilder()
             .AddString(nameof(MyRecord.First))
@@ -66,11 +77,11 @@ public class ReadCsvWithSchemaTests
             .AsEnumerable<MyRecord>()
             .Single();
 
-        Verify(item);
+        await Verify(item);
     }
 
-    [Fact]
-    public void WithSchema_CanReturnAsDynamicAndAllPropertiesAreTyped()
+    [Test]
+    public async Task WithSchema_CanReturnAsDynamicAndAllPropertiesAreTyped()
     {
         CsvSchema schema = new CsvSchemaBuilder()
             .AddString(nameof(MyRecord.First))
@@ -90,29 +101,29 @@ public class ReadCsvWithSchemaTests
             .AsEnumerable()
             .Single();
 
-        Verify(item);
+        await Verify(item);
     }
 
-    [Fact]
-    public void WithoutSchema_AllPropertiesAreStrings()
+    [Test]
+    public async Task WithoutSchema_AllPropertiesAreStrings()
     {
         var item = ReadCsv
             .FromString(myrecord, delimiter: ';', hasHeaders: true)
             .AsEnumerable()
             .Single();
 
-        Assert.Equal("John", item.First);
-        Assert.Equal("Peters", item.Last);
-        Assert.Equal("19701115", item.BirthDate);
-        Assert.Equal("123", item.Quantity);
-        Assert.Equal("US$ 5.98", item.Price);
-        Assert.Equal(string.Empty, item.Count);
-        Assert.Equal("2020-11-13T10:20:30.0000000+02:00", item.SomeDateTimeOffset);
-        Assert.Equal("yes", item.IsActive);
-        Assert.Equal(string.Empty, item.NullableCustom);
+        await Assert.That((string)item.First).IsEqualTo("John");
+        await Assert.That((string)item.Last).IsEqualTo("Peters");
+        await Assert.That((string)item.BirthDate).IsEqualTo("19701115");
+        await Assert.That((string)item.Quantity).IsEqualTo("123");
+        await Assert.That((string)item.Price).IsEqualTo("US$ 5.98");
+        await Assert.That((string)item.Count).IsEqualTo(string.Empty);
+        await Assert.That((string)item.SomeDateTimeOffset).IsEqualTo("2020-11-13T10:20:30.0000000+02:00");
+        await Assert.That((string)item.IsActive).IsEqualTo("yes");
+        await Assert.That((string)item.NullableCustom).IsEqualTo(string.Empty);
     }
-    [Fact]
-    public void WithSchemaFromRecord_CanReturnAsDynamicWithType()
+    [Test]
+    public async Task WithSchemaFromRecord_CanReturnAsDynamicWithType()
     {
         CsvSchema schema = new CsvSchemaBuilder()
             .From<MyRecord>()
@@ -123,11 +134,11 @@ public class ReadCsvWithSchemaTests
             .AsEnumerable<MyRecord>()
             .Single();
 
-        Verify(item);
+        await Verify(item);
     }
 
-    [Fact]
-    public void WithSchemaFromClass_CanReturnAsDynamicWithType()
+    [Test]
+    public async Task WithSchemaFromClass_CanReturnAsDynamicWithType()
     {
         CsvSchema schema = new CsvSchemaBuilder()
             .From<MyClass>()
@@ -138,11 +149,11 @@ public class ReadCsvWithSchemaTests
             .AsEnumerable<MyClass>()
             .Single();
 
-        Verify(item);
+        await Verify(item);
     }
 
-    [Fact]
-    public void WithSchemaFromClassWithIncompleteColumns_CanReturnAsDynamicWithType()
+    [Test]
+    public async Task WithSchemaFromClassWithIncompleteColumns_CanReturnAsDynamicWithType()
     {
         CsvSchema schema = new CsvSchemaBuilder()
             .From<MyClass>()
@@ -153,11 +164,11 @@ public class ReadCsvWithSchemaTests
             .AsEnumerable<MyClass>()
             .Single();
 
-        Verify(item);
+        await Verify(item);
     }
 
-    [Fact]
-    public void WithSchemaFromClassWithColumnsInOtherOrder_CanReturnAsDynamicWithType()
+    [Test]
+    public async Task WithSchemaFromClassWithColumnsInOtherOrder_CanReturnAsDynamicWithType()
     {
         CsvSchema schema = new CsvSchemaBuilder()
             .From<MyClass>()
@@ -168,11 +179,11 @@ public class ReadCsvWithSchemaTests
             .AsEnumerable<MyClass>()
             .Single();
 
-        Verify(item);
+        await Verify(item);
     }
 
-    [Fact]
-    public void WhenSchemaCreatedFromRecord_ExpectedValuesAreReturned()
+    [Test]
+    public async Task WhenSchemaCreatedFromRecord_ExpectedValuesAreReturned()
     {
         CsvSchema schema = new CsvSchemaBuilder().From<MyRecord>().Schema;
 
@@ -181,19 +192,19 @@ public class ReadCsvWithSchemaTests
             .AsEnumerable<MyRecord>()
             .Single();
 
-        Verify(item);
+        await Verify(item);
     }
-    [Fact]
-    public void WhenSchemaImplicitlyCreatedFromRecord_ExpectedValuesAreReturned()
+    [Test]
+    public async Task WhenSchemaImplicitlyCreatedFromRecord_ExpectedValuesAreReturned()
     {
         var item = ReadCsv
             .FromString<MyRecord>(myrecord, delimiter: ';', hasHeaders: true)
             .Single();
 
-        Verify(item);
+        await Verify(item);
     }
-    [Fact]
-    public void WhenSchemaCreatedFromClass_ExpectedValuesAreReturned()
+    [Test]
+    public async Task WhenSchemaCreatedFromClass_ExpectedValuesAreReturned()
     {
         CsvSchema schema = new CsvSchemaBuilder().From<MyClass>().Schema;
 
@@ -202,20 +213,20 @@ public class ReadCsvWithSchemaTests
             .AsEnumerable<MyClass>()
             .Single();
 
-        Verify(item);
+        await Verify(item);
     }
-    [Fact]
-    public void WhenSchemaImplicitlyCreatedFromClass_ExpectedValuesAreReturned()
+    [Test]
+    public async Task WhenSchemaImplicitlyCreatedFromClass_ExpectedValuesAreReturned()
     {
         var item = ReadCsv
             .FromString<MyClass>(myclass, delimiter: ';', hasHeaders: true)
             .Single();
 
-        Verify(item);
+        await Verify(item);
     }
 
-    [Fact]
-    public void WithSchemaFromRecord_UsesBooleanAndDateTimeFormats()
+    [Test]
+    public async Task WithSchemaFromRecord_UsesBooleanAndDateTimeFormats()
     {
         const string csv =
             """
@@ -227,12 +238,12 @@ public class ReadCsvWithSchemaTests
             .FromString<FormatRecord>(csv, delimiter: ';', hasHeaders: true)
             .Single();
 
-        Assert.True(item.IsActive);
-        Assert.Equal(new DateTime(1970, 11, 15), item.BirthDate);
+        await Assert.That(item.IsActive).IsTrue();
+        await Assert.That(item.BirthDate).IsEqualTo(new DateTime(1970, 11, 15));
     }
 
-    [Fact]
-    public void WithSchemaFromClass_UsesBooleanAndDateTimeFormats()
+    [Test]
+    public async Task WithSchemaFromClass_UsesBooleanAndDateTimeFormats()
     {
         const string csv =
             """
@@ -244,8 +255,8 @@ public class ReadCsvWithSchemaTests
             .FromString<FormatClass>(csv, delimiter: ';', hasHeaders: true)
             .Single();
 
-        Assert.True(item.IsActive);
-        Assert.Equal(new DateTime(1970, 11, 15), item.BirthDate);
+        await Assert.That(item.IsActive).IsTrue();
+        await Assert.That(item.BirthDate).IsEqualTo(new DateTime(1970, 11, 15));
     }
 
 }

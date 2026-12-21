@@ -1,4 +1,5 @@
 using System.IO;
+using System.Threading.Tasks;
 using Net.Code.Csv.Impl;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
@@ -22,93 +23,93 @@ public class SchemaTypedConversionTests
         .AddString("Text")
         .Schema;
 
-    [Fact]
-    public void TypedBuilderColumns_ExposeTypedConverter()
+    [Test]
+    public async Task TypedBuilderColumns_ExposeTypedConverter()
     {
         var schema = CreateSchema();
 
-        Assert.NotNull(TypedSpanConverter<int>.TryGet(schema[0].FromSpan));
-        Assert.NotNull(TypedSpanConverter<string>.TryGet(schema[1].FromSpan));
-        Assert.NotNull(TypedSpanConverter<DateTime>.TryGet(schema[2].FromSpan));
-        Assert.NotNull(TypedSpanConverter<decimal>.TryGet(schema[3].FromSpan));
-        Assert.NotNull(TypedSpanConverter<bool>.TryGet(schema[4].FromSpan));
-        Assert.NotNull(TypedSpanConverter<int>.TryGet(schema[5].FromSpan));
-        Assert.Null(TypedSpanConverter<long>.TryGet(schema[0].FromSpan));
+        await Assert.That(TypedSpanConverter<int>.TryGet(schema[0].FromSpan)).IsNotNull();
+        await Assert.That(TypedSpanConverter<string>.TryGet(schema[1].FromSpan)).IsNotNull();
+        await Assert.That(TypedSpanConverter<DateTime>.TryGet(schema[2].FromSpan)).IsNotNull();
+        await Assert.That(TypedSpanConverter<decimal>.TryGet(schema[3].FromSpan)).IsNotNull();
+        await Assert.That(TypedSpanConverter<bool>.TryGet(schema[4].FromSpan)).IsNotNull();
+        await Assert.That(TypedSpanConverter<int>.TryGet(schema[5].FromSpan)).IsNotNull();
+        await Assert.That(TypedSpanConverter<long>.TryGet(schema[0].FromSpan)).IsNull();
     }
 
-    [Fact]
-    public void ColumnWithReplacedFromSpan_DoesNotUseOriginalTypedConverter()
+    [Test]
+    public async Task ColumnWithReplacedFromSpan_DoesNotUseOriginalTypedConverter()
     {
         var schema = CreateSchema();
         var column = schema[0] with { FromSpan = s => -1 };
 
-        Assert.Null(TypedSpanConverter<int>.TryGet(column.FromSpan));
+        await Assert.That(TypedSpanConverter<int>.TryGet(column.FromSpan)).IsNull();
 
         var copy = schema[0] with { Name = "Other" };
-        Assert.NotNull(TypedSpanConverter<int>.TryGet(copy.FromSpan));
+        await Assert.That(TypedSpanConverter<int>.TryGet(copy.FromSpan)).IsNotNull();
     }
 
-    [Fact]
-    public void ColumnEqualityAndToString_AreUnaffected()
+    [Test]
+    public async Task ColumnEqualityAndToString_AreUnaffected()
     {
         var schema = CreateSchema();
         var column = schema[0];
         var copy = column with { };
 
-        Assert.Equal(column, copy);
-        Assert.Equal(column.GetHashCode(), copy.GetHashCode());
-        Assert.NotEqual(column, CreateSchema()[0]);
-        Assert.StartsWith("CsvColumn { Name = Id, PropertyName = Id, Type = System.Int32, FromSpan = ", column.ToString());
-        Assert.Equal(42, column.FromSpan("42".AsSpan()));
+        await Assert.That(copy).IsEqualTo(column);
+        await Assert.That(copy.GetHashCode()).IsEqualTo(column.GetHashCode());
+        await Assert.That(CreateSchema()[0]).IsNotEqualTo(column);
+        await Assert.That(column.ToString()).StartsWith("CsvColumn { Name = Id, PropertyName = Id, Type = System.Int32, FromSpan = ");
+        await Assert.That(column.FromSpan("42".AsSpan())).IsEqualTo(42);
     }
 
-    [Fact]
-    public void TypedGetters_OnSchemaReader_ReturnConvertedValues()
+    [Test]
+    public async Task TypedGetters_OnSchemaReader_ReturnConvertedValues()
     {
         using var reader = ReadCsv.FromString(Csv, delimiter: ';', hasHeaders: true, schema: CreateSchema());
 
-        Assert.True(reader.Read());
-        Assert.Equal(42, reader.GetInt32(0));
-        Assert.Equal("x", reader.GetString(1));
-        Assert.Equal(new DateTime(1970, 11, 15), reader.GetDateTime(2));
-        Assert.Equal(12.5m, reader.GetDecimal(3));
-        Assert.True(reader.GetBoolean(4));
-        Assert.Equal(7, reader.GetInt32(5));
-        Assert.False(reader.IsDBNull(5));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(42);
+        await Assert.That(reader.GetString(1)).IsEqualTo("x");
+        await Assert.That(reader.GetDateTime(2)).IsEqualTo(new DateTime(1970, 11, 15));
+        await Assert.That(reader.GetDecimal(3)).IsEqualTo(12.5m);
+        await Assert.That(reader.GetBoolean(4)).IsTrue();
+        await Assert.That(reader.GetInt32(5)).IsEqualTo(7);
+        await Assert.That(reader.IsDBNull(5)).IsFalse();
 
-        Assert.True(reader.Read());
-        Assert.Equal(43, reader.GetInt32(0));
-        Assert.Equal(new DateTime(1980, 12, 31), reader.GetDateTime(2));
-        Assert.Equal(-1.25m, reader.GetDecimal(3));
-        Assert.False(reader.GetBoolean(4));
-        Assert.Equal(0, reader.GetInt32(5));
-        Assert.True(reader.IsDBNull(5));
-        Assert.Null(reader.GetValue(5));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(43);
+        await Assert.That(reader.GetDateTime(2)).IsEqualTo(new DateTime(1980, 12, 31));
+        await Assert.That(reader.GetDecimal(3)).IsEqualTo(-1.25m);
+        await Assert.That(reader.GetBoolean(4)).IsFalse();
+        await Assert.That(reader.GetInt32(5)).IsEqualTo(0);
+        await Assert.That(reader.IsDBNull(5)).IsTrue();
+        await Assert.That(reader.GetValue(5)).IsNull();
     }
 
-    [Fact]
-    public void TypedGetter_OnStringColumn_ConvertsRawValue()
+    [Test]
+    public async Task TypedGetter_OnStringColumn_ConvertsRawValue()
     {
         using var reader = ReadCsv.FromString(Csv, delimiter: ';', hasHeaders: true, schema: CreateSchema());
 
-        Assert.True(reader.Read());
-        Assert.Equal(123, reader.GetInt32(6));
-        Assert.Equal(123L, reader.GetInt64(6));
-        Assert.Equal("123", reader.GetString(6));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetInt32(6)).IsEqualTo(123);
+        await Assert.That(reader.GetInt64(6)).IsEqualTo(123L);
+        await Assert.That(reader.GetString(6)).IsEqualTo("123");
     }
 
-    [Fact]
-    public void TypedGetter_OfOtherType_OnTypedColumn_Throws()
+    [Test]
+    public async Task TypedGetter_OfOtherType_OnTypedColumn_Throws()
     {
         using var reader = ReadCsv.FromString(Csv, delimiter: ';', hasHeaders: true, schema: CreateSchema());
 
-        Assert.True(reader.Read());
-        Assert.Throws<InvalidCastException>(() => reader.GetDecimal(0));
-        Assert.Throws<InvalidCastException>(() => reader.GetInt64(0));
+        await Assert.That(reader.Read()).IsTrue();
+        Assert.ThrowsExactly<InvalidCastException>(() => reader.GetDecimal(0));
+        Assert.ThrowsExactly<InvalidCastException>(() => reader.GetInt64(0));
     }
 
-    [Fact]
-    public void GetString_WhenCustomStringConverterReturnsNull_ReturnsEmptyString()
+    [Test]
+    public async Task GetString_WhenCustomStringConverterReturnsNull_ReturnsEmptyString()
     {
         var schema = new CsvSchemaBuilder()
             .Add<string>("Name", s => null, true)
@@ -116,13 +117,13 @@ public class SchemaTypedConversionTests
 
         using var reader = ReadCsv.FromString("Name\nx", hasHeaders: true, schema: schema);
 
-        Assert.True(reader.Read());
-        Assert.Equal(string.Empty, reader.GetString(0));
-        Assert.Null(reader.GetValue(0));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetString(0)).IsEqualTo(string.Empty);
+        await Assert.That(reader.GetValue(0)).IsNull();
     }
 
-    [Fact]
-    public void CustomTypedConverter_IsUsedByGettersAndActivators()
+    [Test]
+    public async Task CustomTypedConverter_IsUsedByGettersAndActivators()
     {
         var schema = new CsvSchemaBuilder()
             .Add("Amount", s => Amount.Parse(s.ToString(), CultureInfo.InvariantCulture), false)
@@ -139,16 +140,16 @@ public class SchemaTypedConversionTests
             .AsEnumerable<AmountRecord>()
             .ToList();
 
-        Assert.Equal([new AmountRecord(new Amount("EUR", 1.5m), 40), new AmountRecord(new Amount("USD", 2m), null)], items);
+        await Assert.That(items).IsEquivalentTo([new AmountRecord(new Amount("EUR", 1.5m), 40), new AmountRecord(new Amount("USD", 2m), null)], CollectionOrdering.Matching);
 
         using var reader = ReadCsv.FromString(csv, delimiter: ';', hasHeaders: true, schema: schema);
-        Assert.True(reader.Read());
-        Assert.Equal(40, reader.GetInt32(1));
-        Assert.Equal(new Amount("EUR", 1.5m), reader.GetValue(0));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetInt32(1)).IsEqualTo(40);
+        await Assert.That(reader.GetValue(0)).IsEqualTo(new Amount("EUR", 1.5m));
     }
 
-    [Fact]
-    public void FromString_WithNullableTypedColumns_ReadsValuesAndNulls()
+    [Test]
+    public async Task FromString_WithNullableTypedColumns_ReadsValuesAndNulls()
     {
         const string csv =
             """
@@ -159,16 +160,14 @@ public class SchemaTypedConversionTests
 
         var items = ReadCsv.FromString<NullableRecord>(csv, delimiter: ';', hasHeaders: true).ToList();
 
-        Assert.Equal(
-            [
+        await Assert.That(items).IsEquivalentTo([
                 new NullableRecord(1, 5, new DateTime(2024, 1, 2), 0.5, true),
                 new NullableRecord(2, null, null, null, null),
-            ],
-            items);
+            ], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void DataReaderAsEnumerable_WithNullableTypedColumns_ReadsValuesAndNulls()
+    [Test]
+    public async Task DataReaderAsEnumerable_WithNullableTypedColumns_ReadsValuesAndNulls()
     {
         const string csv =
             """
@@ -182,16 +181,14 @@ public class SchemaTypedConversionTests
             .AsEnumerable<NullableRecord>()
             .ToList();
 
-        Assert.Equal(
-            [
+        await Assert.That(items).IsEquivalentTo([
                 new NullableRecord(1, 5, new DateTime(2024, 1, 2), 0.5, true),
                 new NullableRecord(2, null, null, null, null),
-            ],
-            items);
+            ], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void FromFile_WithTypedRecord_ReadsValues()
+    [Test]
+    public async Task FromFile_WithTypedRecord_ReadsValues()
     {
         var path = Path.GetTempFileName();
         try
@@ -205,12 +202,10 @@ public class SchemaTypedConversionTests
 
             var items = ReadCsv.FromFile<NullableRecord>(path, delimiter: ';', hasHeaders: true).ToList();
 
-            Assert.Equal(
-                [
+            await Assert.That(items).IsEquivalentTo([
                     new NullableRecord(1, 5, new DateTime(2024, 1, 2), 0.5, true),
                     new NullableRecord(2, null, null, null, null),
-                ],
-                items);
+                ], CollectionOrdering.Matching);
         }
         finally
         {
@@ -218,8 +213,8 @@ public class SchemaTypedConversionTests
         }
     }
 
-    [Fact]
-    public void FromFile_WithMutableClass_ReadsValues()
+    [Test]
+    public async Task FromFile_WithMutableClass_ReadsValues()
     {
         var path = Path.GetTempFileName();
         try
@@ -233,9 +228,9 @@ public class SchemaTypedConversionTests
 
             var items = ReadCsv.FromFile<NullableClass>(path, delimiter: ';', hasHeaders: true).ToList();
 
-            Assert.Equal(2, items.Count);
-            Assert.Equal((1, 5, (DateTime?)new DateTime(2024, 1, 2)), (items[0].Id, items[0].Count, items[0].When));
-            Assert.Equal((2, (int?)null, (DateTime?)null), (items[1].Id, items[1].Count, items[1].When));
+            await Assert.That(items.Count).IsEqualTo(2);
+            await Assert.That((items[0].Id, items[0].Count, items[0].When)).IsEqualTo((1, 5, (DateTime?)new DateTime(2024, 1, 2)));
+            await Assert.That((items[1].Id, items[1].Count, items[1].When)).IsEqualTo((2, (int?)null, (DateTime?)null));
         }
         finally
         {

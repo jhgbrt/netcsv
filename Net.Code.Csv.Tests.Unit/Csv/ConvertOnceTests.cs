@@ -1,4 +1,5 @@
 using System.Data;
+using System.Threading.Tasks;
 using Net.Code.Csv.Impl;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
@@ -47,31 +48,31 @@ public class ConvertOnceTests
         return values;
     }
 
-    [Fact]
-    public void WithReport_EachFieldIsConvertedOnce()
+    [Test]
+    public async Task WithReport_EachFieldIsConvertedOnce()
     {
         var counting = new Counting();
         using var reader = Open(Input, counting.Schema(), new CsvReadReport());
 
         var values = ReadWithEveryGetter(reader);
 
-        Assert.Equal(3, counting.Calls);
-        Assert.Equal(new object[] { 1, 1, 1, 1, false, 1, 2, 2, 2, 2, false, 2, 3, 3, 3, 3, false, 3 }, values);
+        await Assert.That(counting.Calls).IsEqualTo(3);
+        await Assert.That(values).IsEquivalentTo(new object[] { 1, 1, 1, 1, false, 1, 2, 2, 2, 2, false, 2, 3, 3, 3, 3, false, 3 }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void WithSkip_EachFieldIsConvertedOnce()
+    [Test]
+    public async Task WithSkip_EachFieldIsConvertedOnce()
     {
         var counting = new Counting();
         using var reader = Open(Input, counting.Schema(), report: null, Skip);
 
         ReadWithEveryGetter(reader);
 
-        Assert.Equal(3, counting.Calls);
+        await Assert.That(counting.Calls).IsEqualTo(3);
     }
 
-    [Fact]
-    public void WithReport_ReportStillHasTheStatistics()
+    [Test]
+    public async Task WithReport_ReportStillHasTheStatistics()
     {
         var counting = new Counting();
         var report = new CsvReadReport();
@@ -81,13 +82,13 @@ public class ConvertOnceTests
         }
 
         var id = report.Columns.Single(c => c.Name == "Id");
-        Assert.Equal(3, id.NonEmpty);
-        Assert.Equal(1, id.Min);
-        Assert.Equal(3, id.Max);
+        await Assert.That(id.NonEmpty).IsEqualTo(3);
+        await Assert.That(id.Min).IsEqualTo(1);
+        await Assert.That(id.Max).IsEqualTo(3);
     }
 
-    [Fact]
-    public void WithoutReport_GettersConvertOnEveryCall()
+    [Test]
+    public async Task WithoutReport_GettersConvertOnEveryCall()
     {
         // The default path keeps no values: each getter converts, as before.
         var counting = new Counting();
@@ -95,25 +96,25 @@ public class ConvertOnceTests
 
         ReadWithEveryGetter(reader);
 
-        Assert.Equal(3 * 6, counting.Calls);
+        await Assert.That(counting.Calls).IsEqualTo(3 * 6);
     }
 
-    [Fact]
-    public void WithReport_AsEnumerableOfType_ConvertsOnce()
+    [Test]
+    public async Task WithReport_AsEnumerableOfType_ConvertsOnce()
     {
         var counting = new Counting();
         using var reader = Open(Input, counting.Schema(), new CsvReadReport());
 
         var items = reader.AsEnumerable(typeof(Item)).Cast<Item>().ToList();
 
-        Assert.Equal([new Item(1, "a"), new Item(2, "b"), new Item(3, "c")], items);
-        Assert.Equal(3, counting.Calls);
+        await Assert.That(items).IsEquivalentTo([new Item(1, "a"), new Item(2, "b"), new Item(3, "c")], CollectionOrdering.Matching);
+        await Assert.That(counting.Calls).IsEqualTo(3);
     }
 
     public record Item(int Id, string Name);
 
-    [Fact]
-    public void WithSkip_RowAfterARejectedRow_HasItsOwnValues()
+    [Test]
+    public async Task WithSkip_RowAfterARejectedRow_HasItsOwnValues()
     {
         var counting = new Counting();
         using var reader = Open("Id,Name\n1,a\nx,b\n3,c\n", counting.Schema(), report: null, Skip);
@@ -121,49 +122,49 @@ public class ConvertOnceTests
         var ids = new List<int>();
         while (reader.Read()) ids.Add(reader.GetInt32(0));
 
-        Assert.Equal([1, 3], ids);
-        Assert.Equal(3, counting.Calls);
+        await Assert.That(ids).IsEquivalentTo([1, 3], CollectionOrdering.Matching);
+        await Assert.That(counting.Calls).IsEqualTo(3);
     }
 
-    [Fact]
-    public void WithReportAndThrow_FieldThatDoesNotConvert_StillThrowsInEveryGetter()
+    [Test]
+    public async Task WithReportAndThrow_FieldThatDoesNotConvert_StillThrowsInEveryGetter()
     {
         var counting = new Counting();
         using var reader = Open("Id,Name\nx,a\n", counting.Schema(), new CsvReadReport());
 
-        Assert.True(reader.Read());
-        Assert.Throws<CsvConversionException>(() => reader.GetInt32(0));
-        Assert.Throws<CsvConversionException>(() => reader.GetValue(0));
+        await Assert.That(reader.Read()).IsTrue();
+        Assert.ThrowsExactly<CsvConversionException>(() => reader.GetInt32(0));
+        Assert.ThrowsExactly<CsvConversionException>(() => reader.GetValue(0));
     }
 
-    [Fact]
-    public void WithReport_EmptyField_IsNullAndDefault()
+    [Test]
+    public async Task WithReport_EmptyField_IsNullAndDefault()
     {
         var counting = new Counting();
         using var reader = Open("Id,Name\n,a\n", counting.Schema(), new CsvReadReport());
 
-        Assert.True(reader.Read());
-        Assert.Null(reader.GetValue(0));
-        Assert.True(reader.IsDBNull(0));
-        Assert.Equal(0, reader.GetInt32(0));
-        Assert.Equal(0, counting.Calls);
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetValue(0)).IsNull();
+        await Assert.That(reader.IsDBNull(0)).IsTrue();
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(0);
+        await Assert.That(counting.Calls).IsEqualTo(0);
     }
 
-    [Fact]
-    public void WithReport_TextColumnReadAsNumber_ConvertsTheText()
+    [Test]
+    public async Task WithReport_TextColumnReadAsNumber_ConvertsTheText()
     {
         // GetInt32 on a string column converts the text, as without a report; the kept value is the string.
         var schema = new CsvSchemaBuilder().AddString("Id").AddString("Name").Schema;
         using var reader = Open("Id,Name\n12,a\n", schema, new CsvReadReport());
 
-        Assert.True(reader.Read());
-        Assert.Equal(12, reader.GetInt32(0));
-        Assert.Equal("12", reader.GetString(0));
-        Assert.Equal("12", reader.GetValue(0));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(12);
+        await Assert.That(reader.GetString(0)).IsEqualTo("12");
+        await Assert.That(reader.GetValue(0)).IsEqualTo("12");
     }
 
-    [Fact]
-    public void WithReport_SeveralResultSets_EachHasItsOwnValues()
+    [Test]
+    public async Task WithReport_SeveralResultSets_EachHasItsOwnValues()
     {
         var first = new Counting();
         var second = new Counting();
@@ -179,8 +180,8 @@ public class ConvertOnceTests
         }
         while (reader.NextResult());
 
-        Assert.Equal([1, 7, 8], ids);
-        Assert.Equal(1, first.Calls);
-        Assert.Equal(2, second.Calls);
+        await Assert.That(ids).IsEquivalentTo(new object[] { 1, 7, 8 }, CollectionOrdering.Matching);
+        await Assert.That(first.Calls).IsEqualTo(1);
+        await Assert.That(second.Calls).IsEqualTo(2);
     }
 }

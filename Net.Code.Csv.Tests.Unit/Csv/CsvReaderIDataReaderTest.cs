@@ -20,6 +20,7 @@
 //	ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 using System.Data;
+using System.Threading.Tasks;
 
 namespace Net.Code.Csv.Tests.Unit.IO.Csv;
 
@@ -28,8 +29,8 @@ public class CsvReaderIDataReaderTest
 {
     #region IDataReader interface
 
-    [Fact]
-    public void IsClosed_WhenCloseWasCalled_ReturnsTrue()
+    [Test]
+    public async Task IsClosed_WhenCloseWasCalled_ReturnsTrue()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema
@@ -37,81 +38,82 @@ public class CsvReaderIDataReaderTest
 
         reader.Read();
         reader.Close();
-        Assert.True(reader.IsClosed);
+        await Assert.That(reader.IsClosed).IsTrue();
     }
 
-    [Fact]
-    public void GetSchemaTableWithHeadersTest()
+    [Test]
+    public async Task GetSchemaTableWithHeadersTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true, trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
 
         DataTable schema = reader.GetSchemaTable();
 
-        Assert.Equal(CsvReaderSampleData.SampleData1RecordCount, schema.Rows.Count);
+        await Assert.That(schema.Rows.Count).IsEqualTo(CsvReaderSampleData.SampleData1RecordCount);
 
         foreach (DataColumn column in schema.Columns)
         {
-            Assert.True(column.ReadOnly);
+            await Assert.That(column.ReadOnly).IsTrue();
         }
 
         for (int index = 0; index < schema.Rows.Count; index++)
         {
             DataRow column = schema.Rows[index];
 
-            Assert.Equal(int.MaxValue, column["ColumnSize"]);
-            Assert.Equal(DBNull.Value, column["NumericPrecision"]);
-            Assert.Equal(DBNull.Value, column["NumericScale"]);
-            Assert.Equal(false, column["IsUnique"]);
-            Assert.Equal(false, column["IsKey"]);
-            Assert.Equal(DBNull.Value, column["BaseServerName"]);
-            Assert.Equal(DBNull.Value, column["BaseCatalogName"]);
-            Assert.Equal(DBNull.Value, column["BaseSchemaName"]);
-            Assert.Equal(DBNull.Value, column["BaseTableName"]);
-            Assert.Equal(typeof(string), column["DataType"]);
-            Assert.Equal(true, column["AllowDBNull"]);
-            Assert.Equal(0, column["ProviderType"]);
-            Assert.Equal(false, column["IsAliased"]);
-            Assert.Equal(false, column["IsExpression"]);
-            Assert.Equal(false, column["IsAutoIncrement"]);
-            Assert.Equal(false, column["IsRowVersion"]);
-            Assert.Equal(false, column["IsHidden"]);
-            Assert.Equal(false, column["IsLong"]);
-            Assert.Equal(true, column["IsReadOnly"]);
+            await Assert.That(column["ColumnSize"]).IsEqualTo(int.MaxValue);
+            await Assert.That(column["NumericPrecision"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["NumericScale"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["IsUnique"]).IsFalse();
+            await Assert.That(column["IsKey"]).IsFalse();
+            await Assert.That(column["BaseServerName"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["BaseCatalogName"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["BaseSchemaName"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["BaseTableName"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["DataType"]).IsEqualTo(typeof(string));
+            await Assert.That(column["AllowDBNull"]).IsTrue();
+            await Assert.That(column["ProviderType"]).IsEqualTo(0);
+            await Assert.That(column["IsAliased"]).IsFalse();
+            await Assert.That(column["IsExpression"]).IsFalse();
+            await Assert.That(column["IsAutoIncrement"]).IsFalse();
+            await Assert.That(column["IsRowVersion"]).IsFalse();
+            await Assert.That(column["IsHidden"]).IsFalse();
+            await Assert.That(column["IsLong"]).IsFalse();
+            await Assert.That(column["IsReadOnly"]).IsTrue();
 
-            Assert.Equal(index, column["ColumnOrdinal"]);
+            await Assert.That(column["ColumnOrdinal"]).IsEqualTo(index);
 
-            Assert.Equal(CsvReaderSampleData.SampleData1Headers[index], column["ColumnName"]);
-            Assert.Equal(DBNull.Value, column["BaseColumnName"]);
+            await Assert.That(column["ColumnName"]).IsEqualTo(CsvReaderSampleData.SampleData1Headers[index]);
+            await Assert.That(column["BaseColumnName"]).IsEqualTo(DBNull.Value);
         }
     }
-    [Fact]
-    public void GetSchemaTable_WithSchema_RetrievesCorrectlyTypedValues()
+    [Test]
+    public async Task GetSchemaTable_WithSchema_RetrievesCorrectlyTypedValues()
     {
         using IDataReader csv = ReadCsv.FromString(CsvReaderSampleData.SampleTypedData1,
             hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
         csv.Read();
-        Assert.Equal(true, csv["System.Boolean"]);
-        Assert.Equal(new DateTime(2001, 11, 15), csv["System.DateTime"]);
-        Assert.Equivalent(1, csv["System.Single"]);
-        Assert.Equivalent(1.1, csv["System.Double"]);
-        Assert.Equivalent(1.10, csv["System.Decimal"]);
-        Assert.Equivalent(1, csv["System.Int16"]);
-        Assert.Equivalent(1, csv["System.Int32"]);
-        Assert.Equivalent(1, csv["System.Int64"]);
-        Assert.Equivalent(1, csv["System.UInt16"]);
-        Assert.Equivalent(1, csv["System.UInt32"]);
-        Assert.Equivalent(1L, csv["System.UInt64"]);
-        Assert.Equivalent(1, csv["System.Byte"]);
-        Assert.Equivalent(1, csv["System.SByte"]);
-        Assert.Equal('a', csv["System.Char"]);
-        Assert.Equal("abc", csv["System.String"]);
-        Assert.Equal(Guid.Parse("{11111111-1111-1111-1111-111111111111}"), csv["System.Guid"]);
-        Assert.Null(csv["System.DBNull"]);
+        await Assert.That(csv["System.Boolean"]).IsTrue();
+        await Assert.That(csv["System.DateTime"]).IsEqualTo(new DateTime(2001, 11, 15));
+        // xUnit's Assert.Equivalent compared the values loosely; the column types make each value's type exact.
+        await Assert.That(csv["System.Single"]).IsEqualTo(1f);
+        await Assert.That(csv["System.Double"]).IsEqualTo(1.1d);
+        await Assert.That(csv["System.Decimal"]).IsEqualTo(1.10m);
+        await Assert.That(csv["System.Int16"]).IsEqualTo((short)1);
+        await Assert.That(csv["System.Int32"]).IsEqualTo(1);
+        await Assert.That(csv["System.Int64"]).IsEqualTo(1L);
+        await Assert.That(csv["System.UInt16"]).IsEqualTo((ushort)1);
+        await Assert.That(csv["System.UInt32"]).IsEqualTo(1u);
+        await Assert.That(csv["System.UInt64"]).IsEqualTo(1UL);
+        await Assert.That(csv["System.Byte"]).IsEqualTo((byte)1);
+        await Assert.That(csv["System.SByte"]).IsEqualTo((sbyte)1);
+        await Assert.That(csv["System.Char"]).IsEqualTo('a');
+        await Assert.That(csv["System.String"]).IsEqualTo("abc");
+        await Assert.That(csv["System.Guid"]).IsEqualTo(Guid.Parse("{11111111-1111-1111-1111-111111111111}"));
+        await Assert.That(csv["System.DBNull"]).IsNull();
 
     }
-    [Fact]
-    public void GetSchemaTable_WithSchema_SetsType()
+    [Test]
+    public async Task GetSchemaTable_WithSchema_SetsType()
     {
         using IDataReader csv = ReadCsv.FromString(CsvReaderSampleData.SampleTypedData1,
             hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
@@ -119,7 +121,7 @@ public class CsvReaderIDataReaderTest
         DataTable schema = reader.GetSchemaTable();
         foreach (DataColumn column in schema.Columns)
         {
-            Assert.True(column.ReadOnly);
+            await Assert.That(column.ReadOnly).IsTrue();
         }
 
         for (int index = 0; index < schema.Rows.Count; index++)
@@ -127,204 +129,204 @@ public class CsvReaderIDataReaderTest
             DataRow column = schema.Rows[index];
             var schemaColumn = CsvReaderSampleData.SampleTypedData1Schema[index];
 
-            Assert.Equal(schemaColumn.Name, column["ColumnName"]);
-            Assert.Equal(int.MaxValue, column["ColumnSize"]);
-            Assert.Equal(DBNull.Value, column["NumericPrecision"]);
-            Assert.Equal(DBNull.Value, column["NumericScale"]);
-            Assert.Equal(false, column["IsUnique"]);
-            Assert.Equal(false, column["IsKey"]);
-            Assert.Equal(DBNull.Value, column["BaseServerName"]);
-            Assert.Equal(DBNull.Value, column["BaseCatalogName"]);
-            Assert.Equal(DBNull.Value, column["BaseSchemaName"]);
-            Assert.Equal(DBNull.Value, column["BaseTableName"]);
-            Assert.Equal(schemaColumn.Type, column["DataType"]);
-            Assert.Equal(schemaColumn.AllowNull, column["AllowDBNull"]);
-            Assert.Equal(0, column["ProviderType"]);
-            Assert.Equal(false, column["IsAliased"]);
-            Assert.Equal(false, column["IsExpression"]);
-            Assert.Equal(false, column["IsAutoIncrement"]);
-            Assert.Equal(false, column["IsRowVersion"]);
-            Assert.Equal(false, column["IsHidden"]);
-            Assert.Equal(false, column["IsLong"]);
-            Assert.Equal(true, column["IsReadOnly"]);
+            await Assert.That(column["ColumnName"]).IsEqualTo(schemaColumn.Name);
+            await Assert.That(column["ColumnSize"]).IsEqualTo(int.MaxValue);
+            await Assert.That(column["NumericPrecision"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["NumericScale"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["IsUnique"]).IsFalse();
+            await Assert.That(column["IsKey"]).IsFalse();
+            await Assert.That(column["BaseServerName"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["BaseCatalogName"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["BaseSchemaName"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["BaseTableName"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["DataType"]).IsEqualTo(schemaColumn.Type);
+            await Assert.That(column["AllowDBNull"]).IsEqualTo(schemaColumn.AllowNull);
+            await Assert.That(column["ProviderType"]).IsEqualTo(0);
+            await Assert.That(column["IsAliased"]).IsFalse();
+            await Assert.That(column["IsExpression"]).IsFalse();
+            await Assert.That(column["IsAutoIncrement"]).IsFalse();
+            await Assert.That(column["IsRowVersion"]).IsFalse();
+            await Assert.That(column["IsHidden"]).IsFalse();
+            await Assert.That(column["IsLong"]).IsFalse();
+            await Assert.That(column["IsReadOnly"]).IsTrue();
 
-            Assert.Equal(index, column["ColumnOrdinal"]);
+            await Assert.That(column["ColumnOrdinal"]).IsEqualTo(index);
 
         }
 
     }
 
-    [Fact]
-    public void GetSchemaTableWithoutHeadersTest()
+    [Test]
+    public async Task GetSchemaTableWithoutHeadersTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: false);
         DataTable schema = reader.GetSchemaTable();
 
-        Assert.Equal(CsvReaderSampleData.SampleData1RecordCount, schema.Rows.Count);
+        await Assert.That(schema.Rows.Count).IsEqualTo(CsvReaderSampleData.SampleData1RecordCount);
 
         foreach (DataColumn column in schema.Columns)
         {
-            Assert.True(column.ReadOnly);
+            await Assert.That(column.ReadOnly).IsTrue();
         }
 
         for (int index = 0; index < schema.Rows.Count; index++)
         {
             DataRow column = schema.Rows[index];
 
-            Assert.Equal(int.MaxValue, column["ColumnSize"]);
-            Assert.Equal(DBNull.Value, column["NumericPrecision"]);
-            Assert.Equal(DBNull.Value, column["NumericScale"]);
-            Assert.Equal(false, column["IsUnique"]);
-            Assert.Equal(false, column["IsKey"]);
-            Assert.Equal(DBNull.Value, column["BaseServerName"]);
-            Assert.Equal(DBNull.Value, column["BaseCatalogName"]);
-            Assert.Equal(DBNull.Value, column["BaseSchemaName"]);
-            Assert.Equal(DBNull.Value, column["BaseTableName"]);
-            Assert.Equal(typeof(string), column["DataType"]);
-            Assert.Equal(true, column["AllowDBNull"]);
-            Assert.Equal(0, column["ProviderType"]);
-            Assert.Equal(false, column["IsAliased"]);
-            Assert.Equal(false, column["IsExpression"]);
-            Assert.Equal(false, column["IsAutoIncrement"]);
-            Assert.Equal(false, column["IsRowVersion"]);
-            Assert.Equal(false, column["IsHidden"]);
-            Assert.Equal(false, column["IsLong"]);
-            Assert.Equal(true, column["IsReadOnly"]);
+            await Assert.That(column["ColumnSize"]).IsEqualTo(int.MaxValue);
+            await Assert.That(column["NumericPrecision"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["NumericScale"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["IsUnique"]).IsFalse();
+            await Assert.That(column["IsKey"]).IsFalse();
+            await Assert.That(column["BaseServerName"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["BaseCatalogName"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["BaseSchemaName"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["BaseTableName"]).IsEqualTo(DBNull.Value);
+            await Assert.That(column["DataType"]).IsEqualTo(typeof(string));
+            await Assert.That(column["AllowDBNull"]).IsTrue();
+            await Assert.That(column["ProviderType"]).IsEqualTo(0);
+            await Assert.That(column["IsAliased"]).IsFalse();
+            await Assert.That(column["IsExpression"]).IsFalse();
+            await Assert.That(column["IsAutoIncrement"]).IsFalse();
+            await Assert.That(column["IsRowVersion"]).IsFalse();
+            await Assert.That(column["IsHidden"]).IsFalse();
+            await Assert.That(column["IsLong"]).IsFalse();
+            await Assert.That(column["IsReadOnly"]).IsTrue();
 
-            Assert.Equal(index, column["ColumnOrdinal"]);
+            await Assert.That(column["ColumnOrdinal"]).IsEqualTo(index);
 
-            Assert.Equal("Column" + index.ToString(CultureInfo.InvariantCulture), column["ColumnName"]);
-            Assert.Equal(DBNull.Value, column["BaseColumnName"]);
+            await Assert.That(column["ColumnName"]).IsEqualTo("Column" + index.ToString(CultureInfo.InvariantCulture));
+            await Assert.That(column["BaseColumnName"]).IsEqualTo(DBNull.Value);
         }
     }
 
-    [Fact]
-    public void NextResult_ReturnsFalse()
+    [Test]
+    public async Task NextResult_ReturnsFalse()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true);
         reader.Read();
-        Assert.False(reader.NextResult());
+        await Assert.That(reader.NextResult()).IsFalse();
     }
 
-    [Fact]
-    public void NextResult_WhenClosed_ReturnsFalse()
+    [Test]
+    public async Task NextResult_WhenClosed_ReturnsFalse()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true);
         reader.Read();
         reader.Close();
-        Assert.False(reader.NextResult());
+        await Assert.That(reader.NextResult()).IsFalse();
     }
 
-    [Fact]
-    public void Read_RecordsAvailable_ReturnsTrue()
+    [Test]
+    public async Task Read_RecordsAvailable_ReturnsTrue()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true);
         for (int i = 0; i < CsvReaderSampleData.SampleData1RecordCount; i++)
-            Assert.True(reader.Read());
+            await Assert.That(reader.Read()).IsTrue();
     }
-    [Fact]
-    public void Read_NoMoreRecords_ReturnsFalse()
+    [Test]
+    public async Task Read_NoMoreRecords_ReturnsFalse()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true);
         for (int i = 0; i < CsvReaderSampleData.SampleData1RecordCount; i++)
             reader.Read();
 
-        Assert.False(reader.Read());
+        await Assert.That(reader.Read()).IsFalse();
     }
 
-    [Fact]
-    public void Read_WhenClosed_ReturnsFalse()
+    [Test]
+    public async Task Read_WhenClosed_ReturnsFalse()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true);
         reader.Read();
         reader.Close();
-        Assert.False(reader.Read());
+        await Assert.That(reader.Read()).IsFalse();
     }
 
-    [Fact]
-    public void Depth_IsAlwaysZero()
+    [Test]
+    public async Task Depth_IsAlwaysZero()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true);
-        Assert.Equal(0, reader.Depth);
+        await Assert.That(reader.Depth).IsEqualTo(0);
         reader.Read();
-        Assert.Equal(0, reader.Depth);
+        await Assert.That(reader.Depth).IsEqualTo(0);
     }
 
-    [Fact]
-    public void Depth_WhenClosed_ReturnsZero()
+    [Test]
+    public async Task Depth_WhenClosed_ReturnsZero()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true);
         reader.Read();
         reader.Close();
-        Assert.Equal(0, reader.Depth);
+        await Assert.That(reader.Depth).IsEqualTo(0);
     }
 
-    [Fact]
-    public void Closed_WhenClosed_IsTrue()
+    [Test]
+    public async Task Closed_WhenClosed_IsTrue()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true);
-        Assert.False(reader.IsClosed);
+        await Assert.That(reader.IsClosed).IsFalse();
 
         reader.Read();
-        Assert.False(reader.IsClosed);
+        await Assert.That(reader.IsClosed).IsFalse();
 
         reader.Close();
-        Assert.True(reader.IsClosed);
+        await Assert.That(reader.IsClosed).IsTrue();
     }
 
-    [Fact]
-    public void RecordsAffected_IsAlwaysMinusOne()
+    [Test]
+    public async Task RecordsAffected_IsAlwaysMinusOne()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true);
-        Assert.Equal(-1, reader.RecordsAffected);
+        await Assert.That(reader.RecordsAffected).IsEqualTo(-1);
 
         reader.Read();
-        Assert.Equal(-1, reader.RecordsAffected);
+        await Assert.That(reader.RecordsAffected).IsEqualTo(-1);
 
         reader.Close();
-        Assert.Equal(-1, reader.RecordsAffected);
+        await Assert.That(reader.RecordsAffected).IsEqualTo(-1);
     }
 
     #endregion
 
     #region IDataRecord interface
 
-    [Fact]
-    public void GetBoolean_WhenCalled_ReturnsBoolean()
+    [Test]
+    public async Task GetBoolean_WhenCalled_ReturnsBoolean()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
         Boolean value = true;
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetBoolean(reader.GetOrdinal(typeof(Boolean).FullName)));
+            await Assert.That(reader.GetBoolean(reader.GetOrdinal(typeof(Boolean).FullName))).IsEqualTo(value);
         }
     }
 
-    [Fact]
-    public void GetByte_WhenCalled_ReturnsByte()
+    [Test]
+    public async Task GetByte_WhenCalled_ReturnsByte()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
         Byte value = 1;
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetByte(reader.GetOrdinal(typeof(Byte).FullName)));
+            await Assert.That(reader.GetByte(reader.GetOrdinal(typeof(Byte).FullName))).IsEqualTo(value);
         }
     }
 
-    [Fact]
-    public void GetBytesTest()
+    [Test]
+    public async Task GetBytesTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
@@ -335,25 +337,25 @@ public class CsvReaderIDataReaderTest
             Byte[] buffer = new Byte[16];
 
             long count = reader.GetBytes(reader.GetOrdinal(typeof(System.Byte[]).FullName), 0, buffer, 0, buffer.Length);
-            Assert.Equal(expected.Length, count);
-            Assert.Equal(expected.Take((int)count), buffer.Take((int)count));
+            await Assert.That(count).IsEqualTo(expected.Length);
+            await Assert.That(buffer.Take((int)count)).IsEquivalentTo(expected.Take((int)count), CollectionOrdering.Matching);
         }
     }
 
-    [Fact]
-    public void GetChar_WhenCalled_ReturnsChar()
+    [Test]
+    public async Task GetChar_WhenCalled_ReturnsChar()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
         Char value = 'a';
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetChar(reader.GetOrdinal(typeof(Char).FullName)));
+            await Assert.That(reader.GetChar(reader.GetOrdinal(typeof(Char).FullName))).IsEqualTo(value);
         }
     }
 
-    [Fact]
-    public void GetCharsTest()
+    [Test]
+    public async Task GetCharsTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
@@ -364,89 +366,89 @@ public class CsvReaderIDataReaderTest
 
             long count = reader.GetChars(reader.GetOrdinal(typeof(String).FullName), 0, csvValue, 0, value.Length);
 
-            Assert.Equal(value.Length, count);
-            Assert.Equal(value.Length, csvValue.Length);
+            await Assert.That(count).IsEqualTo(value.Length);
+            await Assert.That(csvValue.Length).IsEqualTo(value.Length);
 
             for (int i = 0; i < value.Length; i++)
-                Assert.Equal(value[i], csvValue[i]);
+                await Assert.That(csvValue[i]).IsEqualTo(value[i]);
         }
     }
 
-    [Fact]
-    public void GetDataTest()
+    [Test]
+    public async Task GetDataTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
         while (reader.Read())
         {
-            Assert.Equal(reader, reader.GetData(0));
+            await Assert.That(reader.GetData(0)).IsEqualTo(reader);
 
             for (int i = 1; i < reader.FieldCount; i++)
-                Assert.Null(reader.GetData(i));
+                await Assert.That(reader.GetData(i)).IsNull();
         }
     }
 
-    [Fact]
-    public void GetDataTypeNameTest()
+    [Test]
+    public async Task GetDataTypeNameTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
         while (reader.Read())
         {
             for (int i = 0; i < reader.FieldCount; i++)
-                Assert.Equal(CsvReaderSampleData.SampleTypedData1Schema[i].Type.FullName, reader.GetDataTypeName(i));
+                await Assert.That(reader.GetDataTypeName(i)).IsEqualTo(CsvReaderSampleData.SampleTypedData1Schema[i].Type.FullName);
         }
     }
 
-    [Fact]
-    public void GetDateTimeTest()
+    [Test]
+    public async Task GetDateTimeTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
         DateTime value = new(2001, 11, 15);
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetDateTime(reader.GetOrdinal(typeof(DateTime).FullName)));
+            await Assert.That(reader.GetDateTime(reader.GetOrdinal(typeof(DateTime).FullName))).IsEqualTo(value);
         }
     }
 
-    [Fact]
-    public void GetDecimalTest()
+    [Test]
+    public async Task GetDecimalTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
         Decimal value = 1.10m;
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetDecimal(reader.GetOrdinal(typeof(Decimal).FullName)));
+            await Assert.That(reader.GetDecimal(reader.GetOrdinal(typeof(Decimal).FullName))).IsEqualTo(value);
         }
     }
 
-    [Fact]
-    public void GetDoubleTest()
+    [Test]
+    public async Task GetDoubleTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
         Double value = 1.1d;
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetDouble(reader.GetOrdinal(typeof(Double).FullName)));
+            await Assert.That(reader.GetDouble(reader.GetOrdinal(typeof(Double).FullName))).IsEqualTo(value);
         }
     }
-    [Fact]
-    public void GetFloatTest1()
+    [Test]
+    public async Task GetFloatTest1()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
         Single value = 1f;
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetFloat(reader.GetOrdinal(typeof(Single).FullName)));
+            await Assert.That(reader.GetFloat(reader.GetOrdinal(typeof(Single).FullName))).IsEqualTo(value);
         }
     }
 
-    [Fact]
-    public void GetFieldTypeTest()
+    [Test]
+    public async Task GetFieldTypeTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
@@ -454,24 +456,24 @@ public class CsvReaderIDataReaderTest
         while (reader.Read())
         {
             for (int i = 0; i < reader.FieldCount; i++)
-                Assert.Equal(CsvReaderSampleData.SampleTypedData1Schema[i].Type, reader.GetFieldType(i));
+                await Assert.That(reader.GetFieldType(i)).IsEqualTo(CsvReaderSampleData.SampleTypedData1Schema[i].Type);
         }
     }
 
-    [Fact]
-    public void GetFloatTest()
+    [Test]
+    public async Task GetFloatTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
         Single value = 1;
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetFloat(reader.GetOrdinal(typeof(Single).FullName)));
+            await Assert.That(reader.GetFloat(reader.GetOrdinal(typeof(Single).FullName))).IsEqualTo(value);
         }
     }
 
-    [Fact]
-    public void GetGuidTest()
+    [Test]
+    public async Task GetGuidTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
@@ -479,12 +481,12 @@ public class CsvReaderIDataReaderTest
         var value = new Guid("{11111111-1111-1111-1111-111111111111}");
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetGuid(reader.GetOrdinal(typeof(Guid).FullName)));
+            await Assert.That(reader.GetGuid(reader.GetOrdinal(typeof(Guid).FullName))).IsEqualTo(value);
         }
     }
 
-    [Fact]
-    public void GetInt16Test()
+    [Test]
+    public async Task GetInt16Test()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
@@ -492,12 +494,12 @@ public class CsvReaderIDataReaderTest
         Int16 value = 1;
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetInt16(reader.GetOrdinal(typeof(Int16).FullName)));
+            await Assert.That(reader.GetInt16(reader.GetOrdinal(typeof(Int16).FullName))).IsEqualTo(value);
         }
     }
 
-    [Fact]
-    public void GetInt32Test()
+    [Test]
+    public async Task GetInt32Test()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
@@ -505,12 +507,12 @@ public class CsvReaderIDataReaderTest
         Int32 value = 1;
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetInt32(reader.GetOrdinal(typeof(Int32).FullName)));
+            await Assert.That(reader.GetInt32(reader.GetOrdinal(typeof(Int32).FullName))).IsEqualTo(value);
         }
     }
 
-    [Fact]
-    public void GetInt64Test()
+    [Test]
+    public async Task GetInt64Test()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
@@ -518,81 +520,81 @@ public class CsvReaderIDataReaderTest
         Int64 value = 1;
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetInt64(reader.GetOrdinal(typeof(Int64).FullName)));
+            await Assert.That(reader.GetInt64(reader.GetOrdinal(typeof(Int64).FullName))).IsEqualTo(value);
         }
     }
 
-    [Fact]
-    public void GetNameTest_WithSchema()
+    [Test]
+    public async Task GetNameTest_WithSchema()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true, schema: CsvReaderSampleData.SampleData1Schema);
 
         while (reader.Read())
         {
-            Assert.Equal(CsvReaderSampleData.SampleData1Header0, reader.GetName(0));
-            Assert.Equal(CsvReaderSampleData.SampleData1Header1, reader.GetName(1));
-            Assert.Equal(CsvReaderSampleData.SampleData1Header2, reader.GetName(2));
-            Assert.Equal(CsvReaderSampleData.SampleData1Header3, reader.GetName(3));
-            Assert.Equal(CsvReaderSampleData.SampleData1Header4, reader.GetName(4));
-            Assert.Equal(CsvReaderSampleData.SampleData1Header5, reader.GetName(5));
+            await Assert.That(reader.GetName(0)).IsEqualTo(CsvReaderSampleData.SampleData1Header0);
+            await Assert.That(reader.GetName(1)).IsEqualTo(CsvReaderSampleData.SampleData1Header1);
+            await Assert.That(reader.GetName(2)).IsEqualTo(CsvReaderSampleData.SampleData1Header2);
+            await Assert.That(reader.GetName(3)).IsEqualTo(CsvReaderSampleData.SampleData1Header3);
+            await Assert.That(reader.GetName(4)).IsEqualTo(CsvReaderSampleData.SampleData1Header4);
+            await Assert.That(reader.GetName(5)).IsEqualTo(CsvReaderSampleData.SampleData1Header5);
         }
     }
 
-    [Fact]
-    public void GetOrdinalTest_WithSchema()
+    [Test]
+    public async Task GetOrdinalTest_WithSchema()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true, schema: CsvReaderSampleData.SampleData1Schema);
 
         while (reader.Read())
         {
-            Assert.Equal(0, reader.GetOrdinal(CsvReaderSampleData.SampleData1Header0));
-            Assert.Equal(1, reader.GetOrdinal(CsvReaderSampleData.SampleData1Header1));
-            Assert.Equal(2, reader.GetOrdinal(CsvReaderSampleData.SampleData1Header2));
-            Assert.Equal(3, reader.GetOrdinal(CsvReaderSampleData.SampleData1Header3));
-            Assert.Equal(4, reader.GetOrdinal(CsvReaderSampleData.SampleData1Header4));
-            Assert.Equal(5, reader.GetOrdinal(CsvReaderSampleData.SampleData1Header5));
+            await Assert.That(reader.GetOrdinal(CsvReaderSampleData.SampleData1Header0)).IsEqualTo(0);
+            await Assert.That(reader.GetOrdinal(CsvReaderSampleData.SampleData1Header1)).IsEqualTo(1);
+            await Assert.That(reader.GetOrdinal(CsvReaderSampleData.SampleData1Header2)).IsEqualTo(2);
+            await Assert.That(reader.GetOrdinal(CsvReaderSampleData.SampleData1Header3)).IsEqualTo(3);
+            await Assert.That(reader.GetOrdinal(CsvReaderSampleData.SampleData1Header4)).IsEqualTo(4);
+            await Assert.That(reader.GetOrdinal(CsvReaderSampleData.SampleData1Header5)).IsEqualTo(5);
         }
     }
 
 
-    [Fact]
-    public void GetNameTest()
+    [Test]
+    public async Task GetNameTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true, trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
 
         while (reader.Read())
         {
-            Assert.Equal(CsvReaderSampleData.SampleData1Header0, reader.GetName(0));
-            Assert.Equal(CsvReaderSampleData.SampleData1Header1, reader.GetName(1));
-            Assert.Equal(CsvReaderSampleData.SampleData1Header2, reader.GetName(2));
-            Assert.Equal(CsvReaderSampleData.SampleData1Header3, reader.GetName(3));
-            Assert.Equal(CsvReaderSampleData.SampleData1Header4, reader.GetName(4));
-            Assert.Equal(CsvReaderSampleData.SampleData1Header5, reader.GetName(5));
+            await Assert.That(reader.GetName(0)).IsEqualTo(CsvReaderSampleData.SampleData1Header0);
+            await Assert.That(reader.GetName(1)).IsEqualTo(CsvReaderSampleData.SampleData1Header1);
+            await Assert.That(reader.GetName(2)).IsEqualTo(CsvReaderSampleData.SampleData1Header2);
+            await Assert.That(reader.GetName(3)).IsEqualTo(CsvReaderSampleData.SampleData1Header3);
+            await Assert.That(reader.GetName(4)).IsEqualTo(CsvReaderSampleData.SampleData1Header4);
+            await Assert.That(reader.GetName(5)).IsEqualTo(CsvReaderSampleData.SampleData1Header5);
         }
     }
 
-    [Fact]
-    public void GetOrdinalTest()
+    [Test]
+    public async Task GetOrdinalTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true, trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
 
         while (reader.Read())
         {
-            Assert.Equal(0, reader.GetOrdinal(CsvReaderSampleData.SampleData1Header0));
-            Assert.Equal(1, reader.GetOrdinal(CsvReaderSampleData.SampleData1Header1));
-            Assert.Equal(2, reader.GetOrdinal(CsvReaderSampleData.SampleData1Header2));
-            Assert.Equal(3, reader.GetOrdinal(CsvReaderSampleData.SampleData1Header3));
-            Assert.Equal(4, reader.GetOrdinal(CsvReaderSampleData.SampleData1Header4));
-            Assert.Equal(5, reader.GetOrdinal(CsvReaderSampleData.SampleData1Header5));
+            await Assert.That(reader.GetOrdinal(CsvReaderSampleData.SampleData1Header0)).IsEqualTo(0);
+            await Assert.That(reader.GetOrdinal(CsvReaderSampleData.SampleData1Header1)).IsEqualTo(1);
+            await Assert.That(reader.GetOrdinal(CsvReaderSampleData.SampleData1Header2)).IsEqualTo(2);
+            await Assert.That(reader.GetOrdinal(CsvReaderSampleData.SampleData1Header3)).IsEqualTo(3);
+            await Assert.That(reader.GetOrdinal(CsvReaderSampleData.SampleData1Header4)).IsEqualTo(4);
+            await Assert.That(reader.GetOrdinal(CsvReaderSampleData.SampleData1Header5)).IsEqualTo(5);
         }
     }
 
-    [Fact]
-    public void GetStringTest()
+    [Test]
+    public async Task GetStringTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
@@ -600,12 +602,12 @@ public class CsvReaderIDataReaderTest
         String value = "abc";
         while (reader.Read())
         {
-            Assert.Equal(value, reader.GetString(reader.GetOrdinal(typeof(String).FullName)));
+            await Assert.That(reader.GetString(reader.GetOrdinal(typeof(String).FullName))).IsEqualTo(value);
         }
     }
 
-    [Fact]
-    public void GetValueTest()
+    [Test]
+    public async Task GetValueTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true, schema: CsvReaderSampleData.SampleData1Schema, trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
@@ -620,13 +622,13 @@ public class CsvReaderIDataReaderTest
                 values[i] = value?.ToString();
             }
 
-            CsvReaderSampleData.CheckSampleData1(true, currentRecordIndex, values);
+            await CsvReaderSampleData.CheckSampleData1(true, currentRecordIndex, values);
             currentRecordIndex++;
         }
     }
 
-    [Fact]
-    public void GetValuesTest()
+    [Test]
+    public async Task GetValuesTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true, schema: CsvReaderSampleData.SampleData1Schema, trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
@@ -637,40 +639,40 @@ public class CsvReaderIDataReaderTest
         int currentRecordIndex = 0;
         while (reader.Read())
         {
-            Assert.Equal(CsvReaderSampleData.SampleData1RecordCount, reader.GetValues(objValues));
+            await Assert.That(reader.GetValues(objValues)).IsEqualTo(CsvReaderSampleData.SampleData1RecordCount);
 
             for (int i = 0; i < reader.FieldCount; i++)
             {
                 values[i] = objValues[i]?.ToString();
             }
 
-            CsvReaderSampleData.CheckSampleData1(true, currentRecordIndex, values);
+            await CsvReaderSampleData.CheckSampleData1(true, currentRecordIndex, values);
             currentRecordIndex++;
         }
     }
 
-    [Fact]
-    public void IsDBNullTest()
+    [Test]
+    public async Task IsDBNullTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleTypedData1, hasHeaders: true, schema: CsvReaderSampleData.SampleTypedData1Schema);
         while (reader.Read())
         {
-            Assert.True(reader.IsDBNull(reader.GetOrdinal(typeof(DBNull).FullName)));
-            Assert.Null(reader[reader.GetOrdinal(typeof(DBNull).FullName)]);
+            await Assert.That(reader.IsDBNull(reader.GetOrdinal(typeof(DBNull).FullName))).IsTrue();
+            await Assert.That(reader[reader.GetOrdinal(typeof(DBNull).FullName)]).IsNull();
         }
     }
 
-    [Fact]
-    public void FieldCountTest()
+    [Test]
+    public async Task FieldCountTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true, schema: CsvReaderSampleData.SampleData1Schema);
-        Assert.Equal(CsvReaderSampleData.SampleData1RecordCount, reader.FieldCount);
+        await Assert.That(reader.FieldCount).IsEqualTo(CsvReaderSampleData.SampleData1RecordCount);
     }
 
-    [Fact]
-    public void IndexerByFieldNameTest()
+    [Test]
+    public async Task IndexerByFieldNameTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true, trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
@@ -685,13 +687,13 @@ public class CsvReaderIDataReaderTest
             values[4] = (string)reader[CsvReaderSampleData.SampleData1Header4];
             values[5] = (string)reader[CsvReaderSampleData.SampleData1Header5];
 
-            CsvReaderSampleData.CheckSampleData1(true, currentIndex, values, true);
+            await CsvReaderSampleData.CheckSampleData1(true, currentIndex, values, true);
             currentIndex++;
         }
     }
 
-    [Fact]
-    public void IndexerByFieldIndexTest()
+    [Test]
+    public async Task IndexerByFieldIndexTest()
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true, schema: CsvReaderSampleData.SampleData1Schema, trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
@@ -702,7 +704,7 @@ public class CsvReaderIDataReaderTest
             for (int i = 0; i < reader.FieldCount; i++)
                 values[i] = (string)reader[i];
 
-            CsvReaderSampleData.CheckSampleData1(true, currentRecordIndex, values);
+            await CsvReaderSampleData.CheckSampleData1(true, currentRecordIndex, values);
             currentRecordIndex++;
         }
     }

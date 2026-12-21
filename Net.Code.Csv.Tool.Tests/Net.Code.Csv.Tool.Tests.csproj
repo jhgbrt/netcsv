@@ -6,14 +6,6 @@
     <ProjectReference Include="..\Net.Code.Csv.Tool\Net.Code.Csv.Tool.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
-    <PackageReference Include="xunit" />
-    <PackageReference Include="xunit.runner.visualstudio">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-  </ItemGroup>
-  <ItemGroup>
-    <Using Include="Xunit" />
+    <PackageReference Include="TUnit" />
   </ItemGroup>
 </Project>

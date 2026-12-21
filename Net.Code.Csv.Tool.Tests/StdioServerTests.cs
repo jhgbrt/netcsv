@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
 
 namespace Net.Code.Csv.Tool.Tests;
 
@@ -14,7 +15,7 @@ public class StdioServerTests : IDisposable
     private readonly TempFolder _folder = new();
     public void Dispose() => _folder.Dispose();
 
-    [Fact]
+    [Test]
     public async Task Mcp_OverStdio_WritesOnlyProtocolMessagesAndStopsWhenInputCloses()
     {
         _folder.File("orders.csv", TempFolder.Orders);
@@ -59,18 +60,21 @@ public class StdioServerTests : IDisposable
             var list = await Request(2, "tools/list", new { });
             var call = await Request(3, "tools/call", new { name = "csv_inspect", arguments = new { path = "orders.csv" } });
 
-            Assert.Equal("netcsv", initialize["result"]!["serverInfo"]!["name"]!.GetValue<string>());
-            Assert.Equal(4, list["result"]!["tools"]!.AsArray().Count);
-            Assert.Equal(";", call["result"]!["structuredContent"]!["dialect"]!["delimiter"]!.GetValue<string>());
+            await Assert.That(initialize["result"]!["serverInfo"]!["name"]!.GetValue<string>()).IsEqualTo("netcsv");
+            await Assert.That(list["result"]!["tools"]!.AsArray().Count).IsEqualTo(4);
+            await Assert.That(call["result"]!["structuredContent"]!["dialect"]!["delimiter"]!.GetValue<string>()).IsEqualTo(";");
 
             // Every line on standard output is a JSON-RPC message.
-            Assert.All(lines, line => Assert.Equal("2.0", JsonNode.Parse(line)!["jsonrpc"]!.GetValue<string>()));
+            foreach (var line in lines)
+            {
+                await Assert.That(JsonNode.Parse(line)!["jsonrpc"]!.GetValue<string>()).IsEqualTo("2.0");
+            }
 
             process.StandardInput.Close();
-            Assert.True(process.WaitForExit(TimeSpan.FromSeconds(30)), "The server did not stop when its input closed.");
-            Assert.Equal(0, process.ExitCode);
-            Assert.Null(await process.StandardOutput.ReadLineAsync());
-            Assert.Equal("", await stderr);
+            await Assert.That(process.WaitForExit(TimeSpan.FromSeconds(30))).IsTrue().Because("The server did not stop when its input closed.");
+            await Assert.That(process.ExitCode).IsEqualTo(0);
+            await Assert.That(await process.StandardOutput.ReadLineAsync()).IsNull();
+            await Assert.That(await stderr).IsEqualTo("");
         }
         finally
         {

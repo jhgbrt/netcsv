@@ -1,5 +1,5 @@
 using System.Data;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
 
@@ -13,24 +13,24 @@ public class LineNumberTests
         return lines;
     }
 
-    [Fact]
-    public void GetLineNumber_WithHeader_CountsTheHeaderLine()
-        => Assert.Equal([2, 3], Lines("Name,Amount\nJan,1\nPiet,2\n", hasHeaders: true));
+    [Test]
+    public async Task GetLineNumber_WithHeader_CountsTheHeaderLine()
+        => await Assert.That(Lines("Name,Amount\nJan,1\nPiet,2\n", hasHeaders: true)).IsEquivalentTo([2L, 3L], CollectionOrdering.Matching);
 
-    [Fact]
-    public void GetLineNumber_SkippedEmptyAndCommentLines_AreCounted()
-        => Assert.Equal([2, 5], Lines("a,b\n1,2\n\n# note\n3,4\n", hasHeaders: true));
+    [Test]
+    public async Task GetLineNumber_SkippedEmptyAndCommentLines_AreCounted()
+        => await Assert.That(Lines("a,b\n1,2\n\n# note\n3,4\n", hasHeaders: true)).IsEquivalentTo([2L, 5L], CollectionOrdering.Matching);
 
-    [Fact]
-    public void GetLineNumber_QuotedLineBreak_IsCounted()
+    [Test]
+    public async Task GetLineNumber_QuotedLineBreak_IsCounted()
         // The line where the record starts, as CsvConversionException.LineNumber and MalformedCsvException.LineNumber count.
-        => Assert.Equal([1, 2, 4], Lines("1,x\n2,\"two\nlines\"\n3,y\n", hasHeaders: false));
+        => await Assert.That(Lines("1,x\n2,\"two\nlines\"\n3,y\n", hasHeaders: false)).IsEquivalentTo([1L, 2L, 4L], CollectionOrdering.Matching);
 
-    [Fact]
+    [Test]
     public void GetLineNumber_OtherReader_Throws()
     {
         using var table = new DataTable();
         using var reader = table.CreateDataReader();
-        Assert.Throws<ArgumentException>(() => reader.GetLineNumber());
+        Assert.ThrowsExactly<ArgumentException>(() => reader.GetLineNumber());
     }
 }

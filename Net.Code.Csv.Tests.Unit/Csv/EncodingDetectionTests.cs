@@ -3,8 +3,7 @@ using System.Data;
 using System.IO;
 using System.Linq;
 using System.Text;
-
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
 
@@ -33,15 +32,15 @@ public class EncodingDetectionTests
         return last;
     }
 
-    [Fact]
-    public void FromFile_WhenEncodingNotSpecified_AndFirst16KbIsAscii_DecodesLaterUtf8()
+    [Test]
+    public async Task FromFile_WhenEncodingNotSpecified_AndFirst16KbIsAscii_DecodesLaterUtf8()
     {
         var path = Path.GetTempFileName();
         try
         {
             File.WriteAllBytes(path, AsciiPrefixThenUtf8("café"));
             using var reader = ReadCsv.FromFile(path);
-            Assert.Equal("café", LastValue(reader));
+            await Assert.That(LastValue(reader)).IsEqualTo("café");
         }
         finally
         {
@@ -49,23 +48,23 @@ public class EncodingDetectionTests
         }
     }
 
-    [Fact]
-    public void FromStream_WhenEncodingNotSpecified_AndFirst16KbIsAscii_DecodesLaterUtf8()
+    [Test]
+    public async Task FromStream_WhenEncodingNotSpecified_AndFirst16KbIsAscii_DecodesLaterUtf8()
     {
         using var stream = new MemoryStream(AsciiPrefixThenUtf8("café"));
         using var reader = ReadCsv.FromStream(stream);
-        Assert.Equal("café", LastValue(reader));
+        await Assert.That(LastValue(reader)).IsEqualTo("café");
     }
 
-    [Fact]
-    public void FromFileTyped_WhenEncodingNotSpecified_AndFirst16KbIsAscii_DecodesLaterUtf8()
+    [Test]
+    public async Task FromFileTyped_WhenEncodingNotSpecified_AndFirst16KbIsAscii_DecodesLaterUtf8()
     {
         var path = Path.GetTempFileName();
         try
         {
             File.WriteAllBytes(path, AsciiPrefixThenUtf8("café"));
             var last = ReadCsv.FromFile<Row>(path).Last();
-            Assert.Equal("café", last.Value);
+            await Assert.That(last.Value).IsEqualTo("café");
         }
         finally
         {

@@ -24,6 +24,7 @@
 
 
 using System.IO;
+using System.Threading.Tasks;
 
 namespace Net.Code.Csv.Tests.Unit.IO.Csv;
 
@@ -34,10 +35,10 @@ public class CsvReaderTest
 
     #region Constructors
 
-    [Fact]
+    [Test]
     public void ReadCsv_FromString_WhenStringIsNull_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() =>
+        Assert.ThrowsExactly<ArgumentNullException>(() =>
         {
             using (ReadCsv.FromString(null))
             {
@@ -46,10 +47,10 @@ public class CsvReaderTest
     }
 
 
-    [Fact]
+    [Test]
     public void ReadCsv_FromStream_WhenStreamIsNull_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() =>
+        Assert.ThrowsExactly<ArgumentNullException>(() =>
         {
             using (ReadCsv.FromStream(null))
             {
@@ -57,10 +58,10 @@ public class CsvReaderTest
         });
     }
 
-    [Fact]
+    [Test]
     public void Constructor_StreamIsNull_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() =>
+        Assert.ThrowsExactly<ArgumentNullException>(() =>
         {
             using (ReadCsv.FromFile(null))
             {
@@ -72,10 +73,10 @@ public class CsvReaderTest
 
     #region Indexers
 
-    [Fact]
+    [Test]
     public void Indexer_Negative_Throws()
     {
-        Assert.Throws<IndexOutOfRangeException>(() =>
+        Assert.ThrowsExactly<IndexOutOfRangeException>(() =>
         {
             using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1);
             csv.Read();
@@ -83,10 +84,10 @@ public class CsvReaderTest
         });
     }
 
-    [Fact]
+    [Test]
     public void Indexer_BeyondRecordSize_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
         {
             using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1);
             csv.Read();
@@ -94,10 +95,10 @@ public class CsvReaderTest
         });
     }
 
-    [Fact]
+    [Test]
     public void ConstructedWithoutHeaders_IndexerByInvalidHeader_Throws()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.ThrowsExactly<ArgumentException>(() =>
         {
             using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1);
             csv.Read();
@@ -105,10 +106,10 @@ public class CsvReaderTest
         });
     }
 
-    [Fact]
+    [Test]
     public void ConstructedWithoutHeaders_IndexerByValidHeader_DataHasHeaders_Throws()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.ThrowsExactly<ArgumentException>(() =>
         {
             using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1, hasHeaders: false);
             csv.Read();
@@ -116,10 +117,10 @@ public class CsvReaderTest
         });
     }
 
-    [Fact]
+    [Test]
     public void ConstructedWithoutHeaders_Indexer_Null_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() =>
+        Assert.ThrowsExactly<ArgumentNullException>(() =>
         {
             using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1, hasHeaders: false);
             csv.Read();
@@ -127,10 +128,10 @@ public class CsvReaderTest
         });
     }
 
-    [Fact]
+    [Test]
     public void ConstructedWithoutHeaders_IndexByEmptyString_Throws()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.ThrowsExactly<ArgumentException>(() =>
         {
             using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1, hasHeaders: false);
             csv.Read();
@@ -138,10 +139,10 @@ public class CsvReaderTest
         });
     }
 
-    [Fact]
+    [Test]
     public void ConstructedWithHeaders_IndexByNull_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() =>
+        Assert.ThrowsExactly<ArgumentNullException>(() =>
         {
             using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1, hasHeaders: true);
             csv.Read();
@@ -149,10 +150,10 @@ public class CsvReaderTest
         });
     }
 
-    [Fact]
+    [Test]
     public void ConstructedWithHeaders_IndexByEmptyString_Throws()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.ThrowsExactly<ArgumentException>(() =>
         {
             using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1, hasHeaders: true);
             csv.Read();
@@ -160,10 +161,10 @@ public class CsvReaderTest
         });
     }
 
-    [Fact]
+    [Test]
     public void ConstructedWithHeaders_IndexByNonExistingHeader_Throws()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.ThrowsExactly<ArgumentException>(() =>
         {
             using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1, hasHeaders: true);
             csv.Read();
@@ -175,10 +176,10 @@ public class CsvReaderTest
 
     #region CopyCurrentRecordTo
 
-    [Fact]
+    [Test]
     public void GetValues_Null_ThrowsArgumentNullException()
     {
-        Assert.Throws<ArgumentNullException>(() =>
+        Assert.ThrowsExactly<ArgumentNullException>(() =>
         {
             using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1);
             csv.Read();
@@ -186,10 +187,10 @@ public class CsvReaderTest
         });
     }
 
-    [Fact]
+    [Test]
     public void GetValues_ArrayTooSmall_ThrowsArgumentException()
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.ThrowsExactly<ArgumentException>(() =>
         {
             using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1);
             csv.Read();
@@ -204,574 +205,574 @@ public class CsvReaderTest
 
     #region Parsing tests
 
-    [Fact]
-    public void ParsingTest1()
+    [Test]
+    public async Task ParsingTest1()
     {
         const string data = "1\r\n\r\n1";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
 
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
 
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest2()
+    [Test]
+    public async Task ParsingTest2()
     {
         // ["Bob said, ""Hey!""",2, 3 ]
         const string data = "\"Bob said, \"\"Hey!\"\"\",2, 3 ";
 
         using (var csv = ReadCsv.FromString(data, trimmingOptions: ValueTrimmingOptions.UnquotedOnly))
         {
-            Assert.True(csv.Read());
-            Assert.Equal(@"Bob said, ""Hey!""", csv[0]);
-            Assert.Equal("2", csv[1]);
-            Assert.Equal("3", csv[2]);
+            await Assert.That(csv.Read()).IsTrue();
+            await Assert.That(csv[0]).IsEqualTo(@"Bob said, ""Hey!""");
+            await Assert.That(csv[1]).IsEqualTo("2");
+            await Assert.That(csv[2]).IsEqualTo("3");
 
-            Assert.False(csv.Read());
+            await Assert.That(csv.Read()).IsFalse();
         }
 
         using (var csv = ReadCsv.FromString(data, trimmingOptions: ValueTrimmingOptions.None))
         {
-            Assert.True(csv.Read());
-            Assert.Equal(@"Bob said, ""Hey!""", csv[0]);
-            Assert.Equal("2", csv[1]);
-            Assert.Equal(" 3 ", csv[2]);
+            await Assert.That(csv.Read()).IsTrue();
+            await Assert.That(csv[0]).IsEqualTo(@"Bob said, ""Hey!""");
+            await Assert.That(csv[1]).IsEqualTo("2");
+            await Assert.That(csv[2]).IsEqualTo(" 3 ");
 
-            Assert.False(csv.Read());
+            await Assert.That(csv.Read()).IsFalse();
         }
     }
 
-    [Fact]
-    public void ParsingTest3()
+    [Test]
+    public async Task ParsingTest3()
     {
         const string data = "1\r\n2\n";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
 
-        Assert.True(csv.Read());
-        Assert.Equal("2", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("2");
 
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest4()
+    [Test]
+    public async Task ParsingTest4()
     {
         const string data = "\"\n\r\n\n\r\r\",,\t,\n";
 
         using var csv = ReadCsv.FromString(data, trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
-        Assert.True(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
 
-        Assert.Equal(4, csv.FieldCount);
+        await Assert.That(csv.FieldCount).IsEqualTo(4);
 
-        Assert.Equal("\n\r\n\n\r\r", csv[0]);
-        Assert.Equal("", csv[1]);
-        Assert.Equal("", csv[2]);
-        Assert.Equal("", csv[3]);
+        await Assert.That(csv[0]).IsEqualTo("\n\r\n\n\r\r");
+        await Assert.That(csv[1]).IsEqualTo("");
+        await Assert.That(csv[2]).IsEqualTo("");
+        await Assert.That(csv[3]).IsEqualTo("");
 
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsFalse();
     }
 
 
-    [Fact]
-    public void ParsingTest6()
+    [Test]
+    public async Task ParsingTest6()
     {
         const string data = "1,2";
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal("2", csv[1]);
-        Assert.Equal(2, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv[1]).IsEqualTo("2");
+        await Assert.That(csv.FieldCount).IsEqualTo(2);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest7()
+    [Test]
+    public async Task ParsingTest7()
     {
         const string data = "\r\n1\r\n";
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal(1, csv.FieldCount);
-        Assert.Equal("1", csv[0]);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest8()
+    [Test]
+    public async Task ParsingTest8()
     {
         const string data = "\"bob said, \"\"Hey!\"\"\",2, 3 ";
 
         using var csv = ReadCsv.FromString(data, trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
-        Assert.True(csv.Read());
-        Assert.Equal("bob said, \"Hey!\"", csv[0]);
-        Assert.Equal("2", csv[1]);
-        Assert.Equal("3", csv[2]);
-        Assert.Equal(3, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("bob said, \"Hey!\"");
+        await Assert.That(csv[1]).IsEqualTo("2");
+        await Assert.That(csv[2]).IsEqualTo("3");
+        await Assert.That(csv.FieldCount).IsEqualTo(3);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest9()
+    [Test]
+    public async Task ParsingTest9()
     {
         const string data = ",";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal(String.Empty, csv[0]);
-        Assert.Equal(String.Empty, csv[1]);
-        Assert.Equal(2, csv.FieldCount);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo(String.Empty);
+        await Assert.That(csv[1]).IsEqualTo(String.Empty);
+        await Assert.That(csv.FieldCount).IsEqualTo(2);
     }
 
-    [Fact]
-    public void ParsingTest10()
+    [Test]
+    public async Task ParsingTest10()
     {
         const string data = "1\r\n2";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.True(csv.Read());
-        Assert.Equal("2", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("2");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest11()
+    [Test]
+    public async Task ParsingTest11()
     {
         const string data = "1\n2";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.True(csv.Read());
-        Assert.Equal("2", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("2");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest12()
+    [Test]
+    public async Task ParsingTest12()
     {
         const string data = "1\r\n2";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.True(csv.Read());
-        Assert.Equal("2", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("2");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest13()
+    [Test]
+    public async Task ParsingTest13()
     {
         const string data = "1\r";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest14()
+    [Test]
+    public async Task ParsingTest14()
     {
         const string data = "1\n";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest15()
+    [Test]
+    public async Task ParsingTest15()
     {
         const string data = "1\r\n";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest17()
+    [Test]
+    public async Task ParsingTest17()
     {
         const string data = "\"July 4th, 2005\"";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("July 4th, 2005", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("July 4th, 2005");
     }
 
-    [Fact]
-    public void ParsingTest18()
+    [Test]
+    public async Task ParsingTest18()
     {
         const string data = " 1";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal(" 1", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo(" 1");
     }
 
-    [Fact]
-    public void ParsingTest19()
+    [Test]
+    public async Task ParsingTest19()
     {
         string data = String.Empty;
 
         using var csv = ReadCsv.FromString(data);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest20()
+    [Test]
+    public async Task ParsingTest20()
     {
         const string data = "user_id,name\r\n1,Bruce";
 
         using var csv = ReadCsv.FromString(data, hasHeaders: true);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal("Bruce", csv[1]);
-        Assert.Equal(2, csv.FieldCount);
-        Assert.Equal("1", csv["user_id"]);
-        Assert.Equal("Bruce", csv["name"]);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv[1]).IsEqualTo("Bruce");
+        await Assert.That(csv.FieldCount).IsEqualTo(2);
+        await Assert.That(csv["user_id"]).IsEqualTo("1");
+        await Assert.That(csv["name"]).IsEqualTo("Bruce");
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void SupportsMultilineQuotedFields()
+    [Test]
+    public async Task SupportsMultilineQuotedFields()
     {
         const string data = "\"data \r\n here\"";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("data \r\n here", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("data \r\n here");
     }
 
-    [Fact]
-    public void ParsingTest22()
+    [Test]
+    public async Task ParsingTest22()
     {
         const string data = ",,\n1,";
 
         using var csv = ReadCsv.FromString(data, delimiter: ',', emptyLineAction: EmptyLineAction.None, missingFieldAction: MissingFieldAction.ReplaceByNull);
-        Assert.True(csv.Read());
-        Assert.Equal(3, csv.FieldCount);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv.FieldCount).IsEqualTo(3);
 
-        Assert.Equal(String.Empty, csv[0]);
-        Assert.Equal(String.Empty, csv[1]);
-        Assert.Equal(String.Empty, csv[2]);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal("1", csv[0]);
-        Assert.Equal(String.Empty, csv[1]);
-        Assert.Null(csv[2]);
-        Assert.False(csv.Read());
+        await Assert.That(csv[0]).IsEqualTo(String.Empty);
+        await Assert.That(csv[1]).IsEqualTo(String.Empty);
+        await Assert.That(csv[2]).IsEqualTo(String.Empty);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv[1]).IsEqualTo(String.Empty);
+        await Assert.That(csv[2]).IsNull();
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest23()
+    [Test]
+    public async Task ParsingTest23()
     {
         const string data = "\"double\"\"\"\"double quotes\"";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("double\"\"double quotes", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("double\"\"double quotes");
     }
 
-    [Fact]
-    public void ParsingTest24()
+    [Test]
+    public async Task ParsingTest24()
     {
         const string data = "1\r";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
     }
 
-    [Fact]
-    public void ParsingTest25()
+    [Test]
+    public async Task ParsingTest25()
     {
         const string data = "1\r\n";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
     }
 
-    [Fact]
-    public void ParsingTest26()
+    [Test]
+    public async Task ParsingTest26()
     {
         const string data = "1\n";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
     }
 
-    [Fact]
-    public void ParsingTest27()
+    [Test]
+    public async Task ParsingTest27()
     {
         const string data = "'bob said, ''Hey!''',2, 3 ";
 
         using var csv = ReadCsv.FromString(data, quote: '\'', escape: '\'', trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
-        Assert.True(csv.Read());
-        Assert.Equal("bob said, 'Hey!'", csv[0]);
-        Assert.Equal("2", csv[1]);
-        Assert.Equal("3", csv[2]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("bob said, 'Hey!'");
+        await Assert.That(csv[1]).IsEqualTo("2");
+        await Assert.That(csv[2]).IsEqualTo("3");
     }
 
-    [Fact]
-    public void ParsingTest28()
+    [Test]
+    public async Task ParsingTest28()
     {
         const string data = "\"data \"\" here\"";
 
         using var csv = ReadCsv.FromString(data, quote: '\0', escape: '\\');
-        Assert.True(csv.Read());
-        Assert.Equal("\"data \"\" here\"", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("\"data \"\" here\"");
     }
 
-    [Fact]
-    public void ParsingTest29()
+    [Test]
+    public async Task ParsingTest29()
     {
         string data = new String('a', 75) + "," + new String('b', 75);
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal(new String('a', 75), csv[0]);
-        Assert.Equal(new String('b', 75), csv[1]);
-        Assert.Equal(2, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo(new String('a', 75));
+        await Assert.That(csv[1]).IsEqualTo(new String('b', 75));
+        await Assert.That(csv.FieldCount).IsEqualTo(2);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest30()
+    [Test]
+    public async Task ParsingTest30()
     {
         const string data = "1\r\n\r\n1";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest31()
+    [Test]
+    public async Task ParsingTest31()
     {
         const string data = "1\r\n# bunch of crazy stuff here\r\n1";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
     }
 
-    [Fact]
-    public void ParsingTest32()
+    [Test]
+    public async Task ParsingTest32()
     {
         const string data = "\"1\",Bruce\r\n\"2\n\",Toni\r\n\"3\",Brian\r\n";
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal("1", csv[0]);
-        Assert.Equal("Bruce", csv[1]);
-        Assert.Equal(2, csv.FieldCount);
-        Assert.True(csv.Read());
-        Assert.Equal("2\n", csv[0]);
-        Assert.Equal("Toni", csv[1]);
-        Assert.Equal(2, csv.FieldCount);
-        Assert.True(csv.Read());
-        Assert.Equal("3", csv[0]);
-        Assert.Equal("Brian", csv[1]);
-        Assert.Equal(2, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("1");
+        await Assert.That(csv[1]).IsEqualTo("Bruce");
+        await Assert.That(csv.FieldCount).IsEqualTo(2);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("2\n");
+        await Assert.That(csv[1]).IsEqualTo("Toni");
+        await Assert.That(csv.FieldCount).IsEqualTo(2);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("3");
+        await Assert.That(csv[1]).IsEqualTo("Brian");
+        await Assert.That(csv.FieldCount).IsEqualTo(2);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest33()
+    [Test]
+    public async Task ParsingTest33()
     {
         const string data = "\"double\\\\\\\\double backslash\"";
 
         using var csv = ReadCsv.FromString(data, escape: '\\');
-        Assert.True(csv.Read());
-        Assert.Equal("double\\\\double backslash", csv[0]);
-        Assert.Equal(1, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("double\\\\double backslash");
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest34()
+    [Test]
+    public async Task ParsingTest34()
     {
         const string data = "\"Chicane\", \"Love on the Run\", \"Knight Rider\", \"This field contains a comma, but it doesn't matter as the field is quoted\"\r\n" +
                   "\"Samuel Barber\", \"Adagio for Strings\", \"Classical\", \"This field contains a double quote character, \"\", but it doesn't matter as it is escaped\"";
 
         using var csv = ReadCsv.FromString(data, trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
-        Assert.True(csv.Read());
-        Assert.Equal("Chicane", csv[0]);
-        Assert.Equal("Love on the Run", csv[1]);
-        Assert.Equal("Knight Rider", csv[2]);
-        Assert.Equal("This field contains a comma, but it doesn't matter as the field is quoted", csv[3]);
-        Assert.Equal(4, csv.FieldCount);
-        Assert.True(csv.Read());
-        Assert.Equal("Samuel Barber", csv[0]);
-        Assert.Equal("Adagio for Strings", csv[1]);
-        Assert.Equal("Classical", csv[2]);
-        Assert.Equal("This field contains a double quote character, \", but it doesn't matter as it is escaped", csv[3]);
-        Assert.Equal(4, csv.FieldCount);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("Chicane");
+        await Assert.That(csv[1]).IsEqualTo("Love on the Run");
+        await Assert.That(csv[2]).IsEqualTo("Knight Rider");
+        await Assert.That(csv[3]).IsEqualTo("This field contains a comma, but it doesn't matter as the field is quoted");
+        await Assert.That(csv.FieldCount).IsEqualTo(4);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("Samuel Barber");
+        await Assert.That(csv[1]).IsEqualTo("Adagio for Strings");
+        await Assert.That(csv[2]).IsEqualTo("Classical");
+        await Assert.That(csv[3]).IsEqualTo("This field contains a double quote character, \", but it doesn't matter as it is escaped");
+        await Assert.That(csv.FieldCount).IsEqualTo(4);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest35()
+    [Test]
+    public async Task ParsingTest35()
     {
         var data = "\t";
         using var csv = ReadCsv.FromString(data, delimiter: '\t');
-        Assert.Equal(2, csv.FieldCount);
+        await Assert.That(csv.FieldCount).IsEqualTo(2);
 
-        Assert.True(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
 
-        Assert.Equal(string.Empty, csv[0]);
-        Assert.Equal(string.Empty, csv[1]);
+        await Assert.That(csv[0]).IsEqualTo(string.Empty);
+        await Assert.That(csv[1]).IsEqualTo(string.Empty);
 
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
+    [Test]
     public void ParsingTest36()
     {
         using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1, hasHeaders: true);
     }
 
-    [Fact]
-    public void ParsingTest37()
+    [Test]
+    public async Task ParsingTest37()
     {
         using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1,
             hasHeaders: true,
             trimmingOptions: ValueTrimmingOptions.UnquotedOnly,
             schema: CsvReaderSampleData.SampleData1Schema);
-        CsvReaderSampleData.CheckSampleData1(csv, true, false);
+        await CsvReaderSampleData.CheckSampleData1(csv, true, false);
     }
 
-    [Fact]
-    public void ParsingTest38()
+    [Test]
+    public async Task ParsingTest38()
     {
         using var reader = ReadCsv.FromString("abc,def,ghi\n");
         int fieldCount = reader.FieldCount;
 
-        Assert.True(reader.Read());
-        Assert.Equal("abc", reader[0]);
-        Assert.Equal("def", reader[1]);
-        Assert.Equal("ghi", reader[2]);
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader[0]).IsEqualTo("abc");
+        await Assert.That(reader[1]).IsEqualTo("def");
+        await Assert.That(reader[2]).IsEqualTo("ghi");
 
-        Assert.False(reader.Read());
+        await Assert.That(reader.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest39()
+    [Test]
+    public async Task ParsingTest39()
     {
         using var csv = ReadCsv.FromString("00,01,   \n10,11,   ", trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
-        Assert.True(csv.Read());
-        Assert.Equal("00", csv[0]);
-        Assert.Equal("01", csv[1]);
-        Assert.Equal("", csv[2]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("00");
+        await Assert.That(csv[1]).IsEqualTo("01");
+        await Assert.That(csv[2]).IsEqualTo("");
 
-        Assert.True(csv.Read());
-        Assert.Equal("10", csv[0]);
-        Assert.Equal("11", csv[1]);
-        Assert.Equal("", csv[2]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("10");
+        await Assert.That(csv[1]).IsEqualTo("11");
+        await Assert.That(csv[2]).IsEqualTo("");
 
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest40()
+    [Test]
+    public async Task ParsingTest40()
     {
         const string data = "\"00\",\n\"10\",";
         using var csv = ReadCsv.FromString(data);
-        Assert.Equal(2, csv.FieldCount);
+        await Assert.That(csv.FieldCount).IsEqualTo(2);
 
-        Assert.True(csv.Read());
-        Assert.Equal("00", csv[0]);
-        Assert.Equal(string.Empty, csv[1]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("00");
+        await Assert.That(csv[1]).IsEqualTo(string.Empty);
 
-        Assert.True(csv.Read());
-        Assert.Equal("10", csv[0]);
-        Assert.Equal(string.Empty, csv[1]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("10");
+        await Assert.That(csv[1]).IsEqualTo(string.Empty);
 
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void UnquotedValuesShouldBeTrimmed()
+    [Test]
+    public async Task UnquotedValuesShouldBeTrimmed()
     {
         const string data = "First record          ,Second record";
         using var csv = ReadCsv.FromString(data, trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
-        Assert.Equal(2, csv.FieldCount);
+        await Assert.That(csv.FieldCount).IsEqualTo(2);
 
-        Assert.True(csv.Read());
-        Assert.Equal("First record", csv[0]);
-        Assert.Equal("Second record", csv[1]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("First record");
+        await Assert.That(csv[1]).IsEqualTo("Second record");
 
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void SpaceBecomesEmptyField()
+    [Test]
+    public async Task SpaceBecomesEmptyField()
     {
         var data = " ";
         using var csv = ReadCsv.FromString(data, trimmingOptions: ValueTrimmingOptions.UnquotedOnly, emptyLineAction: EmptyLineAction.None);
-        Assert.True(csv.Read());
-        Assert.Equal(1, csv.FieldCount);
-        Assert.Equal(string.Empty, csv[0]);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
+        await Assert.That(csv[0]).IsEqualTo(string.Empty);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ParsingTest43()
+    [Test]
+    public async Task ParsingTest43()
     {
         var data = "a,b\n   ";
         using var csv = ReadCsv.FromString(data,
             missingFieldAction: MissingFieldAction.ReplaceByNull,
             trimmingOptions: ValueTrimmingOptions.All,
             emptyLineAction: EmptyLineAction.None);
-        Assert.True(csv.Read());
-        Assert.Equal(2, csv.FieldCount);
-        Assert.Equal("a", csv[0]);
-        Assert.Equal("b", csv[1]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv.FieldCount).IsEqualTo(2);
+        await Assert.That(csv[0]).IsEqualTo("a");
+        await Assert.That(csv[1]).IsEqualTo("b");
 
         csv.Read();
-        Assert.Equal(string.Empty, csv[0]);
-        Assert.Null(csv[1]);
+        await Assert.That(csv[0]).IsEqualTo(string.Empty);
+        await Assert.That(csv[1]).IsNull();
     }
 
     #endregion
 
     #region UnicodeParsing tests
 
-    [Fact]
-    public void UnicodeParsingTest1()
+    [Test]
+    public async Task UnicodeParsingTest1()
     {
         // control characters and comma are skipped
 
@@ -785,9 +786,9 @@ public class CsvReaderTest
         var data = new string(raw);
 
         using var csv = ReadCsv.FromString(data);
-        Assert.True(csv.Read());
-        Assert.Equal(data, csv[0]);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo(data);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
     static byte[] ToByteArray(string s)
@@ -801,165 +802,165 @@ public class CsvReaderTest
         return stream.ToArray();
     }
 
-    [Fact]
-    public void UnicodeParsingTest2()
+    [Test]
+    public async Task UnicodeParsingTest2()
     {
         var test = "München";
         var buffer = ToByteArray(test);
         using var csv = ReadCsv.FromStream(new MemoryStream(buffer), encoding: Encoding.Unicode);
-        Assert.True(csv.Read());
-        Assert.Equal(test, csv[0]);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo(test);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void UnicodeParsingTest3()
+    [Test]
+    public async Task UnicodeParsingTest3()
     {
         var test = "München";
         var buffer = ToByteArray(test);
         using var csv = ReadCsv.FromStream(new MemoryStream(buffer), encoding: Encoding.Unicode);
-        Assert.True(csv.Read());
-        Assert.Equal(test, csv[0]);
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo(test);
+        await Assert.That(csv.Read()).IsFalse();
     }
 
     #endregion
 
     #region FieldCount
 
-    [Fact]
-    public void FieldCountTest1()
+    [Test]
+    public async Task FieldCountTest1()
     {
         using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1,
             trimmingOptions: ValueTrimmingOptions.UnquotedOnly
             );
-        CsvReaderSampleData.CheckSampleData1(csv, false, true);
+        await CsvReaderSampleData.CheckSampleData1(csv, false, true);
     }
 
     #endregion
 
     #region GetFieldHeaders
 
-    [Fact]
-    public void GetFieldHeadersTest1()
+    [Test]
+    public async Task GetFieldHeadersTest1()
     {
         using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1);
         string[] headers = csv.GetFieldHeaders();
 
-        Assert.NotNull(headers);
-        Assert.Equal(6, headers.Length);
+        await Assert.That(headers).IsNotNull();
+        await Assert.That(headers.Length).IsEqualTo(6);
     }
 
-    [Fact]
-    public void GetFieldHeadersTest2()
+    [Test]
+    public async Task GetFieldHeadersTest2()
     {
         using var csv = ReadCsv.FromString(CsvReaderSampleData.SampleData1, schema: CsvReaderSampleData.SampleData1Schema);
         string[] headers = csv.GetFieldHeaders();
 
-        Assert.NotNull(headers);
-        Assert.Equal(CsvReaderSampleData.SampleData1RecordCount, headers.Length);
+        await Assert.That(headers).IsNotNull();
+        await Assert.That(headers.Length).IsEqualTo(CsvReaderSampleData.SampleData1RecordCount);
 
-        Assert.Equal(CsvReaderSampleData.SampleData1Header0, headers[0]);
-        Assert.Equal(CsvReaderSampleData.SampleData1Header1, headers[1]);
-        Assert.Equal(CsvReaderSampleData.SampleData1Header2, headers[2]);
-        Assert.Equal(CsvReaderSampleData.SampleData1Header3, headers[3]);
-        Assert.Equal(CsvReaderSampleData.SampleData1Header4, headers[4]);
-        Assert.Equal(CsvReaderSampleData.SampleData1Header5, headers[5]);
+        await Assert.That(headers[0]).IsEqualTo(CsvReaderSampleData.SampleData1Header0);
+        await Assert.That(headers[1]).IsEqualTo(CsvReaderSampleData.SampleData1Header1);
+        await Assert.That(headers[2]).IsEqualTo(CsvReaderSampleData.SampleData1Header2);
+        await Assert.That(headers[3]).IsEqualTo(CsvReaderSampleData.SampleData1Header3);
+        await Assert.That(headers[4]).IsEqualTo(CsvReaderSampleData.SampleData1Header4);
+        await Assert.That(headers[5]).IsEqualTo(CsvReaderSampleData.SampleData1Header5);
 
-        Assert.Equal(0, csv.GetOrdinal(CsvReaderSampleData.SampleData1Header0));
-        Assert.Equal(1, csv.GetOrdinal(CsvReaderSampleData.SampleData1Header1));
-        Assert.Equal(2, csv.GetOrdinal(CsvReaderSampleData.SampleData1Header2));
-        Assert.Equal(3, csv.GetOrdinal(CsvReaderSampleData.SampleData1Header3));
-        Assert.Equal(4, csv.GetOrdinal(CsvReaderSampleData.SampleData1Header4));
-        Assert.Equal(5, csv.GetOrdinal(CsvReaderSampleData.SampleData1Header5));
+        await Assert.That(csv.GetOrdinal(CsvReaderSampleData.SampleData1Header0)).IsEqualTo(0);
+        await Assert.That(csv.GetOrdinal(CsvReaderSampleData.SampleData1Header1)).IsEqualTo(1);
+        await Assert.That(csv.GetOrdinal(CsvReaderSampleData.SampleData1Header2)).IsEqualTo(2);
+        await Assert.That(csv.GetOrdinal(CsvReaderSampleData.SampleData1Header3)).IsEqualTo(3);
+        await Assert.That(csv.GetOrdinal(CsvReaderSampleData.SampleData1Header4)).IsEqualTo(4);
+        await Assert.That(csv.GetOrdinal(CsvReaderSampleData.SampleData1Header5)).IsEqualTo(5);
     }
 
-    [Fact]
-    public void OnlyComments()
+    [Test]
+    public async Task OnlyComments()
     {
         var data = "#asdf\n\n#asdf,asdf";
         using var csv = ReadCsv.FromString(data, hasHeaders: true);
         string[] headers = csv.GetFieldHeaders();
 
-        Assert.NotNull(headers);
-        Assert.Empty(headers);
+        await Assert.That(headers).IsNotNull();
+        await Assert.That(headers).IsEmpty();
     }
 
-    [Fact]
-    public void GetFieldHeaders_WithEmptyHeaderNames()
+    [Test]
+    public async Task GetFieldHeaders_WithEmptyHeaderNames()
     {
         var data = ",  ,,aaa,\"   \",,,";
 
         using var csv = ReadCsv.FromString(data, hasHeaders: true);
-        Assert.False(csv.Read());
-        Assert.Equal(8, csv.FieldCount);
+        await Assert.That(csv.Read()).IsFalse();
+        await Assert.That(csv.FieldCount).IsEqualTo(8);
 
         string[] headers = csv.GetFieldHeaders();
-        Assert.Equal(csv.FieldCount, headers.Length);
+        await Assert.That(headers.Length).IsEqualTo(csv.FieldCount);
 
-        Assert.Equal("aaa", headers[3]);
+        await Assert.That(headers[3]).IsEqualTo("aaa");
         foreach (var index in new int[] { 0, 1, 2, 4, 5, 6, 7 })
-            Assert.Equal("Column" + index.ToString(), headers[index]);
+            await Assert.That(headers[index]).IsEqualTo("Column" + index.ToString());
     }
 
     #endregion
 
     #region SkipEmptyLines
 
-    [Fact]
-    public void SkipEmptyLinesTest1()
+    [Test]
+    public async Task SkipEmptyLinesTest1()
     {
         var data = "00\n\n10";
         using var csv = ReadCsv.FromString(data, emptyLineAction: EmptyLineAction.None);
-        Assert.Equal(1, csv.FieldCount);
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
 
-        Assert.True(csv.Read());
-        Assert.Equal("00", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("00");
 
-        Assert.True(csv.Read());
-        Assert.Equal(string.Empty, csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo(string.Empty);
 
-        Assert.True(csv.Read());
-        Assert.Equal("10", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("10");
 
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void SkipEmptyLinesTest2()
+    [Test]
+    public async Task SkipEmptyLinesTest2()
     {
         var data = "00\n\n10";
         using var csv = ReadCsv.FromString(data, emptyLineAction: EmptyLineAction.Skip);
-        Assert.Equal(1, csv.FieldCount);
+        await Assert.That(csv.FieldCount).IsEqualTo(1);
 
-        Assert.True(csv.Read());
-        Assert.Equal("00", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("00");
 
-        Assert.True(csv.Read());
-        Assert.Equal("10", csv[0]);
+        await Assert.That(csv.Read()).IsTrue();
+        await Assert.That(csv[0]).IsEqualTo("10");
 
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsFalse();
     }
 
     #endregion
 
     #region Trimming tests
-    [Theory]
-    [InlineData("", ValueTrimmingOptions.None, new string[] { })]
-    [InlineData("", ValueTrimmingOptions.QuotedOnly, new string[] { })]
-    [InlineData("", ValueTrimmingOptions.UnquotedOnly, new string[] { })]
-    [InlineData(" aaa , bbb , ccc ", ValueTrimmingOptions.None, new string[] { " aaa ", " bbb ", " ccc " })]
-    [InlineData(" aaa , bbb , ccc ", ValueTrimmingOptions.QuotedOnly, new string[] { " aaa ", " bbb ", " ccc " })]
-    [InlineData(" aaa , bbb , ccc ", ValueTrimmingOptions.UnquotedOnly, new string[] { "aaa", "bbb", "ccc" })]
-    [InlineData("\" aaa \",\" bbb \",\" ccc \"", ValueTrimmingOptions.None, new string[] { " aaa ", " bbb ", " ccc " })]
-    [InlineData("\" aaa \",\" bbb \",\" ccc \"", ValueTrimmingOptions.QuotedOnly, new string[] { "aaa", "bbb", "ccc" })]
-    [InlineData("\" aaa \",\" bbb \",\" ccc \" ", ValueTrimmingOptions.QuotedOnly, new string[] { "aaa", "bbb", "ccc" })]
-    [InlineData("\" aaa \",\" bbb \" ,\" ccc \"", ValueTrimmingOptions.QuotedOnly, new string[] { "aaa", "bbb", "ccc" })]
-    [InlineData("\" aaa \",\" bbb \",\" ccc \"", ValueTrimmingOptions.UnquotedOnly, new string[] { " aaa ", " bbb ", " ccc " })]
-    [InlineData(" aaa , bbb ,\" ccc \"", ValueTrimmingOptions.None, new string[] { " aaa ", " bbb ", " ccc " })]
-    [InlineData(" aaa , bbb ,\" ccc \"", ValueTrimmingOptions.QuotedOnly, new string[] { " aaa ", " bbb ", "ccc" })]
-    [InlineData(" aaa , bbb ,\" ccc \"", ValueTrimmingOptions.UnquotedOnly, new string[] { "aaa", "bbb", " ccc " })]
-    public void TrimFieldValuesTest(string data, ValueTrimmingOptions trimmingOptions, params string[] expected)
+    [Test]
+    [Arguments("", ValueTrimmingOptions.None, new string[] { })]
+    [Arguments("", ValueTrimmingOptions.QuotedOnly, new string[] { })]
+    [Arguments("", ValueTrimmingOptions.UnquotedOnly, new string[] { })]
+    [Arguments(" aaa , bbb , ccc ", ValueTrimmingOptions.None, new string[] { " aaa ", " bbb ", " ccc " })]
+    [Arguments(" aaa , bbb , ccc ", ValueTrimmingOptions.QuotedOnly, new string[] { " aaa ", " bbb ", " ccc " })]
+    [Arguments(" aaa , bbb , ccc ", ValueTrimmingOptions.UnquotedOnly, new string[] { "aaa", "bbb", "ccc" })]
+    [Arguments("\" aaa \",\" bbb \",\" ccc \"", ValueTrimmingOptions.None, new string[] { " aaa ", " bbb ", " ccc " })]
+    [Arguments("\" aaa \",\" bbb \",\" ccc \"", ValueTrimmingOptions.QuotedOnly, new string[] { "aaa", "bbb", "ccc" })]
+    [Arguments("\" aaa \",\" bbb \",\" ccc \" ", ValueTrimmingOptions.QuotedOnly, new string[] { "aaa", "bbb", "ccc" })]
+    [Arguments("\" aaa \",\" bbb \" ,\" ccc \"", ValueTrimmingOptions.QuotedOnly, new string[] { "aaa", "bbb", "ccc" })]
+    [Arguments("\" aaa \",\" bbb \",\" ccc \"", ValueTrimmingOptions.UnquotedOnly, new string[] { " aaa ", " bbb ", " ccc " })]
+    [Arguments(" aaa , bbb ,\" ccc \"", ValueTrimmingOptions.None, new string[] { " aaa ", " bbb ", " ccc " })]
+    [Arguments(" aaa , bbb ,\" ccc \"", ValueTrimmingOptions.QuotedOnly, new string[] { " aaa ", " bbb ", "ccc" })]
+    [Arguments(" aaa , bbb ,\" ccc \"", ValueTrimmingOptions.UnquotedOnly, new string[] { "aaa", "bbb", " ccc " })]
+    public async Task TrimFieldValuesTest(string data, ValueTrimmingOptions trimmingOptions, params string[] expected)
     {
         using var csv = ReadCsv.FromString(data, trimmingOptions: trimmingOptions);
         while (csv.Read())
@@ -967,7 +968,7 @@ public class CsvReaderTest
             var actual = new string[csv.FieldCount];
             csv.GetValues(actual);
 
-            Assert.Equal(expected, actual);
+            await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching);
         }
     }
 

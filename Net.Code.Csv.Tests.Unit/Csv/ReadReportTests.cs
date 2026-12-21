@@ -1,6 +1,7 @@
 using System.Data;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 using Net.Code.Csv.Impl;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
@@ -35,58 +36,58 @@ public class ReadReportTests
 
     // Count rows
 
-    [Fact]
-    public void CleanFile_IsCountedAndCompleted()
+    [Test]
+    public async Task CleanFile_IsCountedAndCompleted()
     {
         var report = new CsvReadReport();
         Drain(ReadCsv.FromString(WithHeader, Clean, report));
 
-        Assert.Equal(2, report.RowsRead);
-        Assert.Equal(0, report.RowsRejected);
-        Assert.True(report.Completed);
-        Assert.Empty(report.Rejections);
+        await Assert.That(report.RowsRead).IsEqualTo(2);
+        await Assert.That(report.RowsRejected).IsEqualTo(0);
+        await Assert.That(report.Completed).IsTrue();
+        await Assert.That(report.Rejections).IsEmpty();
     }
 
-    [Fact]
-    public void ReaderDisposedEarly_IsNotCompleted()
+    [Test]
+    public async Task ReaderDisposedEarly_IsNotCompleted()
     {
         var report = new CsvReadReport();
         using (var reader = ReadCsv.FromString(WithHeader, Clean, report))
         {
-            Assert.True(reader.Read());
+            await Assert.That(reader.Read()).IsTrue();
         }
 
-        Assert.Equal(1, report.RowsRead);
-        Assert.False(report.Completed);
+        await Assert.That(report.RowsRead).IsEqualTo(1);
+        await Assert.That(report.Completed).IsFalse();
     }
 
-    [Fact]
-    public void TypedEnumerationStoppedEarly_IsNotCompleted()
+    [Test]
+    public async Task TypedEnumerationStoppedEarly_IsNotCompleted()
     {
         var report = new CsvReadReport();
         var first = ReadCsv.FromString<Payment>(WithHeader, Clean, report).First();
 
-        Assert.Equal(1, first.Id);
-        Assert.Equal(1, report.RowsRead);
-        Assert.False(report.Completed);
+        await Assert.That(first.Id).IsEqualTo(1);
+        await Assert.That(report.RowsRead).IsEqualTo(1);
+        await Assert.That(report.Completed).IsFalse();
     }
 
-    [Fact]
-    public void TypedReading_StopsAtTheFirstResultSet_AndIsCompleted()
+    [Test]
+    public async Task TypedReading_StopsAtTheFirstResultSet_AndIsCompleted()
     {
         var report = new CsvReadReport();
         var behaviour = CsvBehaviour.Default with { EmptyLineAction = EmptyLineAction.NextResult };
         var rows = ReadCsv.FromString<Payment>(WithHeader, "Id,Amount\n1,2\n\nX\ny\n", report, behaviour).ToList();
 
-        Assert.Single(rows);
-        Assert.Equal(1, report.RowsRead);
-        Assert.True(report.Completed);
+        await Assert.That(rows).HasSingleItem();
+        await Assert.That(report.RowsRead).IsEqualTo(1);
+        await Assert.That(report.Completed).IsTrue();
     }
 
     // Overloads
 
-    [Fact]
-    public void Overloads_FileStreamAndString_FillTheReport()
+    [Test]
+    public async Task Overloads_FileStreamAndString_FillTheReport()
     {
         var path = Path.Combine(Path.GetTempPath(), $"netcsv-report-{Guid.NewGuid():N}.csv");
         File.WriteAllText(path, Clean);
@@ -103,8 +104,11 @@ public class ReadReportTests
             using (var s = Stream()) _ = ReadCsv.FromStream<Payment>(WithHeader, s, New()).ToList();
             _ = ReadCsv.FromString<Payment>(WithHeader, Clean, New()).ToList();
 
-            Assert.All(reports, r => Assert.Equal((2L, 0L, true), (r.RowsRead, r.RowsRejected, r.Completed)));
-            Assert.All(reports, r => Assert.Equal(["Id", "Amount"], r.Columns.Select(c => c.Name)));
+            foreach (var r in reports)
+            {
+                await Assert.That((r.RowsRead, r.RowsRejected, r.Completed)).IsEqualTo((2L, 0L, true));
+                await Assert.That(r.Columns.Select(c => c.Name)).IsEquivalentTo(["Id", "Amount"], CollectionOrdering.Matching);
+            }
         }
         finally
         {
@@ -112,30 +116,30 @@ public class ReadReportTests
         }
     }
 
-    [Fact]
+    [Test]
     public void Overloads_RejectNullArguments()
     {
-        Assert.Throws<ArgumentNullException>(() => ReadCsv.FromString(WithHeader, Clean, (CsvReadReport)null));
-        Assert.Throws<ArgumentNullException>(() => ReadCsv.FromString<Payment>(WithHeader, Clean, (CsvReadReport)null));
-        Assert.Throws<ArgumentNullException>(() => ReadCsv.FromString(null, Clean, new CsvReadReport()));
-        Assert.Throws<ArgumentNullException>(() => ReadCsv.FromStream(WithHeader, null, new CsvReadReport()));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ReadCsv.FromString(WithHeader, Clean, (CsvReadReport)null));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ReadCsv.FromString<Payment>(WithHeader, Clean, (CsvReadReport)null));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ReadCsv.FromString(null, Clean, new CsvReadReport()));
+        Assert.ThrowsExactly<ArgumentNullException>(() => ReadCsv.FromStream(WithHeader, null, new CsvReadReport()));
     }
 
-    [Fact]
-    public void Dialect_IsUsed()
+    [Test]
+    public async Task Dialect_IsUsed()
     {
         var report = new CsvReadReport();
         var dialect = new CsvDialect(Delimiter: ';', HasHeaders: true, Culture: new System.Globalization.CultureInfo("nl-BE"));
         var rows = ReadCsv.FromString<Payment>(dialect, "Id;Amount\n1;1,5\n", report).ToList();
 
-        Assert.Equal(1.5m, rows.Single().Amount);
-        Assert.Equal(1.5m, report.Columns[1].Max);
+        await Assert.That(rows.Single().Amount).IsEqualTo(1.5m);
+        await Assert.That(report.Columns[1].Max).IsEqualTo(1.5m);
     }
 
     // Group rejections
 
-    [Fact]
-    public void RepeatedConversionFailures_AreGrouped()
+    [Test]
+    public async Task RepeatedConversionFailures_AreGrouped()
     {
         var input = new StringBuilder("Id,Age\n");
         for (var line = 2; line <= 13; line++)
@@ -146,151 +150,149 @@ public class ReadReportTests
         var report = new CsvReadReport();
         var rows = ReadCsv.FromString<Row>(WithHeader, input.ToString(), report, Skip).ToList();
 
-        Assert.Equal(9, rows.Count);
-        var group = Assert.Single(report.Rejections);
-        Assert.Equal(CsvRejectionReason.Conversion, group.Reason);
-        Assert.Equal("Age", group.ColumnName);
-        Assert.Equal(3, group.Count);
-        Assert.Equal([3L, 8L, 12L], group.Lines);
-        Assert.Equal("n/a", group.RawValue);
+        await Assert.That(rows.Count).IsEqualTo(9);
+        var group = await Assert.That(report.Rejections).HasSingleItem();
+        await Assert.That(group.Reason).IsEqualTo(CsvRejectionReason.Conversion);
+        await Assert.That(group.ColumnName).IsEqualTo("Age");
+        await Assert.That(group.Count).IsEqualTo(3);
+        await Assert.That(group.Lines).IsEquivalentTo([3L, 8L, 12L], CollectionOrdering.Matching);
+        await Assert.That(group.RawValue).IsEqualTo("n/a");
     }
 
-    [Fact]
-    public void Group_KeepsTheFirstFiveLines()
+    [Test]
+    public async Task Group_KeepsTheFirstFiveLines()
     {
         var input = "Id,Age\n" + string.Concat(Enumerable.Range(1, 7).Select(i => $"{i},x{i}\n"));
         var report = new CsvReadReport();
-        Assert.Empty(ReadCsv.FromString<Row>(WithHeader, input, report, Skip));
+        await Assert.That(ReadCsv.FromString<Row>(WithHeader, input, report, Skip)).IsEmpty();
 
-        var group = Assert.Single(report.Rejections);
-        Assert.Equal(7, group.Count);
-        Assert.Equal([2L, 3L, 4L, 5L, 6L], group.Lines);
-        Assert.Equal("x1", group.RawValue);
-        Assert.Equal(7, report.RowsRejected);
+        var group = await Assert.That(report.Rejections).HasSingleItem();
+        await Assert.That(group.Count).IsEqualTo(7);
+        await Assert.That(group.Lines).IsEquivalentTo([2L, 3L, 4L, 5L, 6L], CollectionOrdering.Matching);
+        await Assert.That(group.RawValue).IsEqualTo("x1");
+        await Assert.That(report.RowsRejected).IsEqualTo(7);
     }
 
-    [Fact]
-    public void Groups_AreByReasonAndColumn_InOrderOfFirstSight()
+    [Test]
+    public async Task Groups_AreByReasonAndColumn_InOrderOfFirstSight()
     {
         var input = "Id,Age\nx,1\n1\n2,y\n3,z\nw,2\n";
         var report = new CsvReadReport();
-        Assert.Empty(ReadCsv.FromString<Row>(WithHeader, input, report, Skip));
+        await Assert.That(ReadCsv.FromString<Row>(WithHeader, input, report, Skip)).IsEmpty();
 
-        Assert.Equal(
-            ["Conversion Id 2,6", "MissingField Age 3", "Conversion Age 4,5"],
-            report.Rejections.Select(r => $"{r.Reason} {r.ColumnName} {string.Join(",", r.Lines)}"));
+        await Assert.That(report.Rejections.Select(r => $"{r.Reason} {r.ColumnName} {string.Join(",", r.Lines)}")).IsEquivalentTo(["Conversion Id 2,6", "MissingField Age 3", "Conversion Age 4,5"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Rejection_KeepsTheHint()
+    [Test]
+    public async Task Rejection_KeepsTheHint()
     {
         var report = new CsvReadReport();
-        Assert.Empty(ReadCsv.FromString<Payment>(WithHeader, "Id,Amount\n1,\"1.234,56\"\n", report, Skip));
-        Assert.Contains("culture", Assert.Single(report.Rejections).Hint);
+        await Assert.That(ReadCsv.FromString<Payment>(WithHeader, "Id,Amount\n1,\"1.234,56\"\n", report, Skip)).IsEmpty();
+        await Assert.That((await Assert.That(report.Rejections).HasSingleItem()).Hint).Contains("culture");
     }
 
     // Column statistics
 
-    [Fact]
-    public void DecimalColumn_WithSchema()
+    [Test]
+    public async Task DecimalColumn_WithSchema()
     {
         var schema = new CsvSchemaBuilder().AddInt32("Id").AddDecimal("Amount", allowNull: true).Schema;
         var report = new CsvReadReport();
         Drain(ReadCsv.FromString(WithHeader, "Id,Amount\n1,-12.50\n2,\n3,8431.00\n", report, schema));
 
         var amount = report.Columns[1];
-        Assert.Equal("Amount", amount.Name);
-        Assert.Equal(typeof(decimal), amount.Type);
-        Assert.Equal(2, amount.NonEmpty);
-        Assert.Equal(1, amount.Empty);
-        Assert.Equal(-12.50m, amount.Min);
-        Assert.Equal(8431.00m, amount.Max);
-        Assert.Null(amount.MaxLength);
+        await Assert.That(amount.Name).IsEqualTo("Amount");
+        await Assert.That(amount.Type).IsEqualTo(typeof(decimal));
+        await Assert.That(amount.NonEmpty).IsEqualTo(2);
+        await Assert.That(amount.Empty).IsEqualTo(1);
+        await Assert.That(amount.Min).IsEqualTo(-12.50m);
+        await Assert.That(amount.Max).IsEqualTo(8431.00m);
+        await Assert.That(amount.MaxLength).IsNull();
     }
 
-    [Fact]
-    public void DecimalColumn_Typed()
+    [Test]
+    public async Task DecimalColumn_Typed()
     {
         var report = new CsvReadReport();
         _ = ReadCsv.FromString<Payment>(WithHeader, "Id,Amount\n1,-12.50\n2,\n3,8431.00\n", report).ToList();
 
         var amount = report.Columns[1];
-        Assert.Equal((2L, 1L), (amount.NonEmpty, amount.Empty));
-        Assert.Equal(-12.50m, amount.Min);
-        Assert.Equal(8431.00m, amount.Max);
-        Assert.Equal((1, 3), ((int)report.Columns[0].Min, (int)report.Columns[0].Max));
+        await Assert.That((amount.NonEmpty, amount.Empty)).IsEqualTo((2L, 1L));
+        await Assert.That(amount.Min).IsEqualTo(-12.50m);
+        await Assert.That(amount.Max).IsEqualTo(8431.00m);
+        await Assert.That(((int)report.Columns[0].Min, (int)report.Columns[0].Max)).IsEqualTo((1, 3));
     }
 
-    [Fact]
-    public void DateAndTextColumns_Typed()
+    [Test]
+    public async Task DateAndTextColumns_Typed()
     {
         var report = new CsvReadReport();
         var input = "Name,Born,Score\nAnn,1990-05-01,\nBartholomew,1975-03-14,7\n,2001-12-31,3\n";
         _ = ReadCsv.FromString<Person>(WithHeader, input, report).ToList();
 
         var (name, born, score) = (report.Columns[0], report.Columns[1], report.Columns[2]);
-        Assert.Equal((2L, 1L, 11), (name.NonEmpty, name.Empty, name.MaxLength.Value));
-        Assert.Null(name.Min);
-        Assert.Equal(new DateTime(1975, 3, 14), born.Min);
-        Assert.Equal(new DateTime(2001, 12, 31), born.Max);
-        Assert.Equal((2L, 1L, 3, 7), (score.NonEmpty, score.Empty, (int)score.Min, (int)score.Max));
+        await Assert.That((name.NonEmpty, name.Empty, name.MaxLength.Value)).IsEqualTo((2L, 1L, 11));
+        await Assert.That(name.Min).IsNull();
+        await Assert.That(born.Min).IsEqualTo(new DateTime(1975, 3, 14));
+        await Assert.That(born.Max).IsEqualTo(new DateTime(2001, 12, 31));
+        await Assert.That((score.NonEmpty, score.Empty, (int)score.Min, (int)score.Max)).IsEqualTo((2L, 1L, 3, 7));
     }
 
-    [Fact]
-    public void WithoutSchema_ColumnsAreText()
+    [Test]
+    public async Task WithoutSchema_ColumnsAreText()
     {
         var report = new CsvReadReport();
         Drain(ReadCsv.FromString(WithHeader, "Id,Amount\n1,-12.50\n2,\n3,8431.00\n", report));
 
         var amount = report.Columns[1];
-        Assert.Equal(typeof(string), amount.Type);
-        Assert.Equal((2L, 1L, 7), (amount.NonEmpty, amount.Empty, amount.MaxLength.Value));
-        Assert.Null(amount.Min);
+        await Assert.That(amount.Type).IsEqualTo(typeof(string));
+        await Assert.That((amount.NonEmpty, amount.Empty, amount.MaxLength.Value)).IsEqualTo((2L, 1L, 7));
+        await Assert.That(amount.Min).IsNull();
     }
 
-    [Fact]
-    public void RejectedRows_AreNotCounted()
+    [Test]
+    public async Task RejectedRows_AreNotCounted()
     {
         var report = new CsvReadReport();
         using var reader = ReadCsv.FromString(WithHeader, "Id,Age\n1,42\n2,abc\n3,999\n", report, Schema.From<Row>(), Skip);
         Drain(reader);
 
         var age = report.Columns[1];
-        Assert.Equal((2L, 0L), (age.NonEmpty, age.Empty));
-        Assert.Equal((42, 999), ((int)age.Min, (int)age.Max));
-        Assert.Equal(2, report.Columns[0].NonEmpty);
+        await Assert.That((age.NonEmpty, age.Empty)).IsEqualTo((2L, 0L));
+        await Assert.That(((int)age.Min, (int)age.Max)).IsEqualTo((42, 999));
+        await Assert.That(report.Columns[0].NonEmpty).IsEqualTo(2);
     }
 
-    [Fact]
-    public void WithReportButThrow_BadValue_IsCountedButHasNoRange()
+    [Test]
+    public async Task WithReportButThrow_BadValue_IsCountedButHasNoRange()
     {
         var report = new CsvReadReport();
         Drain(ReadCsv.FromString(WithHeader, OneBadValue, report, Schema.From<Row>()));
 
         var age = report.Columns[1];
-        Assert.Equal(3, report.RowsRead);
-        Assert.Equal(3, age.NonEmpty);
-        Assert.Equal((7, 42), ((int)age.Min, (int)age.Max));
+        await Assert.That(report.RowsRead).IsEqualTo(3);
+        await Assert.That(age.NonEmpty).IsEqualTo(3);
+        await Assert.That(((int)age.Min, (int)age.Max)).IsEqualTo((7, 42));
     }
 
-    [Fact]
-    public void MultipleResultSets_HaveTheirOwnColumns()
+    [Test]
+    public async Task MultipleResultSets_HaveTheirOwnColumns()
     {
         var report = new CsvReadReport();
         var behaviour = CsvBehaviour.Default with { EmptyLineAction = EmptyLineAction.NextResult };
         Drain(ReadCsv.FromString(WithHeader, "a,b\n1,2\n\nc\nxyz\n", report, behaviour: behaviour));
 
-        Assert.Equal(["0 a", "0 b", "1 c"], report.Columns.Select(c => $"{c.ResultSet} {c.Name}"));
-        Assert.Equal(3, report.Columns[2].MaxLength);
-        Assert.Equal(2, report.RowsRead);
-        Assert.True(report.Completed);
-        Assert.Contains("result set 2", report.ToString());
+        await Assert.That(report.Columns.Select(c => $"{c.ResultSet} {c.Name}")).IsEquivalentTo(["0 a", "0 b", "1 c"], CollectionOrdering.Matching);
+        await Assert.That(report.Columns[2].MaxLength).IsEqualTo(3);
+        await Assert.That(report.RowsRead).IsEqualTo(2);
+        await Assert.That(report.Completed).IsTrue();
+        await Assert.That(report.ToString()).Contains("result set 2");
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void SeveralEmptyLinesBetweenResultSets_AddNoColumns(bool withSchemas)
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task SeveralEmptyLinesBetweenResultSets_AddNoColumns(bool withSchemas)
     {
         var report = new CsvReadReport();
         var behaviour = CsvBehaviour.Default with { EmptyLineAction = EmptyLineAction.NextResult };
@@ -303,33 +305,31 @@ public class ReadReportTests
             ? ReadCsv.FromString(WithHeader, "a,b\n1,2\n\n\nc,d\n3,4\n", report, schemas, behaviour)
             : ReadCsv.FromString(WithHeader, "a,b\n1,2\n\n\nc,d\n3,4\n", report, behaviour: behaviour));
 
-        Assert.Equal(["0 a", "0 b", "1 c", "1 d"], report.Columns.Select(c => $"{c.ResultSet} {c.Name}"));
-        Assert.Equal(2, report.RowsRead);
+        await Assert.That(report.Columns.Select(c => $"{c.ResultSet} {c.Name}")).IsEquivalentTo(["0 a", "0 b", "1 c", "1 d"], CollectionOrdering.Matching);
+        await Assert.That(report.RowsRead).IsEqualTo(2);
     }
 
     // Text report
 
-    [Fact]
-    public void TextReport_ForOneBadValue()
+    [Test]
+    public async Task TextReport_ForOneBadValue()
     {
         var report = new CsvReadReport();
         _ = ReadCsv.FromString<Row>(WithHeader, OneBadValue, report, Skip).ToList();
 
         var text = report.ToString();
-        Assert.Contains("rows read 2", text);
-        Assert.Contains("rejected 1", text);
-        Assert.Equal(
-            "rows read 2, rejected 1, end of input reached\n" +
+        await Assert.That(text).Contains("rows read 2");
+        await Assert.That(text).Contains("rejected 1");
+        await Assert.That(text).IsEqualTo("rows read 2, rejected 1, end of input reached\n" +
             "rejections\n" +
             "  conversion error, column 'Age': 1 row, line 3, value 'abc'\n" +
             "columns\n" +
             "  Id   Int32, 2 non-empty, 0 empty, min 1, max 3\n" +
-            "  Age  Int32, 2 non-empty, 0 empty, min 7, max 42\n",
-            text);
+            "  Age  Int32, 2 non-empty, 0 empty, min 7, max 42\n");
     }
 
-    [Fact]
-    public void TextReport_IsDeterministic()
+    [Test]
+    public async Task TextReport_IsDeterministic()
     {
         const string Input = "Name,Born,Score\nAnn,1990-05-01,\nBob,1975-03-14,x\n,2001-12-31,3\nEve\n";
         string Run()
@@ -344,23 +344,23 @@ public class ReadReportTests
         try
         {
             System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
-            Assert.Equal(first, Run());
+            await Assert.That(Run()).IsEqualTo(first);
         }
         finally
         {
             System.Globalization.CultureInfo.CurrentCulture = culture;
         }
-        Assert.Equal(first, Run());
-        Assert.Contains("Born   DateTime, 2 non-empty, 0 empty, min 1990-05-01, max 2001-12-31", first);
-        Assert.Contains("conversion error, column 'Score': 1 row, line 3, value 'x'", first);
-        Assert.Contains("missing field, column 'Born': 1 row, line 5, value 'Eve'", first);
+        await Assert.That(Run()).IsEqualTo(first);
+        await Assert.That(first).Contains("Born   DateTime, 2 non-empty, 0 empty, min 1990-05-01, max 2001-12-31");
+        await Assert.That(first).Contains("conversion error, column 'Score': 1 row, line 3, value 'x'");
+        await Assert.That(first).Contains("missing field, column 'Born': 1 row, line 5, value 'Eve'");
     }
 
-    [Fact]
-    public void TextReport_ForAnUnfinishedRead_SaysSo()
+    [Test]
+    public async Task TextReport_ForAnUnfinishedRead_SaysSo()
     {
         var report = new CsvReadReport();
         _ = ReadCsv.FromString<Row>(WithHeader, OneBadValue, report).Take(1).ToList();
-        Assert.StartsWith("rows read 1, rejected 0, stopped before the end of input\n", report.ToString());
+        await Assert.That(report.ToString()).StartsWith("rows read 1, rejected 0, stopped before the end of input\n");
     }
 }

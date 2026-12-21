@@ -1,5 +1,5 @@
+using System.Threading.Tasks;
 using Net.Code.Csv.Impl;
-using Xunit;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
 
@@ -34,249 +34,249 @@ public class ReadCsvTests
         return results;
     }
 
-    [Fact]
+    [Test]
     public void NullData_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => Read(null));
+        Assert.ThrowsExactly<ArgumentNullException>(() => Read(null));
     }
 
-    [Fact]
-    public void EmptyString_WhenSkipEmptyLinesIsFalse_ReadsEmptyStringIntoEmptyField()
+    [Test]
+    public async Task EmptyString_WhenSkipEmptyLinesIsFalse_ReadsEmptyStringIntoEmptyField()
     {
         var data = "";
         var result = Read(data, skipEmptyLines: false);
-        Assert.Equal(new string[] { string.Empty }, result);
+        await Assert.That(result).IsEquivalentTo(new string[] { string.Empty }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void EmptyString_WhenSkipEmptyLinesIsTrue_EmptyStringIsNotRead()
+    [Test]
+    public async Task EmptyString_WhenSkipEmptyLinesIsTrue_EmptyStringIsNotRead()
     {
         var data = "";
         var result = ReadCsv.FromString(data, emptyLineAction: EmptyLineAction.Skip);
-        Assert.False(result.Read());
+        await Assert.That(result.Read()).IsFalse();
     }
 
-    [Fact]
-    public void SingleDelimiter_IsReadAsTwoEmptyFields()
+    [Test]
+    public async Task SingleDelimiter_IsReadAsTwoEmptyFields()
     {
         var data = ",";
         var result = Read(data);
-        Assert.Equal(new string[] { string.Empty, string.Empty }, result);
+        await Assert.That(result).IsEquivalentTo(new string[] { string.Empty, string.Empty }, CollectionOrdering.Matching);
     }
 
-    [Theory]
-    [InlineData(',')]
-    [InlineData(';')]
-    [InlineData('\t')]
-    [InlineData('|')]
-    [InlineData('x')]
-    public void AllowedDelimiterCharacters(char delimiter)
+    [Test]
+    [Arguments(',')]
+    [Arguments(';')]
+    [Arguments('\t')]
+    [Arguments('|')]
+    [Arguments('x')]
+    public async Task AllowedDelimiterCharacters(char delimiter)
     {
         var data = $"{delimiter}";
         var result = Read(data, delimiter: delimiter);
-        Assert.Equal(new string[] { string.Empty, string.Empty }, result);
+        await Assert.That(result).IsEquivalentTo(new string[] { string.Empty, string.Empty }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void SimpleStringField_IsReadAsString()
+    [Test]
+    public async Task SimpleStringField_IsReadAsString()
     {
         var data = "x";
         var result = Read(data);
-        Assert.Equal(new string[] { "x" }, result);
+        await Assert.That(result).IsEquivalentTo(new string[] { "x" }, CollectionOrdering.Matching);
     }
-    [Fact]
-    public void QuotedStringField_IsReadAsString()
+    [Test]
+    public async Task QuotedStringField_IsReadAsString()
     {
         var data = """
             "x"
             """;
         var result = Read(data);
-        Assert.Equal(new string[] { "x" }, result);
+        await Assert.That(result).IsEquivalentTo(new string[] { "x" }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void QuotedStringCanContainNewline()
+    [Test]
+    public async Task QuotedStringCanContainNewline()
     {
         var data = """
             "x
             "
             """;
         var result = Read(data);
-        Assert.Equal(new string[] { """
+        await Assert.That(result).IsEquivalentTo(new string[] { """
             x
 
-            """ }, result);
+            """ }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void QuotedStringCanContainEscapedQuote()
+    [Test]
+    public async Task QuotedStringCanContainEscapedQuote()
     {
         var data = """
             "a""b"
             """;
         var result = Read(data);
-        Assert.Equal(["a\"b"], result);
+        await Assert.That(result).IsEquivalentTo(["a\"b"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void QuotedString_WhenUnescapedQuoteEncounterd_AndShouldIgnore_ThenFieldContainsQuote()
+    [Test]
+    public async Task QuotedString_WhenUnescapedQuoteEncounterd_AndShouldIgnore_ThenFieldContainsQuote()
     {
         var data = """
             "a"b"
             """;
         var result = Read(data, quoteInsideQuotedFieldAction: QuotesInsideQuotedFieldAction.Ignore);
-        Assert.Equal(["a\"b"], result);
+        await Assert.That(result).IsEquivalentTo(["a\"b"], CollectionOrdering.Matching);
     }
-    [Fact]
+    [Test]
     public void QuotedString_WhenUnescapedQuoteEncounterd_AndShouldThrow_ThenThrows()
     {
         var data = """
             "a"b"
             """;
-        Assert.Throws<MalformedCsvException>(() => Read(data, quoteInsideQuotedFieldAction: QuotesInsideQuotedFieldAction.ThrowException));
+        Assert.ThrowsExactly<MalformedCsvException>(() => Read(data, quoteInsideQuotedFieldAction: QuotesInsideQuotedFieldAction.ThrowException));
     }
-    [Fact]
-    public void QuotedString_WhenUnescapedQuoteEncounterd_AndAdvanceToNextLine_ThenIgnoresRestOfField()
+    [Test]
+    public async Task QuotedString_WhenUnescapedQuoteEncounterd_AndAdvanceToNextLine_ThenIgnoresRestOfField()
     {
         var data = """
             "a"b"
             """;
         var result = Read(data, quoteInsideQuotedFieldAction: QuotesInsideQuotedFieldAction.AdvanceToNextLine);
-        Assert.Equal(["a"], result);
+        await Assert.That(result).IsEquivalentTo(["a"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void CommentIsIgnored()
+    [Test]
+    public async Task CommentIsIgnored()
     {
         var data = "#whatever";
         var result = Read(data);
-        Assert.Equal([string.Empty], result);
+        await Assert.That(result).IsEquivalentTo([string.Empty], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void TwoFields()
+    [Test]
+    public async Task TwoFields()
     {
         var data = "a,b";
         var result = Read(data);
-        Assert.Equal(["a", "b"], result);
+        await Assert.That(result).IsEquivalentTo(["a", "b"], CollectionOrdering.Matching);
     }
-    [Fact]
-    public void TwoFields_FirstFieldWithNewLine()
+    [Test]
+    public async Task TwoFields_FirstFieldWithNewLine()
     {
         var data = """
             "a
             ",b
             """;
         var result = Read(data);
-        Assert.Equal(["""
+        await Assert.That(result).IsEquivalentTo(["""
             a
 
-            """, "b"], result);
+            """, "b"], CollectionOrdering.Matching);
     }
-    [Fact]
-    public void TwoFields_SecondFieldWithQuotes()
+    [Test]
+    public async Task TwoFields_SecondFieldWithQuotes()
     {
         var data = """
             "a
             ","b"
             """;
         var result = Read(data);
-        Assert.Equal(["""
+        await Assert.That(result).IsEquivalentTo(["""
             a
 
-            """, "b"], result);
+            """, "b"], CollectionOrdering.Matching);
     }
-    [Fact]
-    public void TwoEmptyLines_ResultInEmptyResult()
+    [Test]
+    public async Task TwoEmptyLines_ResultInEmptyResult()
     {
         var data = """
 
 
             """;
         var result = Read(data);
-        Assert.Empty(result);
+        await Assert.That(result).IsEmpty();
     }
 
-    [Theory]
-    [InlineData("a", "a")]
-    [InlineData("\"\"", "")]
-    [InlineData("\"\"\"\"", "\"")]
-    [InlineData("\"\"\"\"\"\"", "\"\"")]
-    [InlineData("\"a\"", "a")]
-    [InlineData("\"a\"\"a\"", "a\"a")]
-    [InlineData("\"a\"\"a\"\"a\"", "a\"a\"a")]
-    [InlineData("a\"\"a", "a\"\"a")]
-    [InlineData("a\"a\"a", "a\"a\"a")]
-    [InlineData(" \"\" ", " \"\" ")]
-    [InlineData(" \"a\" ", " \"a\" ")]
-    [InlineData(" \"\"", " \"\"")]
-    [InlineData(" \"a\"", " \"a\"")]
-    [InlineData("a\"\"\"a", "a\"\"\"a")]
-    [InlineData("\"a\"a\"a\"", "a\"a\"a")]
-    [InlineData("\"\" ", "")]
-    [InlineData("\"a\" ", "a")]
-    [InlineData("\"a\"\"\"a", "a\"\"a")]
-    [InlineData("\"a\"\"\"a\"", "a\"\"a")]
-    [InlineData("\"\"a\"", "\"a")]
-    [InlineData("\"a\"a\"", "a\"a")]
-    [InlineData("\"\"a\"a\"\"", "\"a\"a\"")]
-    [InlineData("\"\"\"", "\"")]
-    [InlineData("\"\"\"\"\"", "\"\"")]
-    public void UnescapeEdgeCases_AreParsedAsExpected(string data, string expected)
+    [Test]
+    [Arguments("a", "a")]
+    [Arguments("\"\"", "")]
+    [Arguments("\"\"\"\"", "\"")]
+    [Arguments("\"\"\"\"\"\"", "\"\"")]
+    [Arguments("\"a\"", "a")]
+    [Arguments("\"a\"\"a\"", "a\"a")]
+    [Arguments("\"a\"\"a\"\"a\"", "a\"a\"a")]
+    [Arguments("a\"\"a", "a\"\"a")]
+    [Arguments("a\"a\"a", "a\"a\"a")]
+    [Arguments(" \"\" ", " \"\" ")]
+    [Arguments(" \"a\" ", " \"a\" ")]
+    [Arguments(" \"\"", " \"\"")]
+    [Arguments(" \"a\"", " \"a\"")]
+    [Arguments("a\"\"\"a", "a\"\"\"a")]
+    [Arguments("\"a\"a\"a\"", "a\"a\"a")]
+    [Arguments("\"\" ", "")]
+    [Arguments("\"a\" ", "a")]
+    [Arguments("\"a\"\"\"a", "a\"\"a")]
+    [Arguments("\"a\"\"\"a\"", "a\"\"a")]
+    [Arguments("\"\"a\"", "\"a")]
+    [Arguments("\"a\"a\"", "a\"a")]
+    [Arguments("\"\"a\"a\"\"", "\"a\"a\"")]
+    [Arguments("\"\"\"", "\"")]
+    [Arguments("\"\"\"\"\"", "\"\"")]
+    public async Task UnescapeEdgeCases_AreParsedAsExpected(string data, string expected)
     {
         var result = Read(data, trimmingOptions: ValueTrimmingOptions.None, quoteInsideQuotedFieldAction: QuotesInsideQuotedFieldAction.Ignore);
-        Assert.Equal([expected], result);
+        await Assert.That(result).IsEquivalentTo([expected], CollectionOrdering.Matching);
     }
 
-    [Theory]
-    [InlineData("a", "a")]
-    [InlineData(" a", "a")]
-    [InlineData("a ", "a")]
-    [InlineData(" a ", "a")]
-    [InlineData(" a a ", "a a")]
-    [InlineData("\"a\"", "a")]
-    [InlineData("\" a\"", "a")]
-    [InlineData("\"a \"", "a")]
-    [InlineData("\" a \"", "a")]
-    [InlineData("\" a a \"", "a a")]
-    [InlineData(" \"a\" ", "\"a\"")]
-    [InlineData(" \" a\" ", "\" a\"")]
-    [InlineData(" \"a \" ", "\"a \"")]
-    [InlineData(" \" a \" ", "\" a \"")]
-    [InlineData(" \" a a \" ", "\" a a \"")]
-    public void TrimmingEdgeCases_AreParsedAsExpected(string data, string expected)
+    [Test]
+    [Arguments("a", "a")]
+    [Arguments(" a", "a")]
+    [Arguments("a ", "a")]
+    [Arguments(" a ", "a")]
+    [Arguments(" a a ", "a a")]
+    [Arguments("\"a\"", "a")]
+    [Arguments("\" a\"", "a")]
+    [Arguments("\"a \"", "a")]
+    [Arguments("\" a \"", "a")]
+    [Arguments("\" a a \"", "a a")]
+    [Arguments(" \"a\" ", "\"a\"")]
+    [Arguments(" \" a\" ", "\" a\"")]
+    [Arguments(" \"a \" ", "\"a \"")]
+    [Arguments(" \" a \" ", "\" a \"")]
+    [Arguments(" \" a a \" ", "\" a a \"")]
+    public async Task TrimmingEdgeCases_AreParsedAsExpected(string data, string expected)
     {
         var result = Read(data, trimmingOptions: ValueTrimmingOptions.All);
-        Assert.Equal([expected], result);
+        await Assert.That(result).IsEquivalentTo([expected], CollectionOrdering.Matching);
     }
 
-    [Fact]
+    [Test]
     public void StrictMode_WithTrimAll_WhitespaceBeforeOpeningQuote_Throws()
     {
         var behaviour = CsvBehaviour.Strict() with { TrimmingOptions = ValueTrimmingOptions.All };
-        Assert.Throws<MalformedCsvException>(() => Read(" \"a\"", behaviour: behaviour));
+        Assert.ThrowsExactly<MalformedCsvException>(() => Read(" \"a\"", behaviour: behaviour));
     }
 
-    [Fact]
+    [Test]
     public void StrictMode_WithTrimAll_WhitespaceAfterClosingQuote_Throws()
     {
         var behaviour = CsvBehaviour.Strict() with { TrimmingOptions = ValueTrimmingOptions.All };
-        Assert.Throws<MalformedCsvException>(() => Read("\"a\" ", behaviour: behaviour));
+        Assert.ThrowsExactly<MalformedCsvException>(() => Read("\"a\" ", behaviour: behaviour));
     }
 
-    [Fact]
-    public void ForgivingMode_DisablesQuoting_ReturnsRawFields()
+    [Test]
+    public async Task ForgivingMode_DisablesQuoting_ReturnsRawFields()
     {
         var behaviour = CsvBehaviour.Forgiving();
         var result = Read("\"a\",\"b\"", quote: null, behaviour: behaviour);
-        Assert.Equal(["\"a\"", "\"b\""], result);
+        await Assert.That(result).IsEquivalentTo(["\"a\"", "\"b\""], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void ForgivingMode_PreservesWhitespaceWhenTrimmingNone()
+    [Test]
+    public async Task ForgivingMode_PreservesWhitespaceWhenTrimmingNone()
     {
         var behaviour = CsvBehaviour.Forgiving();
         var result = Read(" \"a\" ", quote: null, behaviour: behaviour);
-        Assert.Equal([" \"a\" "], result);
+        await Assert.That(result).IsEquivalentTo([" \"a\" "], CollectionOrdering.Matching);
     }
 }

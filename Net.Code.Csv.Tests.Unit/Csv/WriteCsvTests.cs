@@ -55,30 +55,30 @@ public class WriteCsvTests
             ];
 
 
-    [Fact]
-    public void WriteCsv_Class_ToString()
+    [Test]
+    public async Task WriteCsv_Class_ToString()
     {
         var cultureInfo = CultureInfo.CreateSpecificCulture("be");
         var result = WriteCsv.ToString(classItems, ';', '"', '\\', true, cultureInfo: cultureInfo);
-        Assert.Equal(expectedForClass, result);
+        await Assert.That(result).IsEqualTo(expectedForClass);
     }
 
-    [Fact]
-    public void WriteCsv_Record_ToString()
+    [Test]
+    public async Task WriteCsv_Record_ToString()
     {
         var cultureInfo = CultureInfo.CreateSpecificCulture("be");
         var result = WriteCsv.ToString(recordItems, ';', '"', '\\', true, cultureInfo: cultureInfo);
-        Assert.Equal(expectedForRecord, result);
+        await Assert.That(result).IsEqualTo(expectedForRecord);
     }
 
-    [Fact]
-    public void WriteCsv_Record_WithCultureInfo_ToString()
+    [Test]
+    public async Task WriteCsv_Record_WithCultureInfo_ToString()
     {
         var cultureInfo = CultureInfo.CreateSpecificCulture("be");
         var result = WriteCsv.ToString(recordItems, ';', '"', '\\', true, cultureInfo: cultureInfo);
-        Assert.Equal(expectedForRecord, result);
+        await Assert.That(result).IsEqualTo(expectedForRecord);
     }
-    [Fact]
+    [Test]
     public async Task WriteCsv_ToStream_Record_WithCultureInfo_ToString()
     {
         var cultureInfo = CultureInfo.CreateSpecificCulture("be");
@@ -87,44 +87,44 @@ public class WriteCsvTests
         stream.Position = 0;
         var sr = new StreamReader(stream);
         var result = sr.ReadToEnd();
-        Assert.Equal(expectedForRecord, result);
+        await Assert.That(result).IsEqualTo(expectedForRecord);
     }
 
     class Item { public decimal Value { get; set; } }
-    [Fact]
-    public void WriteCsv_ReadBack_ReturnsExpectedResult()
+    [Test]
+    public async Task WriteCsv_ReadBack_ReturnsExpectedResult()
     {
         var cultureInfo = CultureInfo.CreateSpecificCulture("be");
         var schema = new CsvSchemaBuilder(cultureInfo).From<Item>().Schema;
         var result = WriteCsv.ToString(new[] { new Item { Value = 123.5m } }, cultureInfo: cultureInfo);
-        Assert.Equal($"\"123,5\"{NewLine}", result);
+        await Assert.That(result).IsEqualTo($"\"123,5\"{NewLine}");
         var readback = ReadCsv.FromString(result, schema: schema).AsEnumerable<Item>().Single().Value;
-        Assert.Equal(123.5m, readback);
+        await Assert.That(readback).IsEqualTo(123.5m);
     }
 
-    [Fact]
-    public void BooleanValue_SerializedAsYesOrNo_WhenYes_IsTrue()
+    [Test]
+    public async Task BooleanValue_SerializedAsYesOrNo_WhenYes_IsTrue()
     {
         var data = "yes";
         var reader = ReadCsv.FromString(data, schema: new CsvSchemaBuilder().AddBoolean("BooleanColumn", "yes", "no", false).Schema);
         reader.Read();
-        Assert.Equal(true, reader[0]);
+        await Assert.That(reader[0]).IsTrue();
     }
-    [Fact]
-    public void BooleanValue_SerializedAsYesOrNo_WhenNo_IsFalse()
+    [Test]
+    public async Task BooleanValue_SerializedAsYesOrNo_WhenNo_IsFalse()
     {
         var data = "no";
         var reader = ReadCsv.FromString(data, schema: new CsvSchemaBuilder().AddBoolean("BooleanColumn", "yes", "no", false).Schema);
         reader.Read();
-        Assert.Equal(false, reader[0]);
+        await Assert.That(reader[0]).IsFalse();
     }
-    [Fact]
+    [Test]
     public void BooleanValue_SerializedAsYesOrNo_WhenInvalid_Throws()
     {
         var data = "foo";
         var reader = ReadCsv.FromString(data, schema: new CsvSchemaBuilder().AddBoolean("BooleanColumn", "yes", "no", false).Schema);
         reader.Read();
-        Assert.Throws<CsvConversionException>(() => _ = reader[0]);
+        Assert.ThrowsExactly<CsvConversionException>(() => _ = reader[0]);
     }
 
     class ItemWithBoolean
@@ -132,41 +132,41 @@ public class WriteCsvTests
         [CsvFormat("yes|no")]
         public bool BooleanProperty { get; set; }
     }
-    [Fact]
-    public void BooleanValue_True_CanBeSerializedAsYesNo()
+    [Test]
+    public async Task BooleanValue_True_CanBeSerializedAsYesNo()
     {
         var expected = $"yes{NewLine}";
         var result = WriteCsv.ToString(new[] { new ItemWithBoolean { BooleanProperty = true } });
-        Assert.Equal(expected, result);
+        await Assert.That(result).IsEqualTo(expected);
     }
 
 }
 
 public class WriteCsvByDefaultConformsToRFC4180
 {
-    [Fact]
-    public void Fields_Containing_Quote_Should_Be_Quoted_And_Quotes_In_Field_Should_Be_Escaped()
+    [Test]
+    public async Task Fields_Containing_Quote_Should_Be_Quoted_And_Quotes_In_Field_Should_Be_Escaped()
     {
         var result = WriteCsv.ToString(new[] { new { Value = "abc\"def" } });
-        Assert.Equal($"\"abc\"\"def\"{NewLine}", result);
+        await Assert.That(result).IsEqualTo($"\"abc\"\"def\"{NewLine}");
     }
 
-    [Fact]
-    public void Fields_Containing_Delimiter_Should_Be_Quoted()
+    [Test]
+    public async Task Fields_Containing_Delimiter_Should_Be_Quoted()
     {
         var result = WriteCsv.ToString(new[] { new { Value = "abc,def" } });
-        Assert.Equal($"\"abc,def\"{NewLine}", result);
+        await Assert.That(result).IsEqualTo($"\"abc,def\"{NewLine}");
     }
-    [Fact]
-    public void WriteCsv_StringWithQuotesAndDelimiters_GetsQuotedAndEscapesQuotes()
+    [Test]
+    public async Task WriteCsv_StringWithQuotesAndDelimiters_GetsQuotedAndEscapesQuotes()
     {
         var result = WriteCsv.ToString(new[] { new { Value = "ab\"c,def" } });
-        Assert.Equal($"\"ab\"\"c,def\"{NewLine}", result);
+        await Assert.That(result).IsEqualTo($"\"ab\"\"c,def\"{NewLine}");
     }
-    [Fact]
-    public void Fields_Containing_LineBreak_Should_Be_Quoted()
+    [Test]
+    public async Task Fields_Containing_LineBreak_Should_Be_Quoted()
     {
         var result = WriteCsv.ToString(new[] { new { Value = "abc\r\ndef" } });
-        Assert.Equal($"\"abc\r\ndef\"{NewLine}", result);
+        await Assert.That(result).IsEqualTo($"\"abc\r\ndef\"{NewLine}");
     }
 }

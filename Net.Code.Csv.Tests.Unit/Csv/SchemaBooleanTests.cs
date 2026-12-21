@@ -1,7 +1,6 @@
 using System.Data;
 using System.Linq;
-
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
 
@@ -14,28 +13,28 @@ public class SchemaBooleanTests
     private static IDataReader Reader(CsvSchema schema)
         => ReadCsv.FromString(Data, hasHeaders: true, schema: schema);
 
-    [Fact]
-    public void AsEnumerable_WithSchemaFromType_BoolWithoutCsvFormat_ParsesTrueFalse()
+    [Test]
+    public async Task AsEnumerable_WithSchemaFromType_BoolWithoutCsvFormat_ParsesTrueFalse()
     {
         using var reader = Reader(Schema.From<Flags>());
 
         var items = reader.AsEnumerable<Flags>().ToArray();
 
-        Assert.Equal([new Flags("foo", true, false), new Flags("bar", false, null)], items);
+        await Assert.That(items).IsEquivalentTo([new Flags("foo", true, false), new Flags("bar", false, null)], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void GetBoolean_WithSchemaFromType_BoolWithoutCsvFormat_ParsesTrueFalse()
+    [Test]
+    public async Task GetBoolean_WithSchemaFromType_BoolWithoutCsvFormat_ParsesTrueFalse()
     {
         using var reader = Reader(Schema.From<Flags>());
 
-        Assert.True(reader.Read());
-        Assert.True(reader.GetBoolean(1));
-        Assert.False(reader.GetBoolean(2));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetBoolean(1)).IsTrue();
+        await Assert.That(reader.GetBoolean(2)).IsFalse();
     }
 
-    [Fact]
-    public void GetValue_WithBuilderAddBooleanNullFormat_ParsesTrueFalse()
+    [Test]
+    public async Task GetValue_WithBuilderAddBooleanNullFormat_ParsesTrueFalse()
     {
         var schema = new CsvSchemaBuilder()
             .AddString("Name")
@@ -44,8 +43,8 @@ public class SchemaBooleanTests
             .Schema;
         using var reader = Reader(schema);
 
-        Assert.True(reader.Read());
-        Assert.Equal(true, reader.GetValue(1));
-        Assert.Equal(false, reader.GetValue(2));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetValue(1)).IsTrue();
+        await Assert.That(reader.GetValue(2)).IsFalse();
     }
 }

@@ -4,7 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
 
@@ -45,8 +45,8 @@ public class ParserV2RegressionTests
 
     private record BenchmarkItem(string First, string Last, DateTime BirthDate, int Quantity, decimal Price);
 
-    [Fact]
-    public void ReadCsv_WithSchema_ShouldParseTypedFields()
+    [Test]
+    public async Task ReadCsv_WithSchema_ShouldParseTypedFields()
     {
         var schema = new CsvSchemaBuilder(CultureInfo.InvariantCulture)
             .AddString("First")
@@ -58,17 +58,17 @@ public class ParserV2RegressionTests
 
         using var reader = ReadCsv.FromString(Sample, delimiter: ';', hasHeaders: true, schema: schema);
 
-        Assert.True(reader.Read());
-        Assert.Equal(new DateTime(1960, 7, 26), reader.GetDateTime(reader.GetOrdinal("BirthDate")));
-        Assert.Equal(3.99m, reader.GetDecimal(reader.GetOrdinal("Price")));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetDateTime(reader.GetOrdinal("BirthDate"))).IsEqualTo(new DateTime(1960, 7, 26));
+        await Assert.That(reader.GetDecimal(reader.GetOrdinal("Price"))).IsEqualTo(3.99m);
 
-        Assert.True(reader.Read());
-        Assert.Equal(new DateTime(1975, 3, 14), reader.GetDateTime(reader.GetOrdinal("BirthDate")));
-        Assert.Equal(8.95m, reader.GetDecimal(reader.GetOrdinal("Price")));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetDateTime(reader.GetOrdinal("BirthDate"))).IsEqualTo(new DateTime(1975, 3, 14));
+        await Assert.That(reader.GetDecimal(reader.GetOrdinal("Price"))).IsEqualTo(8.95m);
     }
 
-    [Fact]
-    public void ReadCsv_WithLongLine_WhenParserV2_ShouldNotCorruptEarlyFields()
+    [Test]
+    public async Task ReadCsv_WithLongLine_WhenParserV2_ShouldNotCorruptEarlyFields()
     {
         var longField = new string('x', 5000);
         var input = $"BirthDate;Blob;Price{Environment.NewLine}1960-07-26;{longField};3.99{Environment.NewLine}";
@@ -81,14 +81,14 @@ public class ParserV2RegressionTests
 
         using var reader = ReadCsv.FromString(input, delimiter: ';', hasHeaders: true, schema: schema);
 
-        Assert.True(reader.Read());
-        Assert.Equal(new DateTime(1960, 7, 26), reader.GetDateTime(reader.GetOrdinal("BirthDate")));
-        Assert.Equal(longField.Length, reader.GetString(reader.GetOrdinal("Blob")).Length);
-        Assert.Equal(3.99m, reader.GetDecimal(reader.GetOrdinal("Price")));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetDateTime(reader.GetOrdinal("BirthDate"))).IsEqualTo(new DateTime(1960, 7, 26));
+        await Assert.That(reader.GetString(reader.GetOrdinal("Blob")).Length).IsEqualTo(longField.Length);
+        await Assert.That(reader.GetDecimal(reader.GetOrdinal("Price"))).IsEqualTo(3.99m);
     }
 
-    [Fact]
-    public void ReadCsv_WithRepeatedBenchmarkRows_WhenParserV2_ShouldParseAllTypedRecords()
+    [Test]
+    public async Task ReadCsv_WithRepeatedBenchmarkRows_WhenParserV2_ShouldParseAllTypedRecords()
     {
         var builder = new StringBuilder(128 * 1024);
         builder.AppendLine(BenchmarkHeader);
@@ -107,11 +107,11 @@ public class ParserV2RegressionTests
             total += item.Price;
         }
 
-        Assert.True(total > 0);
+        await Assert.That(total > 0).IsTrue();
     }
 
-    [Fact]
-    public void ReadCsv_FromFile_WithBenchmarkRows_WhenParserV2_ShouldParseAllTypedRecords()
+    [Test]
+    public async Task ReadCsv_FromFile_WithBenchmarkRows_WhenParserV2_ShouldParseAllTypedRecords()
     {
         var schema = Schema.From<BenchmarkItem>();
         var tempFile = Path.Combine(Path.GetTempPath(), $"netcodecsv-bench-{Guid.NewGuid():N}.csv");
@@ -147,7 +147,7 @@ public class ParserV2RegressionTests
                 total += item.Price;
             }
 
-            Assert.True(total > 0);
+            await Assert.That(total > 0).IsTrue();
         }
         finally
         {
@@ -182,13 +182,19 @@ public class ParserV2RegressionTests
         var n = remaining - 1;
         sb.Append(fields == 1 ? new string('b', n) : "a," + new string('b', n - 2));
         sb.Append('\n');
-        Assert.Equal(length, sb.Length);
+        // A check of the helper itself, not of the library: the inputs must be exactly as long as asked.
+        if (sb.Length != length)
+        {
+            throw new InvalidOperationException($"Filler made {sb.Length} characters instead of {length}.");
+        }
+
         return sb.ToString();
     }
 
     private static MalformedCsvException ReadAllExpectingError(Func<System.Data.IDataReader> open)
     {
-        return Assert.ThrowsAny<MalformedCsvException>(() =>
+        // Assert.Throws accepts a subclass (MissingFieldCsvException), as xUnit's Assert.ThrowsAny did.
+        return Assert.Throws<MalformedCsvException>(() =>
         {
             using var reader = open();
             do
@@ -204,7 +210,7 @@ public class ParserV2RegressionTests
         });
     }
 
-    public static TheoryData<int> BoundaryOffsets => new()
+    public static IEnumerable<int> BoundaryOffsets => new List<int>
     {
         0, 10, 100,
         ReaderBufferSize - 40, ReaderBufferSize - 20, ReaderBufferSize - 3, ReaderBufferSize - 1,
@@ -212,93 +218,93 @@ public class ParserV2RegressionTests
         2 * ReaderBufferSize - 10
     };
 
-    [Theory]
-    [MemberData(nameof(BoundaryOffsets))]
-    public void MalformedQuote_RawData_IsLastCharsUpToAndIncludingOffendingChar(int prefixLength)
+    [Test]
+    [MethodDataSource(nameof(BoundaryOffsets))]
+    public async Task MalformedQuote_RawData_IsLastCharsUpToAndIncludingOffendingChar(int prefixLength)
     {
         var input = Filler(prefixLength, 1) + "\"abc\"x\n";
         var ex = ReadAllExpectingError(() => ReadCsv.FromString(
             input, escape: '\\', quotesInsideQuotedFieldAction: QuotesInsideQuotedFieldAction.ThrowException));
 
         var end = input.LastIndexOf('x') + 1;
-        Assert.Equal(Last32(input.Substring(0, end)), ex.RawData);
+        await Assert.That(ex.RawData).IsEqualTo(Last32(input.Substring(0, end)));
     }
 
-    [Theory]
-    [MemberData(nameof(BoundaryOffsets))]
-    public void StrictWhitespaceBeforeQuote_RawData_ExcludesOffendingQuote(int prefixLength)
+    [Test]
+    [MethodDataSource(nameof(BoundaryOffsets))]
+    public async Task StrictWhitespaceBeforeQuote_RawData_ExcludesOffendingQuote(int prefixLength)
     {
         var input = Filler(prefixLength, 2) + "a, \"b\"\n";
         var behaviour = Net.Code.Csv.Impl.CsvBehaviour.Strict() with { TrimmingOptions = ValueTrimmingOptions.All };
         var ex = ReadAllExpectingError(() => ReadCsv.FromString(input, behaviour: behaviour));
 
         var end = input.LastIndexOf(", \"") + 2;
-        Assert.Equal(Last32(input.Substring(0, end)), ex.RawData);
+        await Assert.That(ex.RawData).IsEqualTo(Last32(input.Substring(0, end)));
     }
 
-    [Theory]
-    [MemberData(nameof(BoundaryOffsets))]
-    public void MissingFieldAtNewLine_RawData_IncludesNewLine(int prefixLength)
+    [Test]
+    [MethodDataSource(nameof(BoundaryOffsets))]
+    public async Task MissingFieldAtNewLine_RawData_IncludesNewLine(int prefixLength)
     {
         if (prefixLength == 0) prefixLength = 4;
         var input = Filler(prefixLength, 2) + "1\n2,2\n";
         var ex = ReadAllExpectingError(() => ReadCsv.FromString(input));
 
-        Assert.IsType<MissingFieldCsvException>(ex);
+        await Assert.That(ex).IsTypeOf<MissingFieldCsvException>();
         var end = prefixLength + 2;
-        Assert.Equal(Last32(input.Substring(0, end)), ex.RawData);
+        await Assert.That(ex.RawData).IsEqualTo(Last32(input.Substring(0, end)));
     }
 
-    [Theory]
-    [MemberData(nameof(BoundaryOffsets))]
-    public void MissingFieldAtEndOfInput_RawData_IsTailOfInput(int prefixLength)
+    [Test]
+    [MethodDataSource(nameof(BoundaryOffsets))]
+    public async Task MissingFieldAtEndOfInput_RawData_IsTailOfInput(int prefixLength)
     {
         if (prefixLength == 0) prefixLength = 4;
         var input = Filler(prefixLength, 2) + "1";
         var ex = ReadAllExpectingError(() => ReadCsv.FromString(input));
 
-        Assert.IsType<MissingFieldCsvException>(ex);
-        Assert.Equal(Last32(input), ex.RawData);
+        await Assert.That(ex).IsTypeOf<MissingFieldCsvException>();
+        await Assert.That(ex.RawData).IsEqualTo(Last32(input));
     }
 
-    [Theory]
-    [InlineData(4)]
-    [InlineData(100)]
-    [InlineData(ReaderBufferSize - 60)]
-    [InlineData(ReaderBufferSize - 20)]
-    [InlineData(ReaderBufferSize - 5)]
-    [InlineData(ReaderBufferSize - 1)]
-    [InlineData(ReaderBufferSize)]
-    [InlineData(ReaderBufferSize + 3)]
-    public void MissingFieldAfterComment_RawData_ExcludesCommentBody(int prefixLength)
+    [Test]
+    [Arguments(4)]
+    [Arguments(100)]
+    [Arguments(ReaderBufferSize - 60)]
+    [Arguments(ReaderBufferSize - 20)]
+    [Arguments(ReaderBufferSize - 5)]
+    [Arguments(ReaderBufferSize - 1)]
+    [Arguments(ReaderBufferSize)]
+    [Arguments(ReaderBufferSize + 3)]
+    public async Task MissingFieldAfterComment_RawData_ExcludesCommentBody(int prefixLength)
     {
         var filler = Filler(prefixLength, 2);
         const string Comment = "#this comment body is longer than the raw window\n";
         var input = filler + Comment + "1\n";
         var ex = ReadAllExpectingError(() => ReadCsv.FromString(input));
 
-        Assert.IsType<MissingFieldCsvException>(ex);
-        Assert.Equal(Last32(filler + "#" + "1\n"), ex.RawData);
+        await Assert.That(ex).IsTypeOf<MissingFieldCsvException>();
+        await Assert.That(ex.RawData).IsEqualTo(Last32(filler + "#" + "1\n"));
     }
 
-    [Fact]
-    public void MissingFieldAfterCrLfComment_RawData_ExcludesCommentBody()
+    [Test]
+    public async Task MissingFieldAfterCrLfComment_RawData_ExcludesCommentBody()
     {
         var input = "a,b\r\n#c\r\n1\r\n";
         var ex = ReadAllExpectingError(() => ReadCsv.FromString(input));
 
-        Assert.IsType<MissingFieldCsvException>(ex);
-        Assert.Equal("a,b\r\n#1\r\n", ex.RawData);
+        await Assert.That(ex).IsTypeOf<MissingFieldCsvException>();
+        await Assert.That(ex.RawData).IsEqualTo("a,b\r\n#1\r\n");
     }
 
-    [Fact]
-    public void MissingFieldInSecondResultSet_RawData_StartsAtResultSet()
+    [Test]
+    public async Task MissingFieldInSecondResultSet_RawData_StartsAtResultSet()
     {
         var input = "a,b\n1,2\n\nc,d\n3\n";
         var ex = ReadAllExpectingError(() => ReadCsv.FromString(input, hasHeaders: true, emptyLineAction: EmptyLineAction.NextResult));
 
-        Assert.IsType<MissingFieldCsvException>(ex);
-        Assert.Equal("c,d\n3\n", ex.RawData);
+        await Assert.That(ex).IsTypeOf<MissingFieldCsvException>();
+        await Assert.That(ex.RawData).IsEqualTo("c,d\n3\n");
     }
 
     // Golden-output checks for random inputs that mix quotes, escapes, delimiters, whitespace,
@@ -358,10 +364,10 @@ public class ParserV2RegressionTests
         return golden;
     });
 
-    private static void AssertMatchesGolden(string key, (List<string[]> Lines, string Error) actual)
+    private static async Task AssertMatchesGolden(string key, (List<string[]> Lines, string Error) actual)
     {
-        Assert.True(Golden.Value.TryGetValue(key, out var expected), $"No golden entry for '{key}'");
-        Assert.Equal(expected, Fingerprint(actual));
+        await Assert.That(Golden.Value.TryGetValue(key, out var expected)).IsTrue().Because($"No golden entry for '{key}'");
+        await Assert.That(Fingerprint(actual)).IsEqualTo(expected);
     }
 
     private static string RandomCsv(Random random, int length, char[] alphabet)
@@ -382,9 +388,9 @@ public class ParserV2RegressionTests
         return sb.ToString();
     }
 
-    public static TheoryData<int> FuzzSeeds()
+    public static IEnumerable<int> FuzzSeeds()
     {
-        var data = new TheoryData<int>();
+        var data = new List<int>();
         for (var i = 0; i < 60; i++) data.Add(i);
         return data;
     }
@@ -404,21 +410,21 @@ public class ParserV2RegressionTests
         return (input, layout, behaviour);
     }
 
-    [Theory]
-    [MemberData(nameof(FuzzSeeds))]
-    public void RandomInput_MatchesGolden(int seed)
+    [Test]
+    [MethodDataSource(nameof(FuzzSeeds))]
+    public async Task RandomInput_MatchesGolden(int seed)
     {
         var (input, layout, behaviour) = FuzzCase(seed);
-        AssertMatchesGolden($"fuzz:{seed}", Parse(input, layout, behaviour));
+        await AssertMatchesGolden($"fuzz:{seed}", Parse(input, layout, behaviour));
     }
 
     // The fuzz cases again, with missing fields as errors, read with InvalidRowAction.Skip. The 'skip:' entries were
     // recorded from the Skip implementation itself (there is no older parser to compare with), so the test also checks
     // the property that makes them right: up to the first bad line, skipping returns exactly what throwing returns,
     // and without bad lines it returns the same lines. The error column gives the number of dropped lines and the first ten as line:field.
-    [Theory]
-    [MemberData(nameof(FuzzSeeds))]
-    public void RandomInput_WithSkip_DropsOnlyBadLines_AndMatchesGolden(int seed)
+    [Test]
+    [MethodDataSource(nameof(FuzzSeeds))]
+    public async Task RandomInput_WithSkip_DropsOnlyBadLines_AndMatchesGolden(int seed)
     {
         var (input, layout, behaviour) = FuzzCase(seed);
         behaviour = behaviour with { MissingFieldAction = MissingFieldAction.ParseError };
@@ -428,25 +434,25 @@ public class ParserV2RegressionTests
         var skipped = Parse(input, layout, behaviour with { InvalidRowAction = InvalidRowAction.Skip },
             (e, column) => rejected.Add($"{e.LineNumber}:{e.FieldNumber}"));
 
-        Assert.True(skipped.Lines.Count >= thrown.Lines.Count);
+        await Assert.That(skipped.Lines.Count >= thrown.Lines.Count).IsTrue();
         for (var i = 0; i < thrown.Lines.Count; i++)
         {
-            Assert.Equal(thrown.Lines[i], skipped.Lines[i]);
+            await Assert.That(skipped.Lines[i]).IsEquivalentTo(thrown.Lines[i], CollectionOrdering.Matching);
         }
         if (thrown.Error is null)
         {
-            Assert.Empty(rejected);
-            Assert.Equal(thrown.Lines.Count, skipped.Lines.Count);
+            await Assert.That(rejected).IsEmpty();
+            await Assert.That(skipped.Lines.Count).IsEqualTo(thrown.Lines.Count);
         }
         else if (skipped.Error is not null)
         {
             // Only a bad header still throws.
-            Assert.Equal(thrown.Error, skipped.Error);
-            Assert.Empty(thrown.Lines);
+            await Assert.That(skipped.Error).IsEqualTo(thrown.Error);
+            await Assert.That(thrown.Lines).IsEmpty();
         }
 
         var result = (skipped.Lines, skipped.Error ?? (rejected.Count == 0 ? null : $"skipped {rejected.Count}: {string.Join(";", rejected.Take(10))}"));
-        AssertMatchesGolden($"skip:{seed}", result);
+        await AssertMatchesGolden($"skip:{seed}", result);
     }
 
     private static readonly string[] BoundaryFields =
@@ -463,16 +469,16 @@ public class ParserV2RegressionTests
 
     private static readonly int[] QuotedFieldOffsets = [-120, -12, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3];
 
-    public static TheoryData<int, int, ValueTrimmingOptions> QuotedFieldsAtBoundary()
+    public static IEnumerable<(int, int, ValueTrimmingOptions)> QuotedFieldsAtBoundary()
     {
-        var data = new TheoryData<int, int, ValueTrimmingOptions>();
+        var data = new List<(int, int, ValueTrimmingOptions)>();
         for (var field = 0; field < BoundaryFields.Length; field++)
         {
             foreach (var offset in QuotedFieldOffsets)
             {
                 foreach (ValueTrimmingOptions trimming in Enum.GetValues(typeof(ValueTrimmingOptions)))
                 {
-                    data.Add(offset, field, trimming);
+                    data.Add((offset, field, trimming));
                 }
             }
         }
@@ -489,80 +495,80 @@ public class ParserV2RegressionTests
         return (input, layout, behaviour);
     }
 
-    [Theory]
-    [MemberData(nameof(QuotedFieldsAtBoundary))]
-    public void QuotedFieldNearBufferBoundary_MatchesGolden(int offset, int field, ValueTrimmingOptions trimming)
+    [Test]
+    [MethodDataSource(nameof(QuotedFieldsAtBoundary))]
+    public async Task QuotedFieldNearBufferBoundary_MatchesGolden(int offset, int field, ValueTrimmingOptions trimming)
     {
         var (input, layout, behaviour) = BoundaryCase(offset, field, trimming);
         var actual = Parse(input, layout, behaviour);
 
-        Assert.Null(actual.Error);
-        AssertMatchesGolden($"boundary:{offset}:{field}:{trimming}", actual);
+        await Assert.That(actual.Error).IsNull();
+        await AssertMatchesGolden($"boundary:{offset}:{field}:{trimming}", actual);
     }
 
-    [Theory]
-    [InlineData(ValueTrimmingOptions.None, "  a  ")]
-    [InlineData(ValueTrimmingOptions.UnquotedOnly, "  a  ")]
-    [InlineData(ValueTrimmingOptions.QuotedOnly, "a")]
-    [InlineData(ValueTrimmingOptions.All, "a")]
-    public void QuotedField_IsTrimmedAccordingToOptions(ValueTrimmingOptions trimming, string expected)
+    [Test]
+    [Arguments(ValueTrimmingOptions.None, "  a  ")]
+    [Arguments(ValueTrimmingOptions.UnquotedOnly, "  a  ")]
+    [Arguments(ValueTrimmingOptions.QuotedOnly, "a")]
+    [Arguments(ValueTrimmingOptions.All, "a")]
+    public async Task QuotedField_IsTrimmedAccordingToOptions(ValueTrimmingOptions trimming, string expected)
     {
         using var reader = ReadCsv.FromString("x,\"  a  \",y\n", trimmingOptions: trimming);
-        Assert.True(reader.Read());
-        Assert.Equal(expected, reader.GetString(1));
-        Assert.Equal("y", reader.GetString(2));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetString(1)).IsEqualTo(expected);
+        await Assert.That(reader.GetString(2)).IsEqualTo("y");
     }
 
-    [Fact]
-    public void QuotedField_WithWhitespaceAndTextAfterClosingQuote_KeepsContentOrder()
+    [Test]
+    public async Task QuotedField_WithWhitespaceAndTextAfterClosingQuote_KeepsContentOrder()
     {
         using var reader = ReadCsv.FromString("\"abc\"  x\",d\n", quotesInsideQuotedFieldAction: QuotesInsideQuotedFieldAction.Ignore);
-        Assert.True(reader.Read());
-        Assert.Equal("abc\"  x", reader.GetString(0));
-        Assert.Equal("d", reader.GetString(1));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetString(0)).IsEqualTo("abc\"  x");
+        await Assert.That(reader.GetString(1)).IsEqualTo("d");
     }
 
-    [Fact]
-    public void QuotedField_AdvanceToNextLine_DoesNotLeakIntoNextLine()
+    [Test]
+    public async Task QuotedField_AdvanceToNextLine_DoesNotLeakIntoNextLine()
     {
         const string Data = "\"abc\"x,1\n\"def\",2\n";
         using var reader = ReadCsv.FromString(Data, quotesInsideQuotedFieldAction: QuotesInsideQuotedFieldAction.AdvanceToNextLine);
-        Assert.True(reader.Read());
-        Assert.Equal("def", reader.GetString(0));
-        Assert.Equal("2", reader.GetString(1));
-        Assert.False(reader.Read());
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetString(0)).IsEqualTo("def");
+        await Assert.That(reader.GetString(1)).IsEqualTo("2");
+        await Assert.That(reader.Read()).IsFalse();
     }
 
-    [Fact]
-    public void QuotedFirstLine_WithoutHeaders_IsValidWhenYielded()
+    [Test]
+    public async Task QuotedFirstLine_WithoutHeaders_IsValidWhenYielded()
     {
         var input = "\"first\";\"line\"\n" + string.Concat(Enumerable.Repeat("\"" + new string('z', 50) + "\";\"v\"\n", 2000));
         using var reader = ReadCsv.FromString(input, delimiter: ';', hasHeaders: false);
-        Assert.True(reader.Read());
-        Assert.Equal("first", reader.GetString(0));
-        Assert.Equal("line", reader.GetString(1));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetString(0)).IsEqualTo("first");
+        await Assert.That(reader.GetString(1)).IsEqualTo("line");
         var count = 1;
         while (reader.Read())
         {
-            Assert.Equal(new string('z', 50), reader.GetString(0));
+            await Assert.That(reader.GetString(0)).IsEqualTo(new string('z', 50));
             count++;
         }
-        Assert.Equal(2001, count);
+        await Assert.That(count).IsEqualTo(2001);
     }
 
-    [Fact]
-    public void QuotedHeader_IsReadCorrectly_AndFirstRowIsValid()
+    [Test]
+    public async Task QuotedHeader_IsReadCorrectly_AndFirstRowIsValid()
     {
         var input = "\"h1\";\"h 2\"\n\"v1\";\"v2\"\n";
         using var reader = ReadCsv.FromString(input, delimiter: ';', hasHeaders: true);
-        Assert.Equal("h 2", reader.GetName(1));
-        Assert.True(reader.Read());
-        Assert.Equal("v1", reader.GetString(0));
-        Assert.Equal("v2", reader["h 2"]);
+        await Assert.That(reader.GetName(1)).IsEqualTo("h 2");
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetString(0)).IsEqualTo("v1");
+        await Assert.That(reader["h 2"]).IsEqualTo("v2");
     }
 
-    [Fact]
-    public void WideLines_WithoutHeaders_EachLineHasItsOwnValues()
+    [Test]
+    public async Task WideLines_WithoutHeaders_EachLineHasItsOwnValues()
     {
         const int FieldCount = 40;
         var lines = Enumerable.Range(0, 3)
@@ -572,20 +578,20 @@ public class ParserV2RegressionTests
 
         for (var l = 0; l < lines.Length; l++)
         {
-            Assert.True(reader.Read());
-            Assert.Equal(FieldCount, reader.FieldCount);
+            await Assert.That(reader.Read()).IsTrue();
+            await Assert.That(reader.FieldCount).IsEqualTo(FieldCount);
             for (var f = 0; f < FieldCount; f++)
             {
-                Assert.Equal($"{l}-{f}", reader.GetString(f));
+                await Assert.That(reader.GetString(f)).IsEqualTo($"{l}-{f}");
             }
         }
-        Assert.False(reader.Read());
+        await Assert.That(reader.Read()).IsFalse();
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(ReaderBufferSize - 700)]
-    public void WideLines_WithEscapedQuotes_GrowLineBufferWithoutCorruptingEarlierFields(int prefixLength)
+    [Test]
+    [Arguments(0)]
+    [Arguments(ReaderBufferSize - 700)]
+    public async Task WideLines_WithEscapedQuotes_GrowLineBufferWithoutCorruptingEarlierFields(int prefixLength)
     {
         // Escaped quotes force every field into the line buffer; 30 fields of ~60 chars make it
         // grow several times mid-line, and the prefix moves the line across a reader refill.
@@ -601,12 +607,12 @@ public class ParserV2RegressionTests
 
         for (var l = 0; l < lines.Length; l++)
         {
-            Assert.True(reader.Read());
+            await Assert.That(reader.Read()).IsTrue();
             for (var f = 0; f < FieldCount; f++)
             {
-                Assert.Equal(Value(l, f), reader.GetString(f));
+                await Assert.That(reader.GetString(f)).IsEqualTo(Value(l, f));
             }
         }
-        Assert.False(reader.Read());
+        await Assert.That(reader.Read()).IsFalse();
     }
 }

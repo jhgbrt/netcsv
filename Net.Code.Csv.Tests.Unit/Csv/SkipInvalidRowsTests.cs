@@ -1,6 +1,7 @@
 using System.Data;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 using Net.Code.Csv.Impl;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
@@ -37,133 +38,133 @@ public class SkipInvalidRowsTests
 
     private static string Show(List<string[]> rows) => string.Join("|", rows.Select(r => string.Join(",", r)));
 
-    [Fact]
-    public void Presets_KeepThrow()
+    [Test]
+    public async Task Presets_KeepThrow()
     {
-        Assert.Equal(InvalidRowAction.Throw, CsvBehaviour.Default.InvalidRowAction);
-        Assert.Equal(InvalidRowAction.Throw, new CsvBehaviour().InvalidRowAction);
-        Assert.Equal(InvalidRowAction.Throw, CsvBehaviour.Strict().InvalidRowAction);
-        Assert.Equal(InvalidRowAction.Throw, CsvBehaviour.Forgiving().InvalidRowAction);
+        await Assert.That(CsvBehaviour.Default.InvalidRowAction).IsEqualTo(InvalidRowAction.Throw);
+        await Assert.That(new CsvBehaviour().InvalidRowAction).IsEqualTo(InvalidRowAction.Throw);
+        await Assert.That(CsvBehaviour.Strict().InvalidRowAction).IsEqualTo(InvalidRowAction.Throw);
+        await Assert.That(CsvBehaviour.Forgiving().InvalidRowAction).IsEqualTo(InvalidRowAction.Throw);
     }
 
-    [Fact]
-    public void InvalidRowAction_IsPartOfEquality()
+    [Test]
+    public async Task InvalidRowAction_IsPartOfEquality()
     {
-        Assert.NotEqual(CsvBehaviour.Default, Skip);
-        Assert.Equal(Skip, CsvBehaviour.Default with { InvalidRowAction = InvalidRowAction.Skip });
-        Assert.Equal(InvalidRowAction.Skip, (CsvBehaviour.Strict() with { InvalidRowAction = InvalidRowAction.Skip }).InvalidRowAction);
+        await Assert.That(Skip).IsNotEqualTo(CsvBehaviour.Default);
+        await Assert.That(CsvBehaviour.Default with { InvalidRowAction = InvalidRowAction.Skip }).IsEqualTo(Skip);
+        await Assert.That((CsvBehaviour.Strict() with { InvalidRowAction = InvalidRowAction.Skip }).InvalidRowAction).IsEqualTo(InvalidRowAction.Skip);
     }
 
-    [Fact]
-    public void MissingField_IsSkipped_AndReadingContinues()
+    [Test]
+    public async Task MissingField_IsSkipped_AndReadingContinues()
     {
         var report = new CsvReadReport();
         var rows = ReadAll(ReadCsv.FromString(WithHeader, "a,b\n1,2\n3\n4,5\n", report, behaviour: Skip));
 
-        Assert.Equal("1,2|4,5", Show(rows));
-        Assert.Equal(2, report.RowsRead);
-        Assert.Equal(1, report.RowsRejected);
-        var rejection = Assert.Single(report.Rejections);
-        Assert.Equal(CsvRejectionReason.MissingField, rejection.Reason);
-        Assert.Equal("b", rejection.ColumnName);
-        Assert.Equal([3L], rejection.Lines);
-        Assert.Equal("3", rejection.RawValue);
-        Assert.Null(rejection.Hint);
-        Assert.True(report.Completed);
+        await Assert.That(Show(rows)).IsEqualTo("1,2|4,5");
+        await Assert.That(report.RowsRead).IsEqualTo(2);
+        await Assert.That(report.RowsRejected).IsEqualTo(1);
+        var rejection = await Assert.That(report.Rejections).HasSingleItem();
+        await Assert.That(rejection.Reason).IsEqualTo(CsvRejectionReason.MissingField);
+        await Assert.That(rejection.ColumnName).IsEqualTo("b");
+        await Assert.That(rejection.Lines).IsEquivalentTo([3L], CollectionOrdering.Matching);
+        await Assert.That(rejection.RawValue).IsEqualTo("3");
+        await Assert.That(rejection.Hint).IsNull();
+        await Assert.That(report.Completed).IsTrue();
     }
 
-    [Fact]
-    public void MalformedQuote_IsSkipped_AndReadingContinues()
+    [Test]
+    public async Task MalformedQuote_IsSkipped_AndReadingContinues()
     {
         var report = new CsvReadReport();
         var rows = ReadAll(ReadCsv.FromString(WithHeader, "a,b\n\"x\"y,1\n2,3\n", report, behaviour: SkipStrictQuotes));
 
-        Assert.Equal("2,3", Show(rows));
-        var rejection = Assert.Single(report.Rejections);
-        Assert.Equal(CsvRejectionReason.MalformedQuote, rejection.Reason);
-        Assert.Equal("a", rejection.ColumnName);
-        Assert.Equal([2L], rejection.Lines);
-        Assert.Equal(1, report.RowsRejected);
+        await Assert.That(Show(rows)).IsEqualTo("2,3");
+        var rejection = await Assert.That(report.Rejections).HasSingleItem();
+        await Assert.That(rejection.Reason).IsEqualTo(CsvRejectionReason.MalformedQuote);
+        await Assert.That(rejection.ColumnName).IsEqualTo("a");
+        await Assert.That(rejection.Lines).IsEquivalentTo([2L], CollectionOrdering.Matching);
+        await Assert.That(report.RowsRejected).IsEqualTo(1);
     }
 
-    [Theory]
-    [InlineData("a,b\n1, \"x\"\n2,3\n")]   // whitespace before an opening quote
-    [InlineData("a,b\n\"x\" ,1\n2,3\n")]   // whitespace after a closing quote
-    public void StrictWhitespaceAroundQuotes_IsSkipped(string input)
+    [Test]
+    [Arguments("a,b\n1, \"x\"\n2,3\n")]   // whitespace before an opening quote
+    [Arguments("a,b\n\"x\" ,1\n2,3\n")]   // whitespace after a closing quote
+    public async Task StrictWhitespaceAroundQuotes_IsSkipped(string input)
     {
         var behaviour = CsvBehaviour.Strict() with { TrimmingOptions = ValueTrimmingOptions.All, InvalidRowAction = InvalidRowAction.Skip };
         var report = new CsvReadReport();
         var rows = ReadAll(ReadCsv.FromString(WithHeader, input, report, behaviour: behaviour));
 
-        Assert.Equal("2,3", Show(rows));
-        Assert.Equal(CsvRejectionReason.MalformedQuote, Assert.Single(report.Rejections).Reason);
+        await Assert.That(Show(rows)).IsEqualTo("2,3");
+        await Assert.That((await Assert.That(report.Rejections).HasSingleItem()).Reason).IsEqualTo(CsvRejectionReason.MalformedQuote);
     }
 
-    [Theory]
-    [InlineData("a,b\n1,2\n\"x\"y,3")]   // malformed, no line break at the end
-    [InlineData("a,b\n1,2\n3")]          // missing field, no line break at the end
-    public void BadLastLine_WithoutLineBreak_IsSkipped(string input)
+    [Test]
+    [Arguments("a,b\n1,2\n\"x\"y,3")]   // malformed, no line break at the end
+    [Arguments("a,b\n1,2\n3")]          // missing field, no line break at the end
+    public async Task BadLastLine_WithoutLineBreak_IsSkipped(string input)
     {
         var report = new CsvReadReport();
         var rows = ReadAll(ReadCsv.FromString(WithHeader, input, report, behaviour: SkipStrictQuotes));
 
-        Assert.Equal("1,2", Show(rows));
-        Assert.Equal(1, report.RowsRejected);
-        Assert.Equal([3L], Assert.Single(report.Rejections).Lines);
-        Assert.True(report.Completed);
+        await Assert.That(Show(rows)).IsEqualTo("1,2");
+        await Assert.That(report.RowsRejected).IsEqualTo(1);
+        await Assert.That((await Assert.That(report.Rejections).HasSingleItem()).Lines).IsEquivalentTo([3L], CollectionOrdering.Matching);
+        await Assert.That(report.Completed).IsTrue();
     }
 
-    [Fact]
-    public void MalformedQuote_RecoversAtTheNextLineBreak_EvenInsideAQuotedField()
+    [Test]
+    public async Task MalformedQuote_RecoversAtTheNextLineBreak_EvenInsideAQuotedField()
     {
         // As with AdvanceToNextLine, the parser resumes after the next line break, also one inside a quoted field
         // later on the bad line: the rest of that field is read as a line of its own.
         var rows = ReadAll(ReadCsv.FromString(NoHeader, "\"x\"y,\"multi\nline\"\n1,2\n", new CsvReadReport(), behaviour: SkipStrictQuotes));
-        Assert.Equal("line\"|1", Show(rows));
+        await Assert.That(Show(rows)).IsEqualTo("line\"|1");
     }
 
-    [Fact]
+    [Test]
     public void BadHeader_StillThrows()
     {
-        Assert.Throws<MalformedCsvException>(() =>
+        Assert.ThrowsExactly<MalformedCsvException>(() =>
             ReadAll(ReadCsv.FromString(WithHeader, "\"a\"x,b\n1,2\n", new CsvReadReport(), behaviour: SkipStrictQuotes)));
     }
 
-    [Fact]
-    public void WithoutHeader_BadFirstLine_IsSkipped()
+    [Test]
+    public async Task WithoutHeader_BadFirstLine_IsSkipped()
     {
         var report = new CsvReadReport();
         var rows = ReadAll(ReadCsv.FromString(NoHeader, "\"x\"y,1\n2,3\n4,5\n", report, behaviour: SkipStrictQuotes));
 
-        Assert.Equal("2,3|4,5", Show(rows));
-        var rejection = Assert.Single(report.Rejections);
-        Assert.Equal("Column0", rejection.ColumnName);
-        Assert.Equal([1L], rejection.Lines);
+        await Assert.That(Show(rows)).IsEqualTo("2,3|4,5");
+        var rejection = await Assert.That(report.Rejections).HasSingleItem();
+        await Assert.That(rejection.ColumnName).IsEqualTo("Column0");
+        await Assert.That(rejection.Lines).IsEquivalentTo([1L], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void WithoutReport_SkipsSilently()
+    [Test]
+    public async Task WithoutReport_SkipsSilently()
     {
         var rows = ReadAll(ReadCsv.FromString(WithHeader, "a,b\n1,2\n3\n4,5\n", behaviour: Skip));
-        Assert.Equal("1,2|4,5", Show(rows));
+        await Assert.That(Show(rows)).IsEqualTo("1,2|4,5");
 
         var typed = ReadCsv.FromString<Row>(WithHeader, OneBadValue, Skip).ToList();
-        Assert.Equal([1, 3], typed.Select(r => r.Id));
+        await Assert.That(typed.Select(r => r.Id)).IsEquivalentTo([1, 3], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void SkippedLine_IsNotReturnedAsAnEmptyLine_WhenEmptyLinesAreKept()
+    [Test]
+    public async Task SkippedLine_IsNotReturnedAsAnEmptyLine_WhenEmptyLinesAreKept()
     {
         var behaviour = Skip with { EmptyLineAction = EmptyLineAction.None, MissingFieldAction = MissingFieldAction.ParseError };
         var report = new CsvReadReport();
         var rows = ReadAll(ReadCsv.FromString(WithHeader, "a,b\n1,2\n3\n4,5", report, behaviour: behaviour));
 
-        Assert.Equal("1,2|4,5", Show(rows));
-        Assert.Equal(1, report.RowsRejected);
+        await Assert.That(Show(rows)).IsEqualTo("1,2|4,5");
+        await Assert.That(report.RowsRejected).IsEqualTo(1);
     }
 
-    [Fact]
-    public void SkippedLine_DoesNotStartAResultSet()
+    [Test]
+    public async Task SkippedLine_DoesNotStartAResultSet()
     {
         var behaviour = Skip with { EmptyLineAction = EmptyLineAction.NextResult };
         var report = new CsvReadReport();
@@ -171,66 +172,65 @@ public class SkipInvalidRowsTests
 
         var first = new List<string>();
         while (reader.Read()) first.Add(reader.GetString(0));
-        Assert.True(reader.NextResult());
+        await Assert.That(reader.NextResult()).IsTrue();
         var second = new List<string>();
         while (reader.Read()) second.Add(reader.GetString(0));
-        Assert.False(reader.NextResult());
+        await Assert.That(reader.NextResult()).IsFalse();
 
-        Assert.Equal(["1", "4"], first);
-        Assert.Equal(["7"], second);
+        await Assert.That(first).IsEquivalentTo(["1", "4"], CollectionOrdering.Matching);
+        await Assert.That(second).IsEquivalentTo(["7"], CollectionOrdering.Matching);
         // Line numbers count across result sets.
-        Assert.Equal([3L, 7L], report.Rejections.SelectMany(r => r.Lines));
-        Assert.Equal(["b", "d"], report.Rejections.Select(r => r.ColumnName));
-        Assert.True(report.Completed);
+        await Assert.That(report.Rejections.SelectMany(r => r.Lines)).IsEquivalentTo([3L, 7L], CollectionOrdering.Matching);
+        await Assert.That(report.Rejections.Select(r => r.ColumnName)).IsEquivalentTo(["b", "d"], CollectionOrdering.Matching);
+        await Assert.That(report.Completed).IsTrue();
     }
 
-    [Fact]
-    public void ParseAndConversionRejections_KeepTheirLineNumbers()
+    [Test]
+    public async Task ParseAndConversionRejections_KeepTheirLineNumbers()
     {
         var schema = new CsvSchemaBuilder().AddInt32("Id").AddInt32("Age").Schema;
         var report = new CsvReadReport();
         using var reader = ReadCsv.FromString(WithHeader, "Id,Age\n1\n2,abc\n#comment\n3,4\n", report, schema, Skip);
 
-        Assert.True(reader.Read());
-        Assert.Equal(3, reader.GetInt32(0));
-        Assert.False(reader.Read());
-        Assert.Equal([(CsvRejectionReason.MissingField, 2L), (CsvRejectionReason.Conversion, 3L)],
-            report.Rejections.Select(r => (r.Reason, r.Lines.Single())));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(3);
+        await Assert.That(reader.Read()).IsFalse();
+        await Assert.That(report.Rejections.Select(r => (r.Reason, r.Lines.Single()))).IsEquivalentTo([(CsvRejectionReason.MissingField, 2L), (CsvRejectionReason.Conversion, 3L)], CollectionOrdering.Matching);
     }
 
     // Typed reading
 
-    [Fact]
-    public void OneBadValue_IsSkipped()
+    [Test]
+    public async Task OneBadValue_IsSkipped()
     {
         var report = new CsvReadReport();
         var rows = ReadCsv.FromString<Row>(WithHeader, OneBadValue, report, Skip).ToList();
 
-        Assert.Equal([new Row(1, 42), new Row(3, 7)], rows);
-        Assert.Equal(2, report.RowsRead);
-        Assert.Equal(1, report.RowsRejected);
-        var rejection = Assert.Single(report.Rejections);
-        Assert.Equal(CsvRejectionReason.Conversion, rejection.Reason);
-        Assert.Equal("Age", rejection.ColumnName);
-        Assert.Equal("abc", rejection.RawValue);
-        Assert.Equal([3L], rejection.Lines);
+        await Assert.That(rows).IsEquivalentTo([new Row(1, 42), new Row(3, 7)], CollectionOrdering.Matching);
+        await Assert.That(report.RowsRead).IsEqualTo(2);
+        await Assert.That(report.RowsRejected).IsEqualTo(1);
+        var rejection = await Assert.That(report.Rejections).HasSingleItem();
+        await Assert.That(rejection.Reason).IsEqualTo(CsvRejectionReason.Conversion);
+        await Assert.That(rejection.ColumnName).IsEqualTo("Age");
+        await Assert.That(rejection.RawValue).IsEqualTo("abc");
+        await Assert.That(rejection.Lines).IsEquivalentTo([3L], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void OneBadValue_IsSkipped_FromFileAndStream()
+    [Test]
+    public async Task OneBadValue_IsSkipped_FromFileAndStream()
     {
         var path = Path.Combine(Path.GetTempPath(), $"netcsv-skip-{Guid.NewGuid():N}.csv");
         File.WriteAllText(path, OneBadValue);
         try
         {
             var fileReport = new CsvReadReport();
-            Assert.Equal([1, 3], ReadCsv.FromFile<Row>(WithHeader, path, fileReport, Skip).Select(r => r.Id));
-            Assert.Equal((2L, 1L, true), (fileReport.RowsRead, fileReport.RowsRejected, fileReport.Completed));
+            await Assert.That(ReadCsv.FromFile<Row>(WithHeader, path, fileReport, Skip).Select(r => r.Id)).IsEquivalentTo([1, 3], CollectionOrdering.Matching);
+            await Assert.That((fileReport.RowsRead, fileReport.RowsRejected, fileReport.Completed)).IsEqualTo((2L, 1L, true));
 
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(OneBadValue));
             var streamReport = new CsvReadReport();
-            Assert.Equal([1, 3], ReadCsv.FromStream<Row>(WithHeader, stream, streamReport, Skip).Select(r => r.Id));
-            Assert.Equal((2L, 1L, true), (streamReport.RowsRead, streamReport.RowsRejected, streamReport.Completed));
+            await Assert.That(ReadCsv.FromStream<Row>(WithHeader, stream, streamReport, Skip).Select(r => r.Id)).IsEquivalentTo([1, 3], CollectionOrdering.Matching);
+            await Assert.That((streamReport.RowsRead, streamReport.RowsRejected, streamReport.Completed)).IsEqualTo((2L, 1L, true));
         }
         finally
         {
@@ -238,30 +238,30 @@ public class SkipInvalidRowsTests
         }
     }
 
-    [Fact]
-    public void DefaultStillThrows()
+    [Test]
+    public async Task DefaultStillThrows()
     {
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Row>(WithHeader, OneBadValue).ToList());
-        Assert.Equal(3, e.LineNumber);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Row>(WithHeader, OneBadValue).ToList());
+        await Assert.That(e.LineNumber).IsEqualTo(3);
 
         var report = new CsvReadReport();
-        e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Row>(WithHeader, OneBadValue, report).ToList());
-        Assert.Equal(3, e.LineNumber);
-        Assert.Equal(1, report.RowsRead);
-        Assert.Equal(0, report.RowsRejected);
-        Assert.False(report.Completed);
+        e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Row>(WithHeader, OneBadValue, report).ToList());
+        await Assert.That(e.LineNumber).IsEqualTo(3);
+        await Assert.That(report.RowsRead).IsEqualTo(1);
+        await Assert.That(report.RowsRejected).IsEqualTo(0);
+        await Assert.That(report.Completed).IsFalse();
     }
 
-    [Fact]
-    public void DefaultStillThrows_ParseErrors()
+    [Test]
+    public async Task DefaultStillThrows_ParseErrors()
     {
-        var e = Assert.Throws<MissingFieldCsvException>(() => ReadAll(ReadCsv.FromString(WithHeader, "a,b\n1,2\n3\n4,5\n")));
-        Assert.Equal(3, e.LineNumber);
+        var e = Assert.ThrowsExactly<MissingFieldCsvException>(() => ReadAll(ReadCsv.FromString(WithHeader, "a,b\n1,2\n3\n4,5\n")));
+        await Assert.That(e.LineNumber).IsEqualTo(3);
 
         var report = new CsvReadReport();
-        Assert.Throws<MissingFieldCsvException>(() => ReadAll(ReadCsv.FromString(WithHeader, "a,b\n1,2\n3\n4,5\n", report)));
-        Assert.Equal(1, report.RowsRead);
-        Assert.False(report.Completed);
+        Assert.ThrowsExactly<MissingFieldCsvException>(() => ReadAll(ReadCsv.FromString(WithHeader, "a,b\n1,2\n3\n4,5\n", report)));
+        await Assert.That(report.RowsRead).IsEqualTo(1);
+        await Assert.That(report.Completed).IsFalse();
     }
 
     // A value out of range for its type (OverflowException) is a conversion error like any other
@@ -271,45 +271,45 @@ public class SkipInvalidRowsTests
 
     private record OverflowRow(int A, string B);
 
-    private static void AssertOverflowRejected(CsvReadReport report)
+    private static async Task AssertOverflowRejected(CsvReadReport report)
     {
-        Assert.Equal(2, report.RowsRead);
-        Assert.Equal(1, report.RowsRejected);
-        Assert.True(report.Completed);
-        var rejection = Assert.Single(report.Rejections);
-        Assert.Equal(CsvRejectionReason.Conversion, rejection.Reason);
-        Assert.Equal("A", rejection.ColumnName);
-        Assert.Equal([3L], rejection.Lines);
-        Assert.Equal("99999999999", rejection.RawValue);
+        await Assert.That(report.RowsRead).IsEqualTo(2);
+        await Assert.That(report.RowsRejected).IsEqualTo(1);
+        await Assert.That(report.Completed).IsTrue();
+        var rejection = await Assert.That(report.Rejections).HasSingleItem();
+        await Assert.That(rejection.Reason).IsEqualTo(CsvRejectionReason.Conversion);
+        await Assert.That(rejection.ColumnName).IsEqualTo("A");
+        await Assert.That(rejection.Lines).IsEquivalentTo([3L], CollectionOrdering.Matching);
+        await Assert.That(rejection.RawValue).IsEqualTo("99999999999");
     }
 
-    [Fact]
-    public void Overflow_IsSkipped_TypedReading()
+    [Test]
+    public async Task Overflow_IsSkipped_TypedReading()
     {
         var report = new CsvReadReport();
         var rows = ReadCsv.FromString<OverflowRow>(Semicolon, OutOfRange, report, Skip).ToList();
 
-        Assert.Equal([new OverflowRow(1, "x"), new OverflowRow(3, "z")], rows);
-        AssertOverflowRejected(report);
+        await Assert.That(rows).IsEquivalentTo([new OverflowRow(1, "x"), new OverflowRow(3, "z")], CollectionOrdering.Matching);
+        await AssertOverflowRejected(report);
     }
 
-    [Fact]
-    public void Overflow_StillThrowsByDefault_WithLineAndColumn()
+    [Test]
+    public async Task Overflow_StillThrowsByDefault_WithLineAndColumn()
     {
         var rows = ReadCsv.FromString<OverflowRow>(Semicolon, OutOfRange);
         using var enumerator = rows.GetEnumerator();
-        Assert.True(enumerator.MoveNext());
+        await Assert.That(enumerator.MoveNext()).IsTrue();
 
-        var e = Assert.Throws<CsvConversionException>(() => enumerator.MoveNext());
-        Assert.IsType<OverflowException>(e.InnerException);
-        Assert.Equal(3, e.LineNumber);
-        Assert.Equal("A", e.ColumnName);
-        Assert.Equal("99999999999", e.RawValue);
-        Assert.Equal(typeof(int), e.TargetType);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => enumerator.MoveNext());
+        await Assert.That(e.InnerException).IsTypeOf<OverflowException>();
+        await Assert.That(e.LineNumber).IsEqualTo(3);
+        await Assert.That(e.ColumnName).IsEqualTo("A");
+        await Assert.That(e.RawValue).IsEqualTo("99999999999");
+        await Assert.That(e.TargetType).IsEqualTo(typeof(int));
     }
 
-    [Fact]
-    public void Overflow_IsSkipped_DataReaderWithSchema()
+    [Test]
+    public async Task Overflow_IsSkipped_DataReaderWithSchema()
     {
         var report = new CsvReadReport();
         var rows = new List<(int, string)>();
@@ -321,47 +321,47 @@ public class SkipInvalidRowsTests
             }
         }
 
-        Assert.Equal([(1, "x"), (3, "z")], rows);
-        AssertOverflowRejected(report);
+        await Assert.That(rows).IsEquivalentTo([(1, "x"), (3, "z")], CollectionOrdering.Matching);
+        await AssertOverflowRejected(report);
     }
 
-    [Fact]
-    public void Overflow_IsSkipped_DataReaderWithoutSchema_AsEnumerable()
+    [Test]
+    public async Task Overflow_IsSkipped_DataReaderWithoutSchema_AsEnumerable()
     {
         var report = new CsvReadReport();
         using var reader = ReadCsv.FromString(Semicolon, OutOfRange, report, behaviour: Skip);
 
-        Assert.Equal([1, 3], reader.AsEnumerable<OverflowRow>().Select(r => r.A));
-        Assert.Equal(1, report.RowsRejected);
-        var rejection = Assert.Single(report.Rejections);
-        Assert.Equal((CsvRejectionReason.Conversion, "A", "99999999999"), (rejection.Reason, rejection.ColumnName, rejection.RawValue));
-        Assert.Equal([3L], rejection.Lines);
+        await Assert.That(reader.AsEnumerable<OverflowRow>().Select(r => r.A)).IsEquivalentTo([1, 3], CollectionOrdering.Matching);
+        await Assert.That(report.RowsRejected).IsEqualTo(1);
+        var rejection = await Assert.That(report.Rejections).HasSingleItem();
+        await Assert.That((rejection.Reason, rejection.ColumnName, rejection.RawValue)).IsEqualTo((CsvRejectionReason.Conversion, "A", "99999999999"));
+        await Assert.That(rejection.Lines).IsEquivalentTo([3L], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Overflow_IsSkipped_DataReaderWithSchema_AsEnumerable()
+    [Test]
+    public async Task Overflow_IsSkipped_DataReaderWithSchema_AsEnumerable()
     {
         var report = new CsvReadReport();
         using var reader = ReadCsv.FromString(Semicolon, OutOfRange, report, Schema.From<OverflowRow>(), Skip);
 
-        Assert.Equal([1, 3], reader.AsEnumerable<OverflowRow>().Select(r => r.A));
-        AssertOverflowRejected(report);
+        await Assert.That(reader.AsEnumerable<OverflowRow>().Select(r => r.A)).IsEquivalentTo([1, 3], CollectionOrdering.Matching);
+        await AssertOverflowRejected(report);
     }
 
-    [Fact]
-    public void Overflow_IsSkipped_DataReaderWithSchema_AsEnumerableOfType()
+    [Test]
+    public async Task Overflow_IsSkipped_DataReaderWithSchema_AsEnumerableOfType()
     {
         var report = new CsvReadReport();
         using var reader = ReadCsv.FromString(Semicolon, OutOfRange, report, Schema.From<OverflowRow>(), Skip);
 
-        Assert.Equal([1, 3], reader.AsEnumerable(typeof(OverflowRow)).Cast<OverflowRow>().Select(r => r.A));
-        AssertOverflowRejected(report);
+        await Assert.That(reader.AsEnumerable(typeof(OverflowRow)).Cast<OverflowRow>().Select(r => r.A)).IsEquivalentTo([1, 3], CollectionOrdering.Matching);
+        await AssertOverflowRejected(report);
     }
 
     // Data reader
 
-    [Fact]
-    public void DataReaderWithSchema_SkipsRowWithBadValue_InRead()
+    [Test]
+    public async Task DataReaderWithSchema_SkipsRowWithBadValue_InRead()
     {
         var report = new CsvReadReport();
         using var reader = ReadCsv.FromString(WithHeader, OneBadValue, report, Schema.From<Row>(), Skip);
@@ -370,16 +370,16 @@ public class SkipInvalidRowsTests
         while (reader.Read())
         {
             ids.Add(reader.GetInt32(0));
-            Assert.IsType<int>(reader.GetValue(1));
+            await Assert.That(reader.GetValue(1)).IsTypeOf<int>();
         }
 
-        Assert.Equal([1, 3], ids);
-        Assert.Equal((2L, 1L), (report.RowsRead, report.RowsRejected));
-        Assert.Equal("abc", Assert.Single(report.Rejections).RawValue);
+        await Assert.That(ids).IsEquivalentTo([1, 3], CollectionOrdering.Matching);
+        await Assert.That((report.RowsRead, report.RowsRejected)).IsEqualTo((2L, 1L));
+        await Assert.That((await Assert.That(report.Rejections).HasSingleItem()).RawValue).IsEqualTo("abc");
     }
 
-    [Fact]
-    public void DataReaderWithSchema_DefaultStillThrowsInTheGetter()
+    [Test]
+    public async Task DataReaderWithSchema_DefaultStillThrowsInTheGetter()
     {
         // Without Skip, Read() does not convert: the getter throws, as before, with or without a report.
         foreach (var report in new[] { null, new CsvReadReport() })
@@ -387,75 +387,75 @@ public class SkipInvalidRowsTests
             using var reader = report is null
                 ? ReadCsv.FromString(WithHeader, OneBadValue, Schema.From<Row>())
                 : ReadCsv.FromString(WithHeader, OneBadValue, report, Schema.From<Row>());
-            Assert.True(reader.Read());
-            Assert.True(reader.Read());
-            Assert.Equal(2, reader.GetInt32(0));
-            Assert.Throws<CsvConversionException>(() => reader.GetInt32(1));
-            Assert.True(reader.Read());
-            Assert.False(reader.Read());
+            await Assert.That(reader.Read()).IsTrue();
+            await Assert.That(reader.Read()).IsTrue();
+            await Assert.That(reader.GetInt32(0)).IsEqualTo(2);
+            Assert.ThrowsExactly<CsvConversionException>(() => reader.GetInt32(1));
+            await Assert.That(reader.Read()).IsTrue();
+            await Assert.That(reader.Read()).IsFalse();
         }
     }
 
-    [Fact]
-    public void DataReaderWithoutSchema_AsEnumerable_SkipsAndCountsOnce()
+    [Test]
+    public async Task DataReaderWithoutSchema_AsEnumerable_SkipsAndCountsOnce()
     {
         var report = new CsvReadReport();
         using var reader = ReadCsv.FromString(WithHeader, OneBadValue, report, behaviour: Skip);
 
         var rows = reader.AsEnumerable<Row>().ToList();
 
-        Assert.Equal([1, 3], rows.Select(r => r.Id));
-        Assert.Equal(2, report.RowsRead);
-        Assert.Equal(1, report.RowsRejected);
-        Assert.Equal(3, report.RowsRead + report.RowsRejected);
+        await Assert.That(rows.Select(r => r.Id)).IsEquivalentTo([1, 3], CollectionOrdering.Matching);
+        await Assert.That(report.RowsRead).IsEqualTo(2);
+        await Assert.That(report.RowsRejected).IsEqualTo(1);
+        await Assert.That(report.RowsRead + report.RowsRejected).IsEqualTo(3);
         // Without a schema the reader keeps text statistics; the rejected row is not counted in them.
-        Assert.Equal(2, report.Columns.Single(c => c.Name == "Age").NonEmpty);
+        await Assert.That(report.Columns.Single(c => c.Name == "Age").NonEmpty).IsEqualTo(2);
     }
 
-    [Fact]
-    public void DataReaderWithSchema_AsEnumerable_Skips()
+    [Test]
+    public async Task DataReaderWithSchema_AsEnumerable_Skips()
     {
         var report = new CsvReadReport();
         using var reader = ReadCsv.FromString(WithHeader, OneBadValue, report, Schema.From<Row>(), Skip);
 
-        Assert.Equal([1, 3], reader.AsEnumerable<Row>().Select(r => r.Id));
-        Assert.Equal((2L, 1L, true), (report.RowsRead, report.RowsRejected, report.Completed));
+        await Assert.That(reader.AsEnumerable<Row>().Select(r => r.Id)).IsEquivalentTo([1, 3], CollectionOrdering.Matching);
+        await Assert.That((report.RowsRead, report.RowsRejected, report.Completed)).IsEqualTo((2L, 1L, true));
     }
 
-    [Fact]
-    public void DataReaderWithSchema_AsEnumerableOfType_Skips()
+    [Test]
+    public async Task DataReaderWithSchema_AsEnumerableOfType_Skips()
     {
         var report = new CsvReadReport();
         using var reader = ReadCsv.FromString(WithHeader, OneBadValue, report, Schema.From<Row>(), Skip);
 
         var rows = reader.AsEnumerable(typeof(Row)).Cast<Row>().ToList();
 
-        Assert.Equal([1, 3], rows.Select(r => r.Id));
-        Assert.Equal((2L, 1L, true), (report.RowsRead, report.RowsRejected, report.Completed));
+        await Assert.That(rows.Select(r => r.Id)).IsEquivalentTo([1, 3], CollectionOrdering.Matching);
+        await Assert.That((report.RowsRead, report.RowsRejected, report.Completed)).IsEqualTo((2L, 1L, true));
     }
 
-    [Fact]
-    public void DataReaderWithoutSchema_Skip_CannotCatchConversionErrors_TheGetterThrows()
+    [Test]
+    public async Task DataReaderWithoutSchema_Skip_CannotCatchConversionErrors_TheGetterThrows()
     {
         // Without a schema the reader does not know the types, so Read() cannot reject the row.
         using var reader = ReadCsv.FromString(WithHeader, OneBadValue, new CsvReadReport(), behaviour: Skip);
-        Assert.True(reader.Read());
-        Assert.True(reader.Read());
-        Assert.Equal("abc", reader.GetString(1));
-        Assert.Throws<CsvConversionException>(() => reader.GetInt32(1));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetString(1)).IsEqualTo("abc");
+        Assert.ThrowsExactly<CsvConversionException>(() => reader.GetInt32(1));
     }
 
-    [Fact]
+    [Test]
     public void DataReaderWithoutSchema_AsEnumerable_WithoutSkip_Throws()
     {
         using var reader = ReadCsv.FromString(WithHeader, OneBadValue, new CsvReadReport());
-        Assert.Throws<CsvConversionException>(() => reader.AsEnumerable<Row>().ToList());
+        Assert.ThrowsExactly<CsvConversionException>(() => reader.AsEnumerable<Row>().ToList());
     }
 
-    [Fact]
-    public void LegacyOverload_AcceptsSkipBehaviour()
+    [Test]
+    public async Task LegacyOverload_AcceptsSkipBehaviour()
     {
         var rows = ReadCsv.FromString<Row>(OneBadValue, hasHeaders: true, behaviour: Skip).ToList();
-        Assert.Equal([1, 3], rows.Select(r => r.Id));
+        await Assert.That(rows.Select(r => r.Id)).IsEquivalentTo([1, 3], CollectionOrdering.Matching);
     }
 }

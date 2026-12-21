@@ -1,4 +1,5 @@
 using System.Data;
+using System.Threading.Tasks;
 using Net.Code.Csv.Impl;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
@@ -18,190 +19,188 @@ public class NumberConversionTests
     private static Converter ConverterFor(string culture)
         => new(culture.Length == 0 ? Invariant : CultureInfo.GetCultureInfo(culture));
 
-    private static void AssertAllRead(string culture, string value, decimal expected)
+    private static async Task AssertAllRead(string culture, string value, decimal expected)
     {
         var converter = ConverterFor(culture);
-        Assert.Equal(expected, converter.ToDecimal(value.AsSpan()));
-        Assert.Equal((double)expected, converter.ToDouble(value.AsSpan()));
-        Assert.Equal((float)expected, converter.ToSingle(value.AsSpan()));
+        await Assert.That(converter.ToDecimal(value.AsSpan())).IsEqualTo(expected);
+        await Assert.That(converter.ToDouble(value.AsSpan())).IsEqualTo((double)expected);
+        await Assert.That(converter.ToSingle(value.AsSpan())).IsEqualTo((float)expected);
     }
 
     private static void AssertAllRejected(string culture, string value)
     {
         var converter = ConverterFor(culture);
-        Assert.Throws<FormatException>(() => converter.ToDecimal(value.AsSpan()));
-        Assert.Throws<FormatException>(() => converter.ToDouble(value.AsSpan()));
-        Assert.Throws<FormatException>(() => converter.ToSingle(value.AsSpan()));
+        Assert.ThrowsExactly<FormatException>(() => converter.ToDecimal(value.AsSpan()));
+        Assert.ThrowsExactly<FormatException>(() => converter.ToDouble(value.AsSpan()));
+        Assert.ThrowsExactly<FormatException>(() => converter.ToSingle(value.AsSpan()));
     }
 
     // Spec scenarios
 
-    [Fact]
-    public void CommaDecimalWithInvariantCulture_ThrowsWithDecimalCommaHint()
+    [Test]
+    public async Task CommaDecimalWithInvariantCulture_ThrowsWithDecimalCommaHint()
     {
-        var e = Assert.Throws<CsvConversionException>(() =>
+        var e = Assert.ThrowsExactly<CsvConversionException>(() =>
             ReadCsv.FromString<Row>("Name;Amount\nJan;12,5\n", delimiter: ';', hasHeaders: true, cultureInfo: Invariant).ToList());
 
-        Assert.Equal("12,5", e.RawValue);
-        Assert.Equal(typeof(decimal), e.TargetType);
-        Assert.Equal(
-            "The value looks like it uses ',' as decimal separator, but the invariant culture uses '.'; "
-            + "read it with a culture that uses ',', such as cultureInfo: new CultureInfo(\"nl-BE\").",
-            e.Hint);
+        await Assert.That(e.RawValue).IsEqualTo("12,5");
+        await Assert.That(e.TargetType).IsEqualTo(typeof(decimal));
+        await Assert.That(e.Hint).IsEqualTo("The value looks like it uses ',' as decimal separator, but the invariant culture uses '.'; "
+            + "read it with a culture that uses ',', such as cultureInfo: new CultureInfo(\"nl-BE\").");
     }
 
-    [Fact]
-    public void CorrectGrouping_StillReads()
+    [Test]
+    public async Task CorrectGrouping_StillReads()
     {
         var rows = ReadCsv.FromString<Row>("Name,Amount\nJan,\"1,234,567.5\"\n", hasHeaders: true, cultureInfo: Invariant).ToList();
-        Assert.Equal(1234567.5m, Assert.Single(rows).Amount);
+        await Assert.That((await Assert.That(rows).HasSingleItem()).Amount).IsEqualTo(1234567.5m);
     }
 
-    [Fact]
-    public void ValueWithoutSeparators_Reads()
-        => Assert.Equal(1234.5, ConverterFor("").ToDouble("1234.5".AsSpan()));
+    [Test]
+    public async Task ValueWithoutSeparators_Reads()
+        => await Assert.That(ConverterFor("").ToDouble("1234.5".AsSpan())).IsEqualTo(1234.5);
 
-    [Fact]
-    public void GroupingInAnotherCulture_Reads()
-        => Assert.Equal(1234.5m, ConverterFor("nl-BE").ToDecimal("1.234,5".AsSpan()));
+    [Test]
+    public async Task GroupingInAnotherCulture_Reads()
+        => await Assert.That(ConverterFor("nl-BE").ToDecimal("1.234,5".AsSpan())).IsEqualTo(1234.5m);
 
     // Valid shapes
 
-    [Theory]
-    [InlineData("", "1,234", 1234)]
-    [InlineData("", "1,234.5", 1234.5)]
-    [InlineData("", "12,345,678", 12345678)]
-    [InlineData("", "-1,234.5", -1234.5)]
-    [InlineData("", "+1,234", 1234)]
-    [InlineData("", " 1,234 ", 1234)]
-    [InlineData("", "1234", 1234)]
-    [InlineData("", "0.5", 0.5)]
-    [InlineData("", ".5", 0.5)]
-    [InlineData("hi-IN", "1,00,000", 100000)]
-    [InlineData("hi-IN", "12,34,567.5", 1234567.5)]
-    [InlineData("hi-IN", "1,234", 1234)]
-    [InlineData("hi-IN", "-10,00,000", -1000000)]
-    [InlineData("nl-BE", "-1.234.567,5", -1234567.5)]
-    [InlineData("nl-BE", "12,5", 12.5)]
-    public void WellFormed_Reads(string culture, string value, double expected)
+    [Test]
+    [Arguments("", "1,234", 1234)]
+    [Arguments("", "1,234.5", 1234.5)]
+    [Arguments("", "12,345,678", 12345678)]
+    [Arguments("", "-1,234.5", -1234.5)]
+    [Arguments("", "+1,234", 1234)]
+    [Arguments("", " 1,234 ", 1234)]
+    [Arguments("", "1234", 1234)]
+    [Arguments("", "0.5", 0.5)]
+    [Arguments("", ".5", 0.5)]
+    [Arguments("hi-IN", "1,00,000", 100000)]
+    [Arguments("hi-IN", "12,34,567.5", 1234567.5)]
+    [Arguments("hi-IN", "1,234", 1234)]
+    [Arguments("hi-IN", "-10,00,000", -1000000)]
+    [Arguments("nl-BE", "-1.234.567,5", -1234567.5)]
+    [Arguments("nl-BE", "12,5", 12.5)]
+    public Task WellFormed_Reads(string culture, string value, double expected)
         => AssertAllRead(culture, value, (decimal)expected);
 
     // Misplaced separators
 
-    [Theory]
-    [InlineData("", "12,5")]
-    [InlineData("", "1,5")]
-    [InlineData("", "1,2345")]
-    [InlineData("", "1,23,4")]
-    [InlineData("", "12,34,567")]
-    [InlineData("", "1234,567")]
-    [InlineData("", "0,125")]          // a decimal comma, not 125
-    [InlineData("", "-0,125")]
-    [InlineData("", "-12,5")]
-    [InlineData("", "1,234,")]         // trailing separator
-    [InlineData("", "1,,234")]         // two separators
-    [InlineData("", ",")]              // only a group separator
-    [InlineData("", ",123")]           // leading separator (already rejected by Parse)
-    [InlineData("", "1,234.5,6")]      // separator after the decimal point (already rejected by Parse)
-    [InlineData("", "1.234,5")]        // same
-    [InlineData("hi-IN", "100,000")]   // western grouping: hi-IN groups 3 then 2
-    [InlineData("hi-IN", "1,000,000")]
-    [InlineData("hi-IN", "1,0,000")]
-    [InlineData("nl-BE", "1.5")]
-    [InlineData("nl-BE", "1.23.456,5")]
+    [Test]
+    [Arguments("", "12,5")]
+    [Arguments("", "1,5")]
+    [Arguments("", "1,2345")]
+    [Arguments("", "1,23,4")]
+    [Arguments("", "12,34,567")]
+    [Arguments("", "1234,567")]
+    [Arguments("", "0,125")]          // a decimal comma, not 125
+    [Arguments("", "-0,125")]
+    [Arguments("", "-12,5")]
+    [Arguments("", "1,234,")]         // trailing separator
+    [Arguments("", "1,,234")]         // two separators
+    [Arguments("", ",")]              // only a group separator
+    [Arguments("", ",123")]           // leading separator (already rejected by Parse)
+    [Arguments("", "1,234.5,6")]      // separator after the decimal point (already rejected by Parse)
+    [Arguments("", "1.234,5")]        // same
+    [Arguments("hi-IN", "100,000")]   // western grouping: hi-IN groups 3 then 2
+    [Arguments("hi-IN", "1,000,000")]
+    [Arguments("hi-IN", "1,0,000")]
+    [Arguments("nl-BE", "1.5")]
+    [Arguments("nl-BE", "1.23.456,5")]
     public void Misplaced_IsRejected(string culture, string value)
         => AssertAllRejected(culture, value);
 
-    [Theory]
-    [InlineData("1,234e5", 123400000)]
-    [InlineData("1,234.5E-1", 123.45)]
-    [InlineData("-1,234e2", -123400)]
-    public void Exponent_WithCorrectGrouping_ReadsAsDouble(string value, double expected)
+    [Test]
+    [Arguments("1,234e5", 123400000)]
+    [Arguments("1,234.5E-1", 123.45)]
+    [Arguments("-1,234e2", -123400)]
+    public async Task Exponent_WithCorrectGrouping_ReadsAsDouble(string value, double expected)
     {
-        Assert.Equal(expected, ConverterFor("").ToDouble(value.AsSpan()));
-        Assert.Equal((float)expected, ConverterFor("").ToSingle(value.AsSpan()));
+        await Assert.That(ConverterFor("").ToDouble(value.AsSpan())).IsEqualTo(expected);
+        await Assert.That(ConverterFor("").ToSingle(value.AsSpan())).IsEqualTo((float)expected);
     }
 
-    [Theory]
-    [InlineData("12,5e3")]
-    [InlineData("1,23e3")]
+    [Test]
+    [Arguments("12,5e3")]
+    [Arguments("1,23e3")]
     public void Exponent_WithMisplacedSeparator_IsRejected(string value)
     {
-        Assert.Throws<FormatException>(() => ConverterFor("").ToDouble(value.AsSpan()));
-        Assert.Throws<FormatException>(() => ConverterFor("").ToSingle(value.AsSpan()));
+        Assert.ThrowsExactly<FormatException>(() => ConverterFor("").ToDouble(value.AsSpan()));
+        Assert.ThrowsExactly<FormatException>(() => ConverterFor("").ToSingle(value.AsSpan()));
     }
 
-    [Fact]
-    public void TrailingSign_WithCorrectGrouping_ReadsAsDecimal()
-        => Assert.Equal(-1234m, ConverterFor("").ToDecimal("1,234-".AsSpan()));
+    [Test]
+    public async Task TrailingSign_WithCorrectGrouping_ReadsAsDecimal()
+        => await Assert.That(ConverterFor("").ToDecimal("1,234-".AsSpan())).IsEqualTo(-1234m);
 
-    [Fact]
+    [Test]
     public void CurrencyAndPercent_AreStillNotAccepted()
     {
         // The number styles do not allow a currency symbol or percent sign; the group check does not change that.
-        Assert.Throws<FormatException>(() => ConverterFor("").ToDecimal("\u00A41,234".AsSpan()));
-        Assert.Throws<FormatException>(() => ConverterFor("").ToDouble("1,234%".AsSpan()));
+        Assert.ThrowsExactly<FormatException>(() => ConverterFor("").ToDecimal("\u00A41,234".AsSpan()));
+        Assert.ThrowsExactly<FormatException>(() => ConverterFor("").ToDouble("1,234%".AsSpan()));
     }
 
-    [Fact]
-    public void NoBreakSpaceSeparator_GroupsAreChecked_AndSpacesTooAsNetAcceptsThem()
+    [Test]
+    public async Task NoBreakSpaceSeparator_GroupsAreChecked_AndSpacesTooAsNetAcceptsThem()
     {
         var culture = (CultureInfo)CultureInfo.GetCultureInfo("fr-FR").Clone();
         culture.NumberFormat.NumberGroupSeparator = "\u00A0";
         var converter = new Converter(culture);
 
-        Assert.Equal(1234567.5m, converter.ToDecimal("1\u00A0234\u00A0567,5".AsSpan()));
-        Assert.Equal(1234.5m, converter.ToDecimal("1 234,5".AsSpan()));
-        Assert.Equal(1234.5m, converter.ToDecimal(" 1234,5 ".AsSpan()));
-        Assert.Throws<FormatException>(() => converter.ToDecimal("12 5".AsSpan()));
-        Assert.Throws<FormatException>(() => converter.ToDecimal("12\u00A05".AsSpan()));
-        Assert.Throws<FormatException>(() => converter.ToDecimal("1234\u00A0".AsSpan()));
+        await Assert.That(converter.ToDecimal("1\u00A0234\u00A0567,5".AsSpan())).IsEqualTo(1234567.5m);
+        await Assert.That(converter.ToDecimal("1 234,5".AsSpan())).IsEqualTo(1234.5m);
+        await Assert.That(converter.ToDecimal(" 1234,5 ".AsSpan())).IsEqualTo(1234.5m);
+        Assert.ThrowsExactly<FormatException>(() => converter.ToDecimal("12 5".AsSpan()));
+        Assert.ThrowsExactly<FormatException>(() => converter.ToDecimal("12\u00A05".AsSpan()));
+        Assert.ThrowsExactly<FormatException>(() => converter.ToDecimal("1234\u00A0".AsSpan()));
     }
 
-    [Fact]
-    public void MultiCharacterSeparator_GroupsAreChecked()
+    [Test]
+    public async Task MultiCharacterSeparator_GroupsAreChecked()
     {
         var culture = (CultureInfo)Invariant.Clone();
         culture.NumberFormat.NumberGroupSeparator = "''";
         var converter = new Converter(culture);
 
-        Assert.Equal(1234567m, converter.ToDecimal("1''234''567".AsSpan()));
-        Assert.Throws<FormatException>(() => converter.ToDecimal("12''5".AsSpan()));
+        await Assert.That(converter.ToDecimal("1''234''567".AsSpan())).IsEqualTo(1234567m);
+        Assert.ThrowsExactly<FormatException>(() => converter.ToDecimal("12''5".AsSpan()));
     }
 
-    [Fact]
-    public void CultureWithoutGrouping_RejectsAnyGroupSeparator()
+    [Test]
+    public async Task CultureWithoutGrouping_RejectsAnyGroupSeparator()
     {
         var culture = (CultureInfo)Invariant.Clone();
         culture.NumberFormat.NumberGroupSizes = [0];
         var converter = new Converter(culture);
 
-        Assert.Equal(1234567m, converter.ToDecimal("1234567".AsSpan()));
-        Assert.Throws<FormatException>(() => converter.ToDecimal("1,234,567".AsSpan()));
+        await Assert.That(converter.ToDecimal("1234567".AsSpan())).IsEqualTo(1234567m);
+        Assert.ThrowsExactly<FormatException>(() => converter.ToDecimal("1,234,567".AsSpan()));
     }
 
-    [Fact]
-    public void FinalZeroGroupSize_LeavesTheRestUngrouped()
+    [Test]
+    public async Task FinalZeroGroupSize_LeavesTheRestUngrouped()
     {
         var culture = (CultureInfo)Invariant.Clone();
         culture.NumberFormat.NumberGroupSizes = [3, 0];
         var converter = new Converter(culture);
 
-        Assert.Equal(1234567m, converter.ToDecimal("1234,567".AsSpan()));
-        Assert.Throws<FormatException>(() => converter.ToDecimal("1,234,567".AsSpan()));
+        await Assert.That(converter.ToDecimal("1234,567".AsSpan())).IsEqualTo(1234567m);
+        Assert.ThrowsExactly<FormatException>(() => converter.ToDecimal("1,234,567".AsSpan()));
     }
 
-    [Fact]
-    public void Rejection_MessageNamesSeparatorAndSizes()
+    [Test]
+    public async Task Rejection_MessageNamesSeparatorAndSizes()
     {
-        var e = Assert.Throws<FormatException>(() => ConverterFor("hi-IN").ToDecimal("100,000".AsSpan()));
-        Assert.Equal("The group separator ',' is not between groups of digits; the culture's numbers use groups of 3, then 2 digits.", e.Message);
+        var e = Assert.ThrowsExactly<FormatException>(() => ConverterFor("hi-IN").ToDecimal("100,000".AsSpan()));
+        await Assert.That(e.Message).IsEqualTo("The group separator ',' is not between groups of digits; the culture's numbers use groups of 3, then 2 digits.");
     }
 
     // Typed reading
 
-    [Fact]
-    public void TypedReading_AllNumericKinds_RejectDecimalComma()
+    [Test]
+    public async Task TypedReading_AllNumericKinds_RejectDecimalComma()
     {
         foreach (var (line, column) in new[]
         {
@@ -212,16 +211,16 @@ public class NumberConversionTests
             ("1;1;1;;12,5", "MaybeRatio"),
         })
         {
-            var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Measures>(
+            var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Measures>(
                 "Amount;Ratio;Weight;MaybeAmount;MaybeRatio\n" + line + "\n", delimiter: ';', hasHeaders: true).ToList());
-            Assert.Equal(column, e.ColumnName);
-            Assert.Equal("12,5", e.RawValue);
-            Assert.Contains("decimal separator", e.Hint);
+            await Assert.That(e.ColumnName).IsEqualTo(column);
+            await Assert.That(e.RawValue).IsEqualTo("12,5");
+            await Assert.That(e.Hint).Contains("decimal separator");
         }
     }
 
-    [Fact]
-    public void TypedReading_WithSkip_RejectsAndReportsDecimalComma()
+    [Test]
+    public async Task TypedReading_WithSkip_RejectsAndReportsDecimalComma()
     {
         var report = new CsvReadReport();
         var rows = ReadCsv.FromString<Row>(
@@ -230,22 +229,22 @@ public class NumberConversionTests
             report,
             CsvBehaviour.Default with { InvalidRowAction = InvalidRowAction.Skip }).ToList();
 
-        Assert.Equal(1234.5m, Assert.Single(rows).Amount);
-        var rejection = Assert.Single(report.Rejections);
-        Assert.Equal(CsvRejectionReason.Conversion, rejection.Reason);
-        Assert.Equal("Amount", rejection.ColumnName);
-        Assert.Contains("decimal separator", rejection.Hint);
+        await Assert.That((await Assert.That(rows).HasSingleItem()).Amount).IsEqualTo(1234.5m);
+        var rejection = await Assert.That(report.Rejections).HasSingleItem();
+        await Assert.That(rejection.Reason).IsEqualTo(CsvRejectionReason.Conversion);
+        await Assert.That(rejection.ColumnName).IsEqualTo("Amount");
+        await Assert.That(rejection.Hint).Contains("decimal separator");
     }
 
     // Schema columns through the data reader
 
-    [Fact]
-    public void DataReaderWithSchema_GettersRejectDecimalComma()
+    [Test]
+    public async Task DataReaderWithSchema_GettersRejectDecimalComma()
     {
         var schema = new CsvSchemaBuilder().AddDecimal("D").AddDouble("X").AddSingle("F").Schema;
 
         using var reader = ReadCsv.FromString("D;X;F\n12,5;12,5;12,5\n", delimiter: ';', hasHeaders: true, schema: schema);
-        Assert.True(reader.Read());
+        await Assert.That(reader.Read()).IsTrue();
         foreach (var get in new Func<object>[]
         {
             () => reader.GetDecimal(0),
@@ -256,33 +255,33 @@ public class NumberConversionTests
             () => reader.GetValue(2),
         })
         {
-            var e = Assert.Throws<CsvConversionException>(get);
-            Assert.Equal("12,5", e.RawValue);
-            Assert.Contains("decimal separator", e.Hint);
+            var e = Assert.ThrowsExactly<CsvConversionException>(() => get());
+            await Assert.That(e.RawValue).IsEqualTo("12,5");
+            await Assert.That(e.Hint).Contains("decimal separator");
         }
     }
 
-    [Fact]
-    public void DataReaderWithSchema_GettersReadCorrectGrouping()
+    [Test]
+    public async Task DataReaderWithSchema_GettersReadCorrectGrouping()
     {
         var schema = new CsvSchemaBuilder().AddDecimal("D").AddDouble("X").AddSingle("F").Schema;
 
         using var reader = ReadCsv.FromString("D;X;F\n1,234.5;1,234.5;1,234.5\n", delimiter: ';', hasHeaders: true, schema: schema);
-        Assert.True(reader.Read());
-        Assert.Equal(1234.5m, reader.GetDecimal(0));
-        Assert.Equal(1234.5, reader.GetDouble(1));
-        Assert.Equal(1234.5f, reader.GetFloat(2));
-        Assert.Equal(1234.5m, reader.GetValue(0));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetDecimal(0)).IsEqualTo(1234.5m);
+        await Assert.That(reader.GetDouble(1)).IsEqualTo(1234.5);
+        await Assert.That(reader.GetFloat(2)).IsEqualTo(1234.5f);
+        await Assert.That(reader.GetValue(0)).IsEqualTo(1234.5m);
     }
 
     // Inspection proposes only what conversion accepts
 
-    [Fact]
-    public void InspectedDecimalCommaFile_ReadsBackWithDialectAndSchema()
+    [Test]
+    public async Task InspectedDecimalCommaFile_ReadsBackWithDialectAndSchema()
     {
         const string input = "Id;Amount;Ratio\n1;1.234,56;12,5\n2;12,00;0,125\n3;7;1.000.000,5\n";
         var inspection = CsvInspector.InspectString(input);
-        Assert.Equal(typeof(decimal), inspection.Columns[1].Type);
+        await Assert.That(inspection.Columns[1].Type).IsEqualTo(typeof(decimal));
 
         using var reader = ReadCsv.FromString(inspection.Dialect, input, inspection.ToSchema());
         var amounts = new List<object>();
@@ -293,19 +292,19 @@ public class NumberConversionTests
             ratios.Add(reader.GetValue(2));
         }
 
-        Assert.Equal(new object[] { 1234.56m, 12.00m, 7m }, amounts);
-        Assert.Equal(new object[] { 12.5m, 0.125m, 1000000.5m }, ratios);
+        await Assert.That(amounts).IsEquivalentTo(new object[] { 1234.56m, 12.00m, 7m }, CollectionOrdering.Matching);
+        await Assert.That(ratios).IsEquivalentTo(new object[] { 12.5m, 0.125m, 1000000.5m }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void InspectedDecimalCommaValuesInCommaDelimitedFile_ReadBackAsDecimalComma()
+    [Test]
+    public async Task InspectedDecimalCommaValuesInCommaDelimitedFile_ReadBackAsDecimalComma()
     {
         // 12,5 and 1,5 would be rejected with the invariant culture: inspection must detect the decimal comma, so
         // that what it proposes reads back, 1,234 included.
         const string input = "Id,Amount\n1,\"12,5\"\n2,\"1,5\"\n3,\"1,234\"\n";
         var inspection = CsvInspector.InspectString(input);
-        Assert.Equal(",", inspection.Dialect.Culture.NumberFormat.NumberDecimalSeparator);
-        Assert.Equal(typeof(decimal), inspection.Columns[1].Type);
+        await Assert.That(inspection.Dialect.Culture.NumberFormat.NumberDecimalSeparator).IsEqualTo(",");
+        await Assert.That(inspection.Columns[1].Type).IsEqualTo(typeof(decimal));
 
         using var reader = ReadCsv.FromString(inspection.Dialect, input, inspection.ToSchema());
         var amounts = new List<object>();
@@ -313,11 +312,11 @@ public class NumberConversionTests
         {
             amounts.Add(reader.GetValue(1));
         }
-        Assert.Equal(new object[] { 12.5m, 1.5m, 1.234m }, amounts);
+        await Assert.That(amounts).IsEquivalentTo(new object[] { 12.5m, 1.5m, 1.234m }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void InspectedFileWithLeadingZeroGroups_IsNotProposedAsNumber()
+    [Test]
+    public async Task InspectedFileWithLeadingZeroGroups_IsNotProposedAsNumber()
     {
         // 0,123 and 0,456 fit neither a decimal point grouping nor any number shape the conversion accepts in a
         // ',' grouped culture; the inspector keeps them as text, so reading back does not throw.
@@ -331,13 +330,13 @@ public class NumberConversionTests
             for (var i = 0; i < reader.FieldCount; i++) reader.GetValue(i);
             count++;
         }
-        Assert.Equal(3, count);
+        await Assert.That(count).IsEqualTo(3);
     }
 
     // The check itself
 
-    [Fact]
-    public void Check_DoesNotAllocate_ForAcceptedValues()
+    [Test]
+    public async Task Check_DoesNotAllocate_ForAcceptedValues()
     {
         var invariant = ConverterFor("");
         var indian = ConverterFor("hi-IN");
@@ -353,10 +352,10 @@ public class NumberConversionTests
         Convert();
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < 1000; i++) Convert();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsEqualTo(0);
     }
 
-    [Fact]
-    public void IsValid_ValueWithoutSeparator_IsTrue()
-        => Assert.True(NumberGroups.IsValid("1234.5".AsSpan(), Invariant.NumberFormat, Invariant.NumberFormat.NumberGroupSizes));
+    [Test]
+    public async Task IsValid_ValueWithoutSeparator_IsTrue()
+        => await Assert.That(NumberGroups.IsValid("1234.5".AsSpan(), Invariant.NumberFormat, Invariant.NumberFormat.NumberGroupSizes)).IsTrue();
 }

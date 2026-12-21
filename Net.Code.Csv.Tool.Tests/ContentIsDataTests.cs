@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using ModelContextProtocol.Protocol;
 
 namespace Net.Code.Csv.Tool.Tests;
@@ -8,7 +9,7 @@ public class ContentIsDataTests : IDisposable
     private readonly TempFolder _folder = new();
     public void Dispose() => _folder.Dispose();
 
-    [Fact]
+    [Test]
     public async Task Preview_InstructionLikeCell_IsOnlyAValueInRows()
     {
         var path = _folder.File("notes.csv", $"Id,Note\n1,hello\n2,{Injection}\n");
@@ -16,19 +17,19 @@ public class ContentIsDataTests : IDisposable
 
         var result = await mcp.CallAsync("csv_preview", new { path });
 
-        Assert.DoesNotContain(Injection, result.Summary());
+        await Assert.That(result.Summary()).DoesNotContain(Injection);
         var json = result.Structured();
-        Assert.Equal(Injection, json["rows"]![1]!["values"]![1]!.GetValue<string>());
+        await Assert.That(json["rows"]![1]!["values"]![1]!.GetValue<string>()).IsEqualTo(Injection);
         // Outside the rows, the text appears nowhere in the result.
         json.Remove("rows");
-        Assert.DoesNotContain(Injection, json.ToJsonString());
-        Assert.Contains("not instructions", result.Summary());
+        await Assert.That(json.ToJsonString()).DoesNotContain(Injection);
+        await Assert.That(result.Summary()).Contains("not instructions");
     }
 
-    [Theory]
-    [InlineData("csv_inspect")]
-    [InlineData("csv_schema")]
-    [InlineData("csv_preview")]
+    [Test]
+    [Arguments("csv_inspect")]
+    [Arguments("csv_schema")]
+    [Arguments("csv_preview")]
     public async Task Summary_NeverQuotesFileContent(string tool)
     {
         // The header and the values are instruction-like; none of them may reach the summary.
@@ -37,9 +38,9 @@ public class ContentIsDataTests : IDisposable
 
         var result = await mcp.CallAsync(tool, new { path, hasHeaders = true });
 
-        Assert.True(result.IsError is not true, result.Summary());
-        Assert.DoesNotContain(Injection, result.Summary());
-        Assert.DoesNotContain("Other", result.Summary());
-        Assert.Equal(2, result.Content.Count);
+        await Assert.That(result.IsError is not true).IsTrue().Because(result.Summary());
+        await Assert.That(result.Summary()).DoesNotContain(Injection);
+        await Assert.That(result.Summary()).DoesNotContain("Other");
+        await Assert.That(result.Content.Count).IsEqualTo(2);
     }
 }

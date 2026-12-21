@@ -1,9 +1,11 @@
+using System.Threading.Tasks;
+
 namespace Net.Code.Csv.Tests.Unit.Csv;
 
 public class SchemaReaderOrdinalTests
 {
-    [Fact]
-    public void WithSchema_WhenColumnsInOtherOrderThanHeader_ValuesAreResolvedByName()
+    [Test]
+    public async Task WithSchema_WhenColumnsInOtherOrderThanHeader_ValuesAreResolvedByName()
     {
         const string csv =
             """
@@ -17,22 +19,22 @@ public class SchemaReaderOrdinalTests
             .Schema;
 
         using var reader = ReadCsv.FromString(csv, delimiter: ';', hasHeaders: true, schema: schema);
-        Assert.True(reader.Read());
+        await Assert.That(reader.Read()).IsTrue();
 
-        Assert.Equal("C", reader.GetName(0));
-        Assert.Equal("A", reader.GetName(1));
-        Assert.Equal("B", reader.GetName(2));
-        Assert.Equal(42, reader.GetInt32(0));
-        Assert.Equal("x", reader.GetString(1));
-        Assert.Equal(1.5m, reader.GetDecimal(2));
-        Assert.Equal(42, reader.GetValue(0));
-        Assert.Equal("x", reader.GetValue(1));
-        Assert.Equal(1.5m, reader.GetValue(2));
-        Assert.Equal(1.5m, reader["B"]);
+        await Assert.That(reader.GetName(0)).IsEqualTo("C");
+        await Assert.That(reader.GetName(1)).IsEqualTo("A");
+        await Assert.That(reader.GetName(2)).IsEqualTo("B");
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(42);
+        await Assert.That(reader.GetString(1)).IsEqualTo("x");
+        await Assert.That(reader.GetDecimal(2)).IsEqualTo(1.5m);
+        await Assert.That(reader.GetValue(0)).IsEqualTo(42);
+        await Assert.That(reader.GetValue(1)).IsEqualTo("x");
+        await Assert.That(reader.GetValue(2)).IsEqualTo(1.5m);
+        await Assert.That(reader["B"]).IsEqualTo(1.5m);
     }
 
-    [Fact]
-    public void WithSchema_WhenColumnsInOtherOrderThanHeader_AsEnumerableMapsByName()
+    [Test]
+    public async Task WithSchema_WhenColumnsInOtherOrderThanHeader_AsEnumerableMapsByName()
     {
         const string csv =
             """
@@ -46,11 +48,11 @@ public class SchemaReaderOrdinalTests
             .AsEnumerable<OrdinalRecord>()
             .ToList();
 
-        Assert.Equal([new OrdinalRecord(42, "x", 1.5m), new OrdinalRecord(43, "y", 2.5m)], items);
+        await Assert.That(items).IsEquivalentTo([new OrdinalRecord(42, "x", 1.5m), new OrdinalRecord(43, "y", 2.5m)], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void WithSchema_WhenColumnNamesNotInHeader_FallsBackToSchemaOrdinal()
+    [Test]
+    public async Task WithSchema_WhenColumnNamesNotInHeader_FallsBackToSchemaOrdinal()
     {
         const string csv =
             """
@@ -64,16 +66,16 @@ public class SchemaReaderOrdinalTests
             .Schema;
 
         using var reader = ReadCsv.FromString(csv, delimiter: ';', hasHeaders: true, schema: schema);
-        Assert.True(reader.Read());
+        await Assert.That(reader.Read()).IsTrue();
 
-        Assert.Equal("Y", reader.GetName(1));
-        Assert.Equal(1, reader.GetInt32(0));
-        Assert.Equal(2, reader.GetInt32(1));
-        Assert.Equal(3, reader.GetValue(2));
+        await Assert.That(reader.GetName(1)).IsEqualTo("Y");
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(1);
+        await Assert.That(reader.GetInt32(1)).IsEqualTo(2);
+        await Assert.That(reader.GetValue(2)).IsEqualTo(3);
     }
 
-    [Fact]
-    public void WithSchema_WhenSomeColumnNamesNotInHeader_MixesNameAndOrdinalResolution()
+    [Test]
+    public async Task WithSchema_WhenSomeColumnNamesNotInHeader_MixesNameAndOrdinalResolution()
     {
         const string csv =
             """
@@ -87,15 +89,15 @@ public class SchemaReaderOrdinalTests
             .Schema;
 
         using var reader = ReadCsv.FromString(csv, delimiter: ';', hasHeaders: true, schema: schema);
-        Assert.True(reader.Read());
+        await Assert.That(reader.Read()).IsTrue();
 
-        Assert.Equal(3, reader.GetInt32(0));
-        Assert.Equal(2, reader.GetInt32(1));
-        Assert.Equal(1, reader.GetInt32(2));
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(3);
+        await Assert.That(reader.GetInt32(1)).IsEqualTo(2);
+        await Assert.That(reader.GetInt32(2)).IsEqualTo(1);
     }
 
-    [Fact]
-    public void WithSchema_WithoutHeaders_UsesSchemaOrdinal()
+    [Test]
+    public async Task WithSchema_WithoutHeaders_UsesSchemaOrdinal()
     {
         const string csv =
             """
@@ -108,16 +110,16 @@ public class SchemaReaderOrdinalTests
             .Schema;
 
         using var reader = ReadCsv.FromString(csv, delimiter: ';', hasHeaders: false, schema: schema);
-        Assert.True(reader.Read());
-        Assert.Equal(1, reader.GetInt32(0));
-        Assert.Equal("x", reader.GetString(1));
-        Assert.True(reader.Read());
-        Assert.Equal(2, reader.GetInt32(0));
-        Assert.Equal("y", reader.GetString(1));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(1);
+        await Assert.That(reader.GetString(1)).IsEqualTo("x");
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(2);
+        await Assert.That(reader.GetString(1)).IsEqualTo("y");
     }
 
-    [Fact]
-    public void WithSchema_WhenOrdinalBeyondSchemaColumns_Throws()
+    [Test]
+    public async Task WithSchema_WhenOrdinalBeyondSchemaColumns_Throws()
     {
         const string csv =
             """
@@ -130,13 +132,13 @@ public class SchemaReaderOrdinalTests
             .Schema;
 
         using var reader = ReadCsv.FromString(csv, delimiter: ';', hasHeaders: true, schema: schema);
-        Assert.True(reader.Read());
+        await Assert.That(reader.Read()).IsTrue();
 
-        Assert.ThrowsAny<ArgumentOutOfRangeException>(() => reader.GetValue(2));
+        await Assert.That(() => reader.GetValue(2)).Throws<ArgumentOutOfRangeException>();
     }
 
-    [Fact]
-    public void WithSingleSchema_WhenNextResultHasDifferentHeaderOrder_ValuesAreResolvedAgainstNewHeader()
+    [Test]
+    public async Task WithSingleSchema_WhenNextResultHasDifferentHeaderOrder_ValuesAreResolvedAgainstNewHeader()
     {
         const string csv =
             """
@@ -153,22 +155,22 @@ public class SchemaReaderOrdinalTests
 
         using var reader = ReadCsv.FromString(csv, delimiter: ';', hasHeaders: true, emptyLineAction: EmptyLineAction.NextResult, schema: schema);
 
-        Assert.True(reader.Read());
-        Assert.Equal(1, reader.GetInt32(0));
-        Assert.Equal("x", reader.GetString(1));
-        Assert.False(reader.Read());
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(1);
+        await Assert.That(reader.GetString(1)).IsEqualTo("x");
+        await Assert.That(reader.Read()).IsFalse();
 
-        Assert.True(reader.NextResult());
-        Assert.True(reader.Read());
-        Assert.Equal(2, reader.GetInt32(0));
-        Assert.Equal("y", reader.GetString(1));
-        Assert.Equal(2, reader.GetValue(0));
-        Assert.Equal("y", reader.GetValue(1));
-        Assert.False(reader.Read());
+        await Assert.That(reader.NextResult()).IsTrue();
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(2);
+        await Assert.That(reader.GetString(1)).IsEqualTo("y");
+        await Assert.That(reader.GetValue(0)).IsEqualTo(2);
+        await Assert.That(reader.GetValue(1)).IsEqualTo("y");
+        await Assert.That(reader.Read()).IsFalse();
     }
 
-    [Fact]
-    public void WithMultipleSchemas_WhenNextResult_EachResultSetUsesItsOwnSchemaAndHeader()
+    [Test]
+    public async Task WithMultipleSchemas_WhenNextResult_EachResultSetUsesItsOwnSchemaAndHeader()
     {
         const string csv =
             """
@@ -186,24 +188,24 @@ public class SchemaReaderOrdinalTests
 
         using var reader = ReadCsv.FromString(csv, delimiter: ';', hasHeaders: true, emptyLineAction: EmptyLineAction.NextResult, schema: schemas);
 
-        Assert.True(reader.Read());
-        Assert.Equal("Id", reader.GetName(0));
-        Assert.Equal(1, reader.GetInt32(0));
-        Assert.Equal("x", reader.GetString(1));
-        Assert.False(reader.Read());
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetName(0)).IsEqualTo("Id");
+        await Assert.That(reader.GetInt32(0)).IsEqualTo(1);
+        await Assert.That(reader.GetString(1)).IsEqualTo("x");
+        await Assert.That(reader.Read()).IsFalse();
 
-        Assert.True(reader.NextResult());
-        Assert.True(reader.Read());
-        Assert.Equal("Code", reader.GetName(0));
-        Assert.Equal("ABC", reader.GetString(0));
-        Assert.Equal(new DateTime(2024, 1, 2), reader.GetDateTime(1));
-        Assert.Equal(12.5m, reader.GetDecimal(2));
-        Assert.Equal(12.5m, reader.GetValue(2));
-        Assert.False(reader.Read());
+        await Assert.That(reader.NextResult()).IsTrue();
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetName(0)).IsEqualTo("Code");
+        await Assert.That(reader.GetString(0)).IsEqualTo("ABC");
+        await Assert.That(reader.GetDateTime(1)).IsEqualTo(new DateTime(2024, 1, 2));
+        await Assert.That(reader.GetDecimal(2)).IsEqualTo(12.5m);
+        await Assert.That(reader.GetValue(2)).IsEqualTo(12.5m);
+        await Assert.That(reader.Read()).IsFalse();
     }
 
-    [Fact]
-    public void WithMultipleSchemas_WhenNextResult_AsEnumerableMapsEachResultSetByName()
+    [Test]
+    public async Task WithMultipleSchemas_WhenNextResult_AsEnumerableMapsEachResultSetByName()
     {
         const string csv =
             """
@@ -222,11 +224,11 @@ public class SchemaReaderOrdinalTests
         using var reader = ReadCsv.FromString(csv, delimiter: ';', hasHeaders: true, emptyLineAction: EmptyLineAction.NextResult, schema: schemas);
 
         var first = reader.AsEnumerable<OrdinalRecord>().ToList();
-        Assert.True(reader.NextResult());
+        await Assert.That(reader.NextResult()).IsTrue();
         var second = reader.AsEnumerable<OrdinalRecord>().ToList();
 
-        Assert.Equal([new OrdinalRecord(42, "x", 1.5m)], first);
-        Assert.Equal([new OrdinalRecord(43, "y", 2.5m)], second);
+        await Assert.That(first).IsEquivalentTo([new OrdinalRecord(42, "x", 1.5m)], CollectionOrdering.Matching);
+        await Assert.That(second).IsEquivalentTo([new OrdinalRecord(43, "y", 2.5m)], CollectionOrdering.Matching);
     }
 
     public record OrdinalRecord(int Id, string Name, decimal Value);

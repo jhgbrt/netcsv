@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
 using ModelContextProtocol.Protocol;
 using Net.Code.Csv.Tool.Contract;
 
@@ -23,7 +24,7 @@ public class OutputLimitTests : IDisposable
     private static int TextBytes(CallToolResult result)
         => result.Content.OfType<TextContentBlock>().Sum(t => Encoding.UTF8.GetByteCount(t.Text));
 
-    [Fact]
+    [Test]
     public async Task Inspect_2000Columns_IsShortenedAndSaysHowManyColumnsWereLeftOut()
     {
         var path = Wide(2000);
@@ -32,16 +33,16 @@ public class OutputLimitTests : IDisposable
         var result = await mcp.CallAsync("csv_inspect", new { path });
 
         var json = result.Structured();
-        Assert.True(TextBytes(result) <= Limit, $"{TextBytes(result)} bytes");
+        await Assert.That(TextBytes(result) <= Limit).IsTrue().Because($"{TextBytes(result)} bytes");
         var kept = json["columns"]!.AsArray().Count;
         var omitted = json["omitted"]!["columns"]!.GetValue<int>();
-        Assert.Equal(2000, kept + omitted);
-        Assert.True(kept > 0);
-        Assert.Contains($"{omitted} columns left out", result.Summary());
-        Assert.True(JsonNode.DeepEquals(json, JsonNode.Parse(((TextContentBlock)result.Content[1]).Text)));
+        await Assert.That(kept + omitted).IsEqualTo(2000);
+        await Assert.That(kept > 0).IsTrue();
+        await Assert.That(result.Summary()).Contains($"{omitted} columns left out");
+        await Assert.That(JsonNode.DeepEquals(json, JsonNode.Parse(((TextContentBlock)result.Content[1]).Text))).IsTrue();
     }
 
-    [Fact]
+    [Test]
     public async Task Schema_2000Columns_IsShortenedAndMarkedIncomplete()
     {
         var path = Wide(2000);
@@ -50,14 +51,14 @@ public class OutputLimitTests : IDisposable
         var result = await mcp.CallAsync("csv_schema", new { path });
 
         var json = result.Structured();
-        Assert.True(TextBytes(result) <= Limit);
-        Assert.Equal(2000, json["columns"]!.AsArray().Count + json["omitted"]!["columns"]!.GetValue<int>());
-        Assert.Contains("incomplete", result.Summary());
+        await Assert.That(TextBytes(result) <= Limit).IsTrue();
+        await Assert.That(json["columns"]!.AsArray().Count + json["omitted"]!["columns"]!.GetValue<int>()).IsEqualTo(2000);
+        await Assert.That(result.Summary()).Contains("incomplete");
         // A shortened contract is not a valid contract, so it cannot be used by mistake.
-        Assert.ThrowsAny<Exception>(() => SchemaContractMapping.Parse(json.ToJsonString()));
+        await Assert.That(() => SchemaContractMapping.Parse(json.ToJsonString())).Throws<Exception>();
     }
 
-    [Fact]
+    [Test]
     public async Task SchemaCSharp_2000Columns_IsShortenedByLines()
     {
         var path = Wide(2000);
@@ -66,13 +67,13 @@ public class OutputLimitTests : IDisposable
         var result = await mcp.CallAsync("csv_schema", new { path, csharpTypeName = "Wide" });
 
         var json = result.Structured();
-        Assert.True(TextBytes(result) <= Limit);
-        Assert.True(json["omitted"]!["lines"]!.GetValue<int>() > 0);
-        Assert.EndsWith("\n", json["csharp"]!.GetValue<string>());
-        Assert.Contains("incomplete", result.Summary());
+        await Assert.That(TextBytes(result) <= Limit).IsTrue();
+        await Assert.That(json["omitted"]!["lines"]!.GetValue<int>() > 0).IsTrue();
+        await Assert.That(json["csharp"]!.GetValue<string>()).EndsWith("\n");
+        await Assert.That(result.Summary()).Contains("incomplete");
     }
 
-    [Fact]
+    [Test]
     public async Task Preview_2000Columns_LeavesOutColumns()
     {
         var path = Wide(2000);
@@ -81,13 +82,16 @@ public class OutputLimitTests : IDisposable
         var result = await mcp.CallAsync("csv_preview", new { path });
 
         var json = result.Structured();
-        Assert.True(TextBytes(result) <= Limit);
+        await Assert.That(TextBytes(result) <= Limit).IsTrue();
         var columns = json["columns"]!.AsArray().Count;
-        Assert.Equal(2000, columns + json["omitted"]!["columns"]!.GetValue<int>());
-        Assert.All(json["rows"]!.AsArray(), row => Assert.Equal(columns, row!["values"]!.AsArray().Count));
+        await Assert.That(columns + json["omitted"]!["columns"]!.GetValue<int>()).IsEqualTo(2000);
+        foreach (var row in json["rows"]!.AsArray())
+        {
+            await Assert.That(row!["values"]!.AsArray().Count).IsEqualTo(columns);
+        }
     }
 
-    [Fact]
+    [Test]
     public async Task Validate_2000Columns_LeavesOutColumnStatistics()
     {
         var path = Wide(2000);
@@ -104,12 +108,12 @@ public class OutputLimitTests : IDisposable
         var result = await mcp.CallAsync("csv_validate", new { path, contract });
 
         var json = result.Structured();
-        Assert.True(TextBytes(result) <= Limit);
-        Assert.True(json["valid"]!.GetValue<bool>());
-        Assert.Equal(2000, json["columns"]!.AsArray().Count + json["omitted"]!["columns"]!.GetValue<int>());
+        await Assert.That(TextBytes(result) <= Limit).IsTrue();
+        await Assert.That(json["valid"]!.GetValue<bool>()).IsTrue();
+        await Assert.That(json["columns"]!.AsArray().Count + json["omitted"]!["columns"]!.GetValue<int>()).IsEqualTo(2000);
     }
 
-    [Fact]
+    [Test]
     public async Task Preview_ManyLongValues_LeavesOutRows()
     {
         // Three values of 200 characters (after cutting) per row: 100 rows do not fit.
@@ -122,12 +126,12 @@ public class OutputLimitTests : IDisposable
         var result = await mcp.CallAsync("csv_preview", new { path, rows = 100 });
 
         var json = result.Structured();
-        Assert.True(TextBytes(result) <= Limit);
-        Assert.Equal(100, json["rows"]!.AsArray().Count + json["omitted"]!["rows"]!.GetValue<int>());
-        Assert.Null(json["omitted"]!["columns"]);
+        await Assert.That(TextBytes(result) <= Limit).IsTrue();
+        await Assert.That(json["rows"]!.AsArray().Count + json["omitted"]!["rows"]!.GetValue<int>()).IsEqualTo(100);
+        await Assert.That(json["omitted"]!["columns"]).IsNull();
     }
 
-    [Fact]
+    [Test]
     public async Task Inspect_NonAsciiWideFile_StaysUnderTheLimit()
     {
         var text = new StringBuilder();
@@ -138,11 +142,11 @@ public class OutputLimitTests : IDisposable
 
         var result = await mcp.CallAsync("csv_inspect", new { path });
 
-        Assert.True(TextBytes(result) <= Limit);
-        Assert.True(Encoding.UTF8.GetByteCount(result.StructuredContent!.Value.GetRawText()) <= Limit);
+        await Assert.That(TextBytes(result) <= Limit).IsTrue();
+        await Assert.That(Encoding.UTF8.GetByteCount(result.StructuredContent!.Value.GetRawText()) <= Limit).IsTrue();
     }
 
-    [Fact]
+    [Test]
     public async Task SmallResult_HasNoOmittedProperty()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
@@ -151,8 +155,8 @@ public class OutputLimitTests : IDisposable
         foreach (var tool in new[] { "csv_inspect", "csv_schema", "csv_preview" })
         {
             var result = await mcp.CallAsync(tool, new { path });
-            Assert.Null(result.Structured()["omitted"]);
-            Assert.DoesNotContain("shortened", result.Summary());
+            await Assert.That(result.Structured()["omitted"]).IsNull();
+            await Assert.That(result.Summary()).DoesNotContain("shortened");
         }
     }
 }

@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using System.Text;
+using System.Threading.Tasks;
 using Net.Code.Csv.Tool.Commands;
 using Net.Code.Csv.Tool.Contract;
 
@@ -18,8 +19,8 @@ public class SchemaContractTests
 
     private static string WithVersion(string version) => Valid.Replace("\"netcsv-schema\": 1", $"\"netcsv-schema\": {version}");
 
-    [Fact]
-    public void RoundTrip_ContractToDialectAndSchemaAndBack_IsEqual()
+    [Test]
+    public async Task RoundTrip_ContractToDialectAndSchemaAndBack_IsEqual()
     {
         var contract = new SchemaContract
         {
@@ -54,12 +55,12 @@ public class SchemaContractTests
         var schema = SchemaContractMapping.ToSchema(contract);
         var back = SchemaContractMapping.From(dialect, schema);
 
-        Assert.Equal(SchemaContractMapping.ToJson(contract), SchemaContractMapping.ToJson(back));
-        Assert.Equal(SchemaContractMapping.ToJson(contract), SchemaContractMapping.ToJson(SchemaContractMapping.Parse(SchemaContractMapping.ToJson(contract))));
+        await Assert.That(SchemaContractMapping.ToJson(back)).IsEqualTo(SchemaContractMapping.ToJson(contract));
+        await Assert.That(SchemaContractMapping.ToJson(SchemaContractMapping.Parse(SchemaContractMapping.ToJson(contract)))).IsEqualTo(SchemaContractMapping.ToJson(contract));
     }
 
-    [Fact]
-    public void ToSchema_MapsEveryTypeName()
+    [Test]
+    public async Task ToSchema_MapsEveryTypeName()
     {
         var contract = new SchemaContract
         {
@@ -69,50 +70,48 @@ public class SchemaContractTests
 
         var schema = SchemaContractMapping.ToSchema(contract);
 
-        Assert.Equal(
-            [typeof(string), typeof(bool), typeof(char), typeof(byte), typeof(sbyte), typeof(short), typeof(int), typeof(long),
+        await Assert.That(schema.Columns.Select(c => c.Type)).IsEquivalentTo([typeof(string), typeof(bool), typeof(char), typeof(byte), typeof(sbyte), typeof(short), typeof(int), typeof(long),
              typeof(ushort), typeof(uint), typeof(ulong), typeof(float), typeof(double), typeof(decimal), typeof(Guid),
-             typeof(DateTime), typeof(DateTimeOffset), typeof(TimeSpan)],
-            schema.Columns.Select(c => c.Type));
+             typeof(DateTime), typeof(DateTimeOffset), typeof(TimeSpan)], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void ToDialect_MapsEveryProperty()
+    [Test]
+    public async Task ToDialect_MapsEveryProperty()
     {
         var dialect = SchemaContractMapping.ToDialect(SchemaContractMapping.Parse(Valid));
 
-        Assert.Equal(';', dialect.Delimiter);
-        Assert.Equal('"', dialect.Quote);
-        Assert.Equal('"', dialect.Escape);
-        Assert.Equal('#', dialect.Comment);
-        Assert.True(dialect.HasHeaders);
-        Assert.Null(dialect.Encoding);
-        Assert.Equal(",", dialect.Culture!.NumberFormat.NumberDecimalSeparator);
-        Assert.Equal(".", dialect.Culture.NumberFormat.NumberGroupSeparator);
+        await Assert.That(dialect.Delimiter).IsEqualTo(';');
+        await Assert.That(dialect.Quote).IsEqualTo('"');
+        await Assert.That(dialect.Escape).IsEqualTo('"');
+        await Assert.That(dialect.Comment).IsEqualTo('#');
+        await Assert.That(dialect.HasHeaders).IsTrue();
+        await Assert.That(dialect.Encoding).IsNull();
+        await Assert.That(dialect.Culture!.NumberFormat.NumberDecimalSeparator).IsEqualTo(",");
+        await Assert.That(dialect.Culture.NumberFormat.NumberGroupSeparator).IsEqualTo(".");
     }
 
-    [Fact]
-    public void ToDialect_InvariantSeparators_GiveNoCulture()
+    [Test]
+    public async Task ToDialect_InvariantSeparators_GiveNoCulture()
     {
         var contract = new SchemaContract { Dialect = new DialectContract(), Columns = [] };
 
-        Assert.Null(SchemaContractMapping.ToDialect(contract).Culture);
+        await Assert.That(SchemaContractMapping.ToDialect(contract).Culture).IsNull();
     }
 
-    [Fact]
-    public void ToDialect_Encoding_IsResolved()
+    [Test]
+    public async Task ToDialect_Encoding_IsResolved()
     {
         var contract = new SchemaContract { Dialect = new DialectContract { Encoding = "windows-1252" }, Columns = [] };
 
-        Assert.Equal(1252, SchemaContractMapping.ToDialect(contract).Encoding!.CodePage);
+        await Assert.That(SchemaContractMapping.ToDialect(contract).Encoding!.CodePage).IsEqualTo(1252);
     }
 
-    [Theory]
-    [InlineData("Id;Amount;Date\n1;1.234,56;25/12/2026\n2;;03/04/2026\n3;12,00;\n")]
-    [InlineData("Id;Amount;Date\n1;1.234,56;25.12.2026\n2;;03.04.2026\n3;-7,5;31.01.2027\n")]
-    [InlineData("Id,Amount,Date,Flag\n1,1234.56,2026-12-25,true\n2,,2026-04-03,false\n3,0.5,,\n")]
-    [InlineData("Id,Amount,Date\n1,\"1,234.56\",12/25/2026\n2,7,04/03/2026\n")]
-    public void ReadWithContract_GivesTheValuesOfTheInspection(string input)
+    [Test]
+    [Arguments("Id;Amount;Date\n1;1.234,56;25/12/2026\n2;;03/04/2026\n3;12,00;\n")]
+    [Arguments("Id;Amount;Date\n1;1.234,56;25.12.2026\n2;;03.04.2026\n3;-7,5;31.01.2027\n")]
+    [Arguments("Id,Amount,Date,Flag\n1,1234.56,2026-12-25,true\n2,,2026-04-03,false\n3,0.5,,\n")]
+    [Arguments("Id,Amount,Date\n1,\"1,234.56\",12/25/2026\n2,7,04/03/2026\n")]
+    public async Task ReadWithContract_GivesTheValuesOfTheInspection(string input)
     {
         // The contract keeps only the separators of the inspection's culture, not its date pattern: reading with the
         // contract must still give the same values as reading with the inspection.
@@ -124,12 +123,12 @@ public class SchemaContractTests
         var expected = ReadAll(ReadCsv.FromFile(inspection.Dialect, path, inspection.ToSchema()));
         var actual = ReadAll(ReadCsv.FromFile(SchemaContractMapping.ToDialect(contract), path, SchemaContractMapping.ToSchema(contract)));
 
-        Assert.NotEmpty(expected);
-        Assert.Equal(expected, actual);
+        await Assert.That(expected).IsNotEmpty();
+        await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void ReadWithContract_DecimalCommaAndDayFirstDate()
+    [Test]
+    public async Task ReadWithContract_DecimalCommaAndDayFirstDate()
     {
         var contract = SchemaContractMapping.Parse("""
             {
@@ -147,127 +146,127 @@ public class SchemaContractTests
             SchemaContractMapping.ToDialect(contract), "Amount;Date;Ok\n1.234,56;25/12/2026;ja\n;03/04/2026;nee\n",
             SchemaContractMapping.ToSchema(contract));
 
-        Assert.True(reader.Read());
-        Assert.Equal(1234.56m, reader.GetDecimal(0));
-        Assert.Equal(new DateTime(2026, 12, 25), reader.GetDateTime(1));
-        Assert.True(reader.GetBoolean(2));
-        Assert.True(reader.Read());
-        Assert.True(reader.IsDBNull(0));
-        Assert.Equal(new DateTime(2026, 4, 3), reader.GetDateTime(1));
-        Assert.False(reader.GetBoolean(2));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetDecimal(0)).IsEqualTo(1234.56m);
+        await Assert.That(reader.GetDateTime(1)).IsEqualTo(new DateTime(2026, 12, 25));
+        await Assert.That(reader.GetBoolean(2)).IsTrue();
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.IsDBNull(0)).IsTrue();
+        await Assert.That(reader.GetDateTime(1)).IsEqualTo(new DateTime(2026, 4, 3));
+        await Assert.That(reader.GetBoolean(2)).IsFalse();
     }
 
-    [Fact]
-    public void Parse_UnknownVersion_NamesTheVersion()
+    [Test]
+    public async Task Parse_UnknownVersion_NamesTheVersion()
     {
-        var e = Assert.Throws<NetcsvException>(() => SchemaContractMapping.Parse(WithVersion("2")));
+        var e = Assert.ThrowsExactly<NetcsvException>(() => SchemaContractMapping.Parse(WithVersion("2")));
 
-        Assert.Equal("Unsupported schema contract version 2: this netcsv reads version 1.", e.Message);
+        await Assert.That(e.Message).IsEqualTo("Unsupported schema contract version 2: this netcsv reads version 1.");
     }
 
-    [Fact]
-    public void Parse_UnknownVersion_IsReportedBeforeUnknownProperties()
+    [Test]
+    public async Task Parse_UnknownVersion_IsReportedBeforeUnknownProperties()
     {
         var json = WithVersion("2").Replace("\"columns\"", "\"rules\": [], \"columns\"");
 
-        var e = Assert.Throws<NetcsvException>(() => SchemaContractMapping.Parse(json));
+        var e = Assert.ThrowsExactly<NetcsvException>(() => SchemaContractMapping.Parse(json));
 
-        Assert.Contains("version 2", e.Message);
+        await Assert.That(e.Message).Contains("version 2");
     }
 
-    [Theory]
-    [InlineData("\"1\"")]
-    [InlineData("0")]
-    [InlineData("null")]
-    public void Parse_InvalidVersion_Throws(string version)
+    [Test]
+    [Arguments("\"1\"")]
+    [Arguments("0")]
+    [Arguments("null")]
+    public async Task Parse_InvalidVersion_Throws(string version)
     {
-        var e = Assert.Throws<NetcsvException>(() => SchemaContractMapping.Parse(WithVersion(version)));
+        var e = Assert.ThrowsExactly<NetcsvException>(() => SchemaContractMapping.Parse(WithVersion(version)));
 
-        Assert.Contains($"version {version}", e.Message);
+        await Assert.That(e.Message).Contains($"version {version}");
     }
 
-    [Fact]
-    public void Parse_MissingVersion_Throws()
+    [Test]
+    public async Task Parse_MissingVersion_Throws()
     {
-        var e = Assert.Throws<NetcsvException>(() => SchemaContractMapping.Parse(Valid.Replace("\"netcsv-schema\": 1,", "")));
+        var e = Assert.ThrowsExactly<NetcsvException>(() => SchemaContractMapping.Parse(Valid.Replace("\"netcsv-schema\": 1,", "")));
 
-        Assert.Contains("\"netcsv-schema\"", e.Message);
+        await Assert.That(e.Message).Contains("\"netcsv-schema\"");
     }
 
-    [Fact]
-    public void Parse_UnknownType_NamesTypeAndColumn()
+    [Test]
+    public async Task Parse_UnknownType_NamesTypeAndColumn()
     {
-        var e = Assert.Throws<NetcsvException>(() => SchemaContractMapping.Parse(Valid.Replace("\"Int32\"", "\"Integer\"")));
+        var e = Assert.ThrowsExactly<NetcsvException>(() => SchemaContractMapping.Parse(Valid.Replace("\"Int32\"", "\"Integer\"")));
 
-        Assert.StartsWith("Column 'Id' has unknown type 'Integer'; expected one of String, Boolean,", e.Message);
+        await Assert.That(e.Message).StartsWith("Column 'Id' has unknown type 'Integer'; expected one of String, Boolean,");
     }
 
-    [Fact]
-    public void Parse_TypeNamesAreCaseSensitive()
+    [Test]
+    public async Task Parse_TypeNamesAreCaseSensitive()
     {
-        var e = Assert.Throws<NetcsvException>(() => SchemaContractMapping.Parse(Valid.Replace("\"Int32\"", "\"int32\"")));
+        var e = Assert.ThrowsExactly<NetcsvException>(() => SchemaContractMapping.Parse(Valid.Replace("\"Int32\"", "\"int32\"")));
 
-        Assert.Contains("unknown type 'int32'", e.Message);
+        await Assert.That(e.Message).Contains("unknown type 'int32'");
     }
 
-    [Theory]
-    [InlineData("not json", "not valid JSON")]
-    [InlineData("[]", "must be a JSON object")]
-    [InlineData("""{ "netcsv-schema": 1, "columns": [] }""", "no \"dialect\"")]
-    [InlineData("""{ "netcsv-schema": 1, "dialect": {} }""", "no \"columns\"")]
-    [InlineData("""{ "netcsv-schema": 1, "dialect": {}, "columns": [], "extra": 1 }""", "extra")]
-    [InlineData("""{ "netcsv-schema": 1, "dialect": { "delimiter": ";;" }, "columns": [] }""", "\"delimiter\" must be one character, not \";;\"")]
-    [InlineData("""{ "netcsv-schema": 1, "dialect": { "delimiter": null }, "columns": [] }""", "\"delimiter\" must be one character, not null")]
-    [InlineData("""{ "netcsv-schema": 1, "dialect": { "quote": "" }, "columns": [] }""", "\"quote\" must be one character or null")]
-    [InlineData("""{ "netcsv-schema": 1, "dialect": { "decimalSeparator": "," }, "columns": [] }""", "decimal and group separators are both ','")]
-    [InlineData("""{ "netcsv-schema": 1, "dialect": { "decimalSeparator": "" }, "columns": [] }""", "\"decimalSeparator\" must not be empty")]
-    [InlineData("""{ "netcsv-schema": 1, "dialect": { "encoding": "klingon" }, "columns": [] }""", "Unknown encoding 'klingon'")]
-    [InlineData("""{ "netcsv-schema": 1, "dialect": {}, "columns": [ { "type": "Int32" } ] }""", "Column 0 of the schema contract has no name")]
-    [InlineData("""{ "netcsv-schema": 1, "dialect": {}, "columns": [ { "name": "A" } ] }""", "Column 'A' has no type")]
-    [InlineData("""{ "netcsv-schema": 1, "dialect": {}, "columns": [ { "name": "A", "type": "Int32", "format": "x" } ] }""", "Column 'A' has a format")]
-    [InlineData("""{ "netcsv-schema": 1, "dialect": {}, "columns": [ { "name": "A", "type": "Int32", "nullabel": true } ] }""", "nullabel")]
-    public void Parse_InvalidContract_NamesTheProblem(string json, string expected)
+    [Test]
+    [Arguments("not json", "not valid JSON")]
+    [Arguments("[]", "must be a JSON object")]
+    [Arguments("""{ "netcsv-schema": 1, "columns": [] }""", "no \"dialect\"")]
+    [Arguments("""{ "netcsv-schema": 1, "dialect": {} }""", "no \"columns\"")]
+    [Arguments("""{ "netcsv-schema": 1, "dialect": {}, "columns": [], "extra": 1 }""", "extra")]
+    [Arguments("""{ "netcsv-schema": 1, "dialect": { "delimiter": ";;" }, "columns": [] }""", "\"delimiter\" must be one character, not \";;\"")]
+    [Arguments("""{ "netcsv-schema": 1, "dialect": { "delimiter": null }, "columns": [] }""", "\"delimiter\" must be one character, not null")]
+    [Arguments("""{ "netcsv-schema": 1, "dialect": { "quote": "" }, "columns": [] }""", "\"quote\" must be one character or null")]
+    [Arguments("""{ "netcsv-schema": 1, "dialect": { "decimalSeparator": "," }, "columns": [] }""", "decimal and group separators are both ','")]
+    [Arguments("""{ "netcsv-schema": 1, "dialect": { "decimalSeparator": "" }, "columns": [] }""", "\"decimalSeparator\" must not be empty")]
+    [Arguments("""{ "netcsv-schema": 1, "dialect": { "encoding": "klingon" }, "columns": [] }""", "Unknown encoding 'klingon'")]
+    [Arguments("""{ "netcsv-schema": 1, "dialect": {}, "columns": [ { "type": "Int32" } ] }""", "Column 0 of the schema contract has no name")]
+    [Arguments("""{ "netcsv-schema": 1, "dialect": {}, "columns": [ { "name": "A" } ] }""", "Column 'A' has no type")]
+    [Arguments("""{ "netcsv-schema": 1, "dialect": {}, "columns": [ { "name": "A", "type": "Int32", "format": "x" } ] }""", "Column 'A' has a format")]
+    [Arguments("""{ "netcsv-schema": 1, "dialect": {}, "columns": [ { "name": "A", "type": "Int32", "nullabel": true } ] }""", "nullabel")]
+    public async Task Parse_InvalidContract_NamesTheProblem(string json, string expected)
     {
-        var e = Assert.Throws<NetcsvException>(() => SchemaContractMapping.Parse(json));
+        var e = Assert.ThrowsExactly<NetcsvException>(() => SchemaContractMapping.Parse(json));
 
-        Assert.Contains(expected, e.Message);
+        await Assert.That(e.Message).Contains(expected);
     }
 
-    [Fact]
-    public void Parse_MissingDialectProperties_TakeTheDialectDefaults()
+    [Test]
+    public async Task Parse_MissingDialectProperties_TakeTheDialectDefaults()
     {
         var contract = SchemaContractMapping.Parse("""{ "netcsv-schema": 1, "dialect": {}, "columns": [] }""");
 
-        Assert.Equal(CsvDialect.Default, SchemaContractMapping.ToDialect(contract));
+        await Assert.That(SchemaContractMapping.ToDialect(contract)).IsEqualTo(CsvDialect.Default);
     }
 
-    [Fact]
-    public void Load_MissingFile_NamesThePath()
+    [Test]
+    public async Task Load_MissingFile_NamesThePath()
     {
-        var e = Assert.Throws<NetcsvException>(() => SchemaContractMapping.Load("no-such-contract.json"));
+        var e = Assert.ThrowsExactly<NetcsvException>(() => SchemaContractMapping.Load("no-such-contract.json"));
 
-        Assert.Contains("no-such-contract.json", e.Message);
+        await Assert.That(e.Message).Contains("no-such-contract.json");
     }
 
-    [Fact]
-    public void Load_InvalidContract_NamesThePathAndTheProblem()
+    [Test]
+    public async Task Load_InvalidContract_NamesThePathAndTheProblem()
     {
         using var folder = new TempFolder();
         var path = folder.File("s.json", WithVersion("2"));
 
-        var e = Assert.Throws<NetcsvException>(() => SchemaContractMapping.Load(path));
+        var e = Assert.ThrowsExactly<NetcsvException>(() => SchemaContractMapping.Load(path));
 
-        Assert.Equal($"{path}: Unsupported schema contract version 2: this netcsv reads version 1.", e.Message);
+        await Assert.That(e.Message).IsEqualTo($"{path}: Unsupported schema contract version 2: this netcsv reads version 1.");
     }
 
-    [Fact]
-    public void From_TypeWithoutContractName_Throws()
+    [Test]
+    public async Task From_TypeWithoutContractName_Throws()
     {
         var schema = new CsvSchema([new CsvColumn("When", "When", typeof(DateOnly), s => DateOnly.Parse(s), false)]);
 
-        var e = Assert.Throws<NetcsvException>(() => SchemaContractMapping.From(CsvDialect.Default, schema));
+        var e = Assert.ThrowsExactly<NetcsvException>(() => SchemaContractMapping.From(CsvDialect.Default, schema));
 
-        Assert.Contains("'When'", e.Message);
+        await Assert.That(e.Message).Contains("'When'");
     }
 
     private static List<string> ReadAll(IDataReader reader)

@@ -2,11 +2,10 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Text;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Net.Code.Csv.Tests.Unit.SampleFiles;
 
-[Collection("B_WithCodePages")]
 public class EncodingDetectionTests
 {
     static EncodingDetectionTests()
@@ -14,60 +13,60 @@ public class EncodingDetectionTests
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
 
-    [Fact]
-    public void DetectsUtf8EncodingAutomatically()
+    [Test]
+    public async Task DetectsUtf8EncodingAutomatically()
     {
         // Get the UTF-8 file from the embedded resources
         using var stream = GetResourceStream("utf8.txt");
         using var reader = ReadCsv.FromStream(stream, delimiter: ';', hasHeaders: true);
 
         reader.Read();
-        Assert.Equal("België", reader[1]);
+        await Assert.That(reader[1]).IsEqualTo("België");
     }
 
-    [Fact]
-    public void DetectsAnsiEncodingAutomatically()
+    [Test]
+    public async Task DetectsAnsiEncodingAutomatically()
     {
         using var stream = GetResourceStream("ansi.txt");
         using var reader = ReadCsv.FromStream(stream, delimiter: ';', hasHeaders: true);
 
         reader.Read();
-        Assert.Equal("België", reader[1]);
+        await Assert.That(reader[1]).IsEqualTo("België");
     }
 
-    [Fact]
-    public void DetectsWindows1253EncodingAutomatically()
+    [Test]
+    public async Task DetectsWindows1253EncodingAutomatically()
     {
         using var stream = GetResourceStream("1253.txt");
         using var reader = ReadCsv.FromStream(stream, delimiter: ';', hasHeaders: true);
 
         reader.Read();
-        Assert.Equal("Βέλγιο", reader[1]);
+        await Assert.That(reader[1]).IsEqualTo("Βέλγιο");
     }
 
-    [Fact]
-    public void ExplicitEncodingOverridesDetection()
+    [Test]
+    public async Task ExplicitEncodingOverridesDetection()
     {
         using var stream = GetResourceStream("utf8.txt");
         using var reader = ReadCsv.FromStream(stream, encoding: Encoding.ASCII, delimiter: ';', hasHeaders: true);
 
         reader.Read();
         // When forcing ASCII, the ë in België will be replaced with a fallback character
-        Assert.NotEqual("België", reader[1]);
+        await Assert.That(reader[1]).IsNotEqualTo("België");
     }
 
-    [Fact]
-    public void HandlesEmptyStream()
+    [Test]
+    public async Task HandlesEmptyStream()
     {
         using var emptyStream = new MemoryStream();
         using var reader = ReadCsv.FromStream(emptyStream);
 
         // Should not throw, just return empty result
-        Assert.False(reader.Read());
+        await Assert.That(reader.Read()).IsFalse();
     }
 
-    [Fact]
-    public void HandlesTextWithMultipleEncodings()
+    [Test]
+    public async Task HandlesTextWithMultipleEncodings()
     {
         // Comma in CSV is a delimiter, so we need to use something else as text separator
         string mixedText = "English text| Немецкий текст| 日本語テキスト";
@@ -77,11 +76,11 @@ public class EncodingDetectionTests
         using var reader = ReadCsv.FromStream(stream);
 
         reader.Read();
-        Assert.Equal(mixedText, reader[0]);
+        await Assert.That(reader[0]).IsEqualTo(mixedText);
     }
 
-    [Fact]
-    public void HandlesStreamWithoutSeek()
+    [Test]
+    public async Task HandlesStreamWithoutSeek()
     {
         string content = "test1,test2\nvalue1,value2";
         var bytes = Encoding.UTF8.GetBytes(content);
@@ -91,33 +90,36 @@ public class EncodingDetectionTests
         using var reader = ReadCsv.FromStream(nonSeekableStream);
 
         // Should default to UTF8 and read correctly without seeking
-        Assert.True(reader.Read());
-        Assert.Equal("test1", reader[0]);
-        Assert.Equal("test2", reader[1]);
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader[0]).IsEqualTo("test1");
+        await Assert.That(reader[1]).IsEqualTo("test2");
     }
 
-    [Theory]
-    [InlineData("ASCII")]
-    [InlineData("ISO-8859-1")]
-    [InlineData("Windows-1252")]
-    [InlineData("utf-8")]
-    [InlineData("utf-16")]
-    public void DetectsCommonEncodings(string encodingName)
+    [Test]
+    [Arguments("ASCII")]
+    [Arguments("ISO-8859-1")]
+    [Arguments("Windows-1252")]
+    [Arguments("utf-8")]
+    [Arguments("utf-16")]
+    public async Task DetectsCommonEncodings(string encodingName)
     {
         string testData = "Column1,Column2\nValue1,Value2";
         var encoding = Encoding.GetEncoding(encodingName);
-        var bytes = encoding.GetBytes(testData);
+        // UTF-16 with its byte order mark: the library doesn't detect UTF-16 without one (it reads it as UTF-8, with
+        // a NUL after every character). Under xUnit this case passed anyway, because Assert.Equal compared the
+        // strings with the current culture, which ignores NUL characters.
+        var bytes = encodingName == "utf-16" ? [.. encoding.GetPreamble(), .. encoding.GetBytes(testData)] : encoding.GetBytes(testData);
 
         using var stream = new MemoryStream(bytes);
         using var reader = ReadCsv.FromStream(stream, hasHeaders: true);
 
         reader.Read();
-        Assert.Equal("Value1", reader[0]);
-        Assert.Equal("Value2", reader[1]);
+        await Assert.That(reader[0]).IsEqualTo("Value1");
+        await Assert.That(reader[1]).IsEqualTo("Value2");
     }
 
-    [Fact]
-    public void DetectsBomCorrectlyWhenPresent()
+    [Test]
+    public async Task DetectsBomCorrectlyWhenPresent()
     {
         // Create a UTF-8 file with BOM
         string text = "Header1,Header2\nData1,Data2";
@@ -132,13 +134,13 @@ public class EncodingDetectionTests
         using var reader = ReadCsv.FromStream(stream, hasHeaders: true);
 
         reader.Read();
-        Assert.Equal("Data1", reader[0]);
-        Assert.Equal("Data2", reader[1]);
+        await Assert.That(reader[0]).IsEqualTo("Data1");
+        await Assert.That(reader[1]).IsEqualTo("Data2");
     }
 
     private Stream GetResourceStream(string resourceName)
     {
-        var assembly = Assembly.GetExecutingAssembly();
+        var assembly = System.Reflection.Assembly.GetExecutingAssembly();
         return assembly.GetManifestResourceStream($"Net.Code.Csv.Tests.Unit.SampleFiles.{resourceName}");
     }
 }

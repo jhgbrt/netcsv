@@ -1,4 +1,5 @@
 using System.IO;
+using System.Threading.Tasks;
 
 namespace Net.Code.Csv.Tests.Unit.Inspection;
 
@@ -12,21 +13,21 @@ internal static class Samples
 
 public class CsvDialectTests
 {
-    [Fact]
-    public void Default_MatchesReadCsvDefaults()
+    [Test]
+    public async Task Default_MatchesReadCsvDefaults()
     {
         var layout = CsvDialect.Default.ToLayout();
-        Assert.Equal(new Net.Code.Csv.Impl.CsvLayout(), layout);
-        Assert.Null(CsvDialect.Default.Culture);
-        Assert.Null(CsvDialect.Default.Encoding);
+        await Assert.That(layout).IsEqualTo(new Net.Code.Csv.Impl.CsvLayout());
+        await Assert.That(CsvDialect.Default.Culture).IsNull();
+        await Assert.That(CsvDialect.Default.Encoding).IsNull();
     }
 
-    [Fact]
-    public void ToLayout_CopiesEveryField()
+    [Test]
+    public async Task ToLayout_CopiesEveryField()
     {
         var dialect = new CsvDialect(Delimiter: ';', Quote: null, Escape: '\\', Comment: null, HasHeaders: true);
         var layout = dialect.ToLayout();
-        Assert.Equal((';', (char?)null, '\\', (char?)null, true), (layout.Delimiter, layout.Quote, layout.Escape, layout.Comment, layout.HasHeaders));
+        await Assert.That((layout.Delimiter, layout.Quote, layout.Escape, layout.Comment, layout.HasHeaders)).IsEqualTo((';', (char?)null, '\\', (char?)null, true));
     }
 }
 
@@ -37,37 +38,37 @@ public class ReadCsvDialectTests
     private static readonly CsvDialect Belgian = new(
         Delimiter: ';', HasHeaders: true, Culture: CultureInfo.GetCultureInfo("nl-BE"));
 
-    [Fact]
-    public void FromString_WithSemicolonDecimalCommaDialect_ReadsDecimal()
+    [Test]
+    public async Task FromString_WithSemicolonDecimalCommaDialect_ReadsDecimal()
     {
         var row = ReadCsv.FromString<Row>(Belgian, "Name;Amount\nJan;1.234,56\n").Single();
-        Assert.Equal(new Row("Jan", 1234.56m), row);
+        await Assert.That(row).IsEqualTo(new Row("Jan", 1234.56m));
     }
 
-    [Fact]
-    public void FromString_DataReader_UsesDelimiterAndHeader()
+    [Test]
+    public async Task FromString_DataReader_UsesDelimiterAndHeader()
     {
         using var reader = ReadCsv.FromString(Belgian, "Name;Amount\nJan;1.234,56\n");
-        Assert.True(reader.Read());
-        Assert.Equal("Name", reader.GetName(0));
-        Assert.Equal("1.234,56", reader.GetString(1));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetName(0)).IsEqualTo("Name");
+        await Assert.That(reader.GetString(1)).IsEqualTo("1.234,56");
     }
 
-    [Fact]
-    public void FromStream_AndFromFile_ReadTheSameAsFromString()
+    [Test]
+    public async Task FromStream_AndFromFile_ReadTheSameAsFromString()
     {
         var bytes = Encoding.UTF8.GetBytes("Name;Amount\nJan;1.234,56\n");
         using var stream = new MemoryStream(bytes);
-        Assert.Equal(1234.56m, ReadCsv.FromStream<Row>(Belgian, stream).Single().Amount);
+        await Assert.That(ReadCsv.FromStream<Row>(Belgian, stream).Single().Amount).IsEqualTo(1234.56m);
 
         var path = Path.GetTempFileName();
         try
         {
             File.WriteAllBytes(path, bytes);
-            Assert.Equal(1234.56m, ReadCsv.FromFile<Row>(Belgian, path).Single().Amount);
+            await Assert.That(ReadCsv.FromFile<Row>(Belgian, path).Single().Amount).IsEqualTo(1234.56m);
             using var reader = ReadCsv.FromFile(Belgian, path);
-            Assert.True(reader.Read());
-            Assert.Equal("Jan", reader.GetString(0));
+            await Assert.That(reader.Read()).IsTrue();
+            await Assert.That(reader.GetString(0)).IsEqualTo("Jan");
         }
         finally
         {
@@ -75,239 +76,239 @@ public class ReadCsvDialectTests
         }
     }
 
-    [Fact]
-    public void ExistingCallWithNullQuote_StillCompilesAndDisablesQuoting()
+    [Test]
+    public async Task ExistingCallWithNullQuote_StillCompilesAndDisablesQuoting()
     {
         using var reader = ReadCsv.FromString("a,\"b\"\n", null);
-        Assert.True(reader.Read());
-        Assert.Equal("\"b\"", reader.GetString(1));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetString(1)).IsEqualTo("\"b\"");
     }
 }
 
 public class InspectorSamplingTests
 {
-    [Fact]
-    public void LargeInput_StopsAtMaxRows_AndReportsTruncation()
+    [Test]
+    public async Task LargeInput_StopsAtMaxRows_AndReportsTruncation()
     {
         var input = "Id,Value\n" + string.Join("\n", Enumerable.Range(1, 1_000_000).Select(i => $"{i},x")) + "\n";
         var inspection = CsvInspector.InspectString(input);
-        Assert.Equal(10_000, inspection.RowsSampled);
-        Assert.False(inspection.ReachedEnd);
+        await Assert.That(inspection.RowsSampled).IsEqualTo(10_000);
+        await Assert.That(inspection.ReachedEnd).IsFalse();
     }
 
-    [Fact]
-    public void SmallInput_ReachesEnd()
+    [Test]
+    public async Task SmallInput_ReachesEnd()
     {
         var inspection = CsvInspector.InspectString("a,b\n1,2\n");
-        Assert.Equal(1, inspection.RowsSampled);
-        Assert.True(inspection.ReachedEnd);
+        await Assert.That(inspection.RowsSampled).IsEqualTo(1);
+        await Assert.That(inspection.ReachedEnd).IsTrue();
     }
 
-    [Fact]
-    public void ExactlyMaxRows_ReachesEnd()
+    [Test]
+    public async Task ExactlyMaxRows_ReachesEnd()
     {
         var inspection = CsvInspector.InspectString("Id,V\n1,a\n2,b\n3,c\n", new InspectOptions { MaxRows = 3 });
-        Assert.Equal(3, inspection.RowsSampled);
-        Assert.True(inspection.ReachedEnd);
+        await Assert.That(inspection.RowsSampled).IsEqualTo(3);
+        await Assert.That(inspection.ReachedEnd).IsTrue();
     }
 
-    [Fact]
-    public void SeekableStream_IsReturnedToItsPosition()
+    [Test]
+    public async Task SeekableStream_IsReturnedToItsPosition()
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes("xx" + Samples.SemicolonDecimalComma));
         stream.Position = 2;
         var inspection = CsvInspector.InspectStream(stream);
-        Assert.Equal(2, stream.Position);
-        Assert.Equal(';', inspection.Dialect.Delimiter);
+        await Assert.That(stream.Position).IsEqualTo(2);
+        await Assert.That(inspection.Dialect.Delimiter).IsEqualTo(';');
     }
 
-    [Fact]
-    public void MaxBytes_CutsAtALineBoundary_AndEstimatesRows()
+    [Test]
+    public async Task MaxBytes_CutsAtALineBoundary_AndEstimatesRows()
     {
         var input = "Id,Value\n" + string.Join("\n", Enumerable.Range(1, 1000).Select(i => $"{i:D4},x")) + "\n";
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(input));
         var inspection = CsvInspector.InspectStream(stream, new InspectOptions { MaxBytes = 100 });
-        Assert.False(inspection.ReachedEnd);
-        Assert.Equal(0, inspection.AnomalyCount);
-        Assert.InRange(inspection.EstimatedRows.Value, 800, 1200);
+        await Assert.That(inspection.ReachedEnd).IsFalse();
+        await Assert.That(inspection.AnomalyCount).IsEqualTo(0);
+        await Assert.That(inspection.EstimatedRows.Value).IsBetween(800, 1200);
     }
 
-    [Fact]
-    public void Utf8WithBom_IsDetectedWithHighConfidence()
+    [Test]
+    public async Task Utf8WithBom_IsDetectedWithHighConfidence()
     {
         var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes("Naam;Stad\nJosé;Liège\n")).ToArray();
         var inspection = CsvInspector.InspectStream(new MemoryStream(bytes));
-        Assert.Equal("utf-8", inspection.Dialect.Encoding.WebName);
-        Assert.Equal(Confidence.High, inspection.EncodingConfidence);
-        Assert.Equal("Naam", inspection.Columns[0].Name);
-        Assert.Equal("José", inspection.Columns[0].Examples[0]);
+        await Assert.That(inspection.Dialect.Encoding.WebName).IsEqualTo("utf-8");
+        await Assert.That(inspection.EncodingConfidence).IsEqualTo(Confidence.High);
+        await Assert.That(inspection.Columns[0].Name).IsEqualTo("Naam");
+        await Assert.That(inspection.Columns[0].Examples[0]).IsEqualTo("José");
     }
 }
 
 public class DelimiterDetectionTests
 {
-    [Fact]
-    public void SemicolonSeparatedFile()
+    [Test]
+    public async Task SemicolonSeparatedFile()
     {
         var inspection = CsvInspector.InspectString(Samples.SemicolonDecimalComma);
-        Assert.Equal((';', Confidence.High), (inspection.Dialect.Delimiter, inspection.DelimiterConfidence));
+        await Assert.That((inspection.Dialect.Delimiter, inspection.DelimiterConfidence)).IsEqualTo((';', Confidence.High));
     }
 
-    [Fact]
-    public void DelimiterInsideQuotedFields_IsIgnored()
+    [Test]
+    public async Task DelimiterInsideQuotedFields_IsIgnored()
     {
         var inspection = CsvInspector.InspectString("a,b\n\"x;y\",1\n\"z;w\",2\n");
-        Assert.Equal(',', inspection.Dialect.Delimiter);
+        await Assert.That(inspection.Dialect.Delimiter).IsEqualTo(',');
     }
 
-    [Fact]
-    public void SingleColumnInput()
+    [Test]
+    public async Task SingleColumnInput()
     {
         var inspection = CsvInspector.InspectString("Name\nJan\nPiet\n");
-        Assert.Single(inspection.Columns);
-        Assert.Equal((',', Confidence.Low), (inspection.Dialect.Delimiter, inspection.DelimiterConfidence));
+        await Assert.That(inspection.Columns).HasSingleItem();
+        await Assert.That((inspection.Dialect.Delimiter, inspection.DelimiterConfidence)).IsEqualTo((',', Confidence.Low));
     }
 
-    [Theory]
-    [InlineData("a\tb\n1\t2\n", '\t')]
-    [InlineData("a|b\n1|2\n", '|')]
-    public void OtherCandidates(string input, char expected)
-        => Assert.Equal(expected, CsvInspector.InspectString(input).Dialect.Delimiter);
+    [Test]
+    [Arguments("a\tb\n1\t2\n", '\t')]
+    [Arguments("a|b\n1|2\n", '|')]
+    public async Task OtherCandidates(string input, char expected)
+        => await Assert.That(CsvInspector.InspectString(input).Dialect.Delimiter).IsEqualTo(expected);
 
-    [Fact]
-    public void OneLineInTwentyDiffers_GivesMedium()
+    [Test]
+    public async Task OneLineInTwentyDiffers_GivesMedium()
     {
         var lines = Enumerable.Range(1, 40).Select(i => i == 20 ? "1;2;3" : "1;2");
         var inspection = CsvInspector.InspectString(string.Join("\n", lines) + "\n");
-        Assert.Equal((';', Confidence.Medium), (inspection.Dialect.Delimiter, inspection.DelimiterConfidence));
+        await Assert.That((inspection.Dialect.Delimiter, inspection.DelimiterConfidence)).IsEqualTo((';', Confidence.Medium));
     }
 
-    [Fact]
-    public void DecimalCommaWithoutHeader_TieGoesToSemicolon()
+    [Test]
+    public async Task DecimalCommaWithoutHeader_TieGoesToSemicolon()
     {
         // ',' also splits every line into two fields here: "Jan;1.234" and "56".
         var inspection = CsvInspector.InspectString("Jan;1.234,56\nPiet;12,00\n");
-        Assert.Equal((';', Confidence.Medium), (inspection.Dialect.Delimiter, inspection.DelimiterConfidence));
-        Assert.Equal(typeof(decimal), inspection.Columns[1].Type);
+        await Assert.That((inspection.Dialect.Delimiter, inspection.DelimiterConfidence)).IsEqualTo((';', Confidence.Medium));
+        await Assert.That(inspection.Columns[1].Type).IsEqualTo(typeof(decimal));
     }
 
-    [Fact]
-    public void DecimalCommaWithStrayLine_TieGoesToSemicolon()
+    [Test]
+    public async Task DecimalCommaWithStrayLine_TieGoesToSemicolon()
     {
         var lines = new[] { "Name;Amount" }.Concat(Enumerable.Range(1, 30).Select(i => $"N{i};{i},50")).Append("X;y;z");
         var inspection = CsvInspector.InspectString(string.Join("\n", lines) + "\n");
-        Assert.Equal(';', inspection.Dialect.Delimiter);
-        Assert.Equal(typeof(decimal), inspection.Columns[1].Type);
+        await Assert.That(inspection.Dialect.Delimiter).IsEqualTo(';');
+        await Assert.That(inspection.Columns[1].Type).IsEqualTo(typeof(decimal));
     }
 
-    [Fact]
-    public void NumbersWithDecimalComma_InBothCandidates_TieGoesToTypedFields()
-        => Assert.Equal(';', CsvInspector.InspectString("1;2,5\n3;4,5\n").Dialect.Delimiter);
+    [Test]
+    public async Task NumbersWithDecimalComma_InBothCandidates_TieGoesToTypedFields()
+        => await Assert.That(CsvInspector.InspectString("1;2,5\n3;4,5\n").Dialect.Delimiter).IsEqualTo(';');
 }
 
 public class TypeInferenceTests
 {
-    [Fact]
-    public void NullableIntegerColumn()
+    [Test]
+    public async Task NullableIntegerColumn()
     {
         var column = CsvInspector.InspectString("Id,V\n1,1\n2,\n3,3\n").Columns[1];
-        Assert.Equal((typeof(int), true, 1, 0), (column.Type, column.AllowNull, column.EmptyCount, column.NonFittingCount));
+        await Assert.That((column.Type, column.AllowNull, column.EmptyCount, column.NonFittingCount)).IsEqualTo((typeof(int), true, 1, 0));
     }
 
-    [Fact]
-    public void TooManyOutliers_GivesString()
+    [Test]
+    public async Task TooManyOutliers_GivesString()
     {
         var input = Samples.IntColumnWithOutliers(100, i => i > 90 ? "n/a" : $"{i}");
-        Assert.Equal(typeof(string), CsvInspector.InspectString(input).Columns[1].Type);
+        await Assert.That(CsvInspector.InspectString(input).Columns[1].Type).IsEqualTo(typeof(string));
     }
 
-    [Theory]
-    [InlineData("true|False|TRUE", typeof(bool))]
-    [InlineData("1|2|3", typeof(int))]
-    [InlineData("1|3000000000|3", typeof(long))]
-    [InlineData("1|2.5|3", typeof(decimal))]
-    [InlineData("1|2.5e3|3", typeof(double))]
-    [InlineData("2026-01-02|2026-12-31|2026-06-30", typeof(DateTime))]
-    [InlineData("0f8fad5b-d9cb-469f-a165-70867728950e|7c9e6679-7425-40de-944b-e07fc1f90ae7|2c1b6a8e-1f3a-4f6b-9c5d-8e7f6a5b4c3d", typeof(Guid))]
-    [InlineData("a|b|c", typeof(string))]
-    public void NarrowestType(string values, Type expected)
+    [Test]
+    [Arguments("true|False|TRUE", typeof(bool))]
+    [Arguments("1|2|3", typeof(int))]
+    [Arguments("1|3000000000|3", typeof(long))]
+    [Arguments("1|2.5|3", typeof(decimal))]
+    [Arguments("1|2.5e3|3", typeof(double))]
+    [Arguments("2026-01-02|2026-12-31|2026-06-30", typeof(DateTime))]
+    [Arguments("0f8fad5b-d9cb-469f-a165-70867728950e|7c9e6679-7425-40de-944b-e07fc1f90ae7|2c1b6a8e-1f3a-4f6b-9c5d-8e7f6a5b4c3d", typeof(Guid))]
+    [Arguments("a|b|c", typeof(string))]
+    public async Task NarrowestType(string values, Type expected)
     {
         var input = "Id,V\n" + string.Join("\n", values.Split('|').Select((v, i) => $"{i},{v}")) + "\n";
-        Assert.Equal(expected, CsvInspector.InspectString(input).Columns[1].Type);
+        await Assert.That(CsvInspector.InspectString(input).Columns[1].Type).IsEqualTo(expected);
     }
 
-    [Fact]
-    public void Examples_AreThreeDistinctValuesInOrder()
+    [Test]
+    public async Task Examples_AreThreeDistinctValuesInOrder()
     {
         var column = CsvInspector.InspectString("Id,V\n1,a\n2,a\n3,b\n4,\n5,c\n6,d\n").Columns[1];
-        Assert.Equal(["a", "b", "c"], column.Examples);
+        await Assert.That(column.Examples).IsEquivalentTo(["a", "b", "c"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void LeadingZeros_StayText()
+    [Test]
+    public async Task LeadingZeros_StayText()
     {
         var column = CsvInspector.InspectString("Code,N\n0123,1\n0456,2\n").Columns[0];
-        Assert.Equal(typeof(string), column.Type);
+        await Assert.That(column.Type).IsEqualTo(typeof(string));
     }
 
-    [Fact]
-    public void ZeroAndDecimalsBelowOne_AreNumbers()
-        => Assert.Equal(typeof(decimal), CsvInspector.InspectString("Id,V\n1,0\n2,0.5\n3,-0.25\n").Columns[1].Type);
+    [Test]
+    public async Task ZeroAndDecimalsBelowOne_AreNumbers()
+        => await Assert.That(CsvInspector.InspectString("Id,V\n1,0\n2,0.5\n3,-0.25\n").Columns[1].Type).IsEqualTo(typeof(decimal));
 
-    [Fact]
-    public void IntegersWithOneDecimal_GiveDecimal()
+    [Test]
+    public async Task IntegersWithOneDecimal_GiveDecimal()
     {
         var input = Samples.IntColumnWithOutliers(100, i => i == 50 ? "2.5" : $"{i}");
         var column = CsvInspector.InspectString(input).Columns[1];
-        Assert.Equal((typeof(decimal), 0), (column.Type, column.NonFittingCount));
+        await Assert.That((column.Type, column.NonFittingCount)).IsEqualTo((typeof(decimal), 0));
     }
 }
 
 public class SeparatorDetectionTests
 {
-    [Fact]
-    public void DecimalComma()
+    [Test]
+    public async Task DecimalComma()
     {
         var inspection = CsvInspector.InspectString(Samples.SemicolonDecimalComma);
-        Assert.Equal((",", ".", Confidence.High), (inspection.DecimalSeparator, inspection.GroupSeparator, inspection.NumberFormatConfidence));
-        Assert.Equal(typeof(decimal), inspection.Columns[1].Type);
+        await Assert.That((inspection.DecimalSeparator, inspection.GroupSeparator, inspection.NumberFormatConfidence)).IsEqualTo((",", ".", Confidence.High));
+        await Assert.That(inspection.Columns[1].Type).IsEqualTo(typeof(decimal));
     }
 
-    [Fact]
-    public void AmbiguousValuesOnly()
+    [Test]
+    public async Task AmbiguousValuesOnly()
     {
         var inspection = CsvInspector.InspectString("Amount\n1.234\n5.678\n");
-        Assert.Equal(Confidence.Low, inspection.NumberFormatConfidence);
-        Assert.Equal(["1.234", "5.678"], inspection.AmbiguousNumbers);
-        Assert.Contains("ambiguous 1.234, 5.678", inspection.ToString());
+        await Assert.That(inspection.NumberFormatConfidence).IsEqualTo(Confidence.Low);
+        await Assert.That(inspection.AmbiguousNumbers).IsEquivalentTo(["1.234", "5.678"], CollectionOrdering.Matching);
+        await Assert.That(inspection.ToString()).Contains("ambiguous 1.234, 5.678");
     }
 
-    [Fact]
-    public void ConflictingEvidence_KeepsInvariant()
+    [Test]
+    public async Task ConflictingEvidence_KeepsInvariant()
     {
         var inspection = CsvInspector.InspectString("A;B\n1,5;2.5\n");
-        Assert.Equal((".", Confidence.Low), (inspection.DecimalSeparator, inspection.NumberFormatConfidence));
+        await Assert.That((inspection.DecimalSeparator, inspection.NumberFormatConfidence)).IsEqualTo((".", Confidence.Low));
     }
 
-    [Fact]
-    public void ConflictingEvidence_DoesNotReadCommaValuesAsLargeNumbers()
+    [Test]
+    public async Task ConflictingEvidence_DoesNotReadCommaValuesAsLargeNumbers()
     {
         // In the invariant culture NumberStyles.Number reads 1,5 as 15 and 12,00 as 1200.
         var inspection = CsvInspector.InspectString("A;B\n1,5;2.5\n12,00;3.5\n");
-        Assert.Equal(typeof(string), inspection.Columns[0].Type);
-        Assert.Equal(typeof(decimal), inspection.Columns[1].Type);
+        await Assert.That(inspection.Columns[0].Type).IsEqualTo(typeof(string));
+        await Assert.That(inspection.Columns[1].Type).IsEqualTo(typeof(decimal));
     }
 
-    [Fact]
-    public void GroupSeparatorOutOfPlace_DoesNotFit()
-        => Assert.Equal(typeof(string), CsvInspector.InspectString("Id,V\n1,\"1,2,3\"\n2,\"12,34\"\n").Columns[1].Type);
+    [Test]
+    public async Task GroupSeparatorOutOfPlace_DoesNotFit()
+        => await Assert.That(CsvInspector.InspectString("Id,V\n1,\"1,2,3\"\n2,\"12,34\"\n").Columns[1].Type).IsEqualTo(typeof(string));
 
-    [Fact]
-    public void DotDecimal_KeepsInvariantCulture()
+    [Test]
+    public async Task DotDecimal_KeepsInvariantCulture()
     {
         var inspection = CsvInspector.InspectString("Id,Amount\n1,10.5\n2,11.25\n");
-        Assert.Equal((".", Confidence.High), (inspection.DecimalSeparator, inspection.NumberFormatConfidence));
-        Assert.Null(inspection.Dialect.Culture);
+        await Assert.That((inspection.DecimalSeparator, inspection.NumberFormatConfidence)).IsEqualTo((".", Confidence.High));
+        await Assert.That(inspection.Dialect.Culture).IsNull();
     }
 }
 
@@ -316,201 +317,201 @@ public class DateFormatDetectionTests
     private static CsvColumnProfile DateColumn(params string[] values)
         => CsvInspector.InspectString("Id;Date\n" + string.Join("\n", values.Select((v, i) => $"{i};{v}")) + "\n").Columns[1];
 
-    [Fact]
-    public void UnambiguousDayFirstDates()
+    [Test]
+    public async Task UnambiguousDayFirstDates()
     {
         var column = DateColumn("03/04/2026", "25/12/2026");
-        Assert.Equal((typeof(DateTime), "dd/MM/yyyy", Confidence.High), (column.Type, column.Format, column.FormatConfidence));
+        await Assert.That((column.Type, column.Format, column.FormatConfidence)).IsEqualTo((typeof(DateTime), "dd/MM/yyyy", Confidence.High));
     }
 
-    [Fact]
-    public void UnambiguousMonthFirstDates()
-        => Assert.Equal("MM/dd/yyyy", DateColumn("03/04/2026", "12/25/2026").Format);
+    [Test]
+    public async Task UnambiguousMonthFirstDates()
+        => await Assert.That(DateColumn("03/04/2026", "12/25/2026").Format).IsEqualTo("MM/dd/yyyy");
 
-    [Fact]
-    public void AmbiguousDates()
+    [Test]
+    public async Task AmbiguousDates()
     {
         var column = DateColumn("03/04/2026", "05/06/2026");
-        Assert.Equal(Confidence.Low, column.FormatConfidence);
-        Assert.Equal(["dd/MM/yyyy", "MM/dd/yyyy"], new[] { column.Format }.Concat(column.FormatAlternatives));
+        await Assert.That(column.FormatConfidence).IsEqualTo(Confidence.Low);
+        await Assert.That(new[] { column.Format }.Concat(column.FormatAlternatives)).IsEquivalentTo(["dd/MM/yyyy", "MM/dd/yyyy"], CollectionOrdering.Matching);
     }
 
-    [Theory]
-    [InlineData("2026-12-25", "yyyy-MM-dd")]
-    [InlineData("2026-12-25T10:30:00", "yyyy-MM-dd'T'HH:mm:ss")]
-    [InlineData("25.12.2026", "dd.MM.yyyy")]
-    [InlineData("25-12-2026 10:30", "dd-MM-yyyy HH:mm")]
-    [InlineData("5/1/2026", "d/M/yyyy")]
-    public void Patterns(string value, string format)
-        => Assert.Equal(format, DateColumn(value, value).Format);
+    [Test]
+    [Arguments("2026-12-25", "yyyy-MM-dd")]
+    [Arguments("2026-12-25T10:30:00", "yyyy-MM-dd'T'HH:mm:ss")]
+    [Arguments("25.12.2026", "dd.MM.yyyy")]
+    [Arguments("25-12-2026 10:30", "dd-MM-yyyy HH:mm")]
+    [Arguments("5/1/2026", "d/M/yyyy")]
+    public async Task Patterns(string value, string format)
+        => await Assert.That(DateColumn(value, value).Format).IsEqualTo(format);
 
-    [Fact]
-    public void DayFirstDates_AreReadBackWithTheDialectCulture()
+    [Test]
+    public async Task DayFirstDates_AreReadBackWithTheDialectCulture()
     {
         var input = "Id;Date\n1;03/04/2026\n2;25/12/2026\n";
         var inspection = CsvInspector.InspectString(input);
         var dates = ReadCsv.FromString<DateRow>(inspection.Dialect, input).Select(r => r.Date).ToList();
-        Assert.Equal([new DateTime(2026, 4, 3), new DateTime(2026, 12, 25)], dates);
+        await Assert.That(dates).IsEquivalentTo([new DateTime(2026, 4, 3), new DateTime(2026, 12, 25)], CollectionOrdering.Matching);
     }
 
     private record DateRow(int Id, DateTime Date);
 
-    [Theory]
-    [InlineData("25.12.2026", "03.04.2026")]
-    [InlineData("25-12-2026", "03-04-2026")]
-    [InlineData("25/12/2026", "3/4/2026")]
-    public void OtherDayFirstSeparators_AreReadBackWithTheDialectCulture(string christmas, string april)
+    [Test]
+    [Arguments("25.12.2026", "03.04.2026")]
+    [Arguments("25-12-2026", "03-04-2026")]
+    [Arguments("25/12/2026", "3/4/2026")]
+    public async Task OtherDayFirstSeparators_AreReadBackWithTheDialectCulture(string christmas, string april)
     {
         var input = $"Id;Date\n1;{christmas}\n2;{april}\n";
         var inspection = CsvInspector.InspectString(input);
         var dates = ReadCsv.FromString<DateRow>(inspection.Dialect, input).Select(r => r.Date).ToList();
-        Assert.Equal([new DateTime(2026, 12, 25), new DateTime(2026, 4, 3)], dates);
+        await Assert.That(dates).IsEquivalentTo([new DateTime(2026, 12, 25), new DateTime(2026, 4, 3)], CollectionOrdering.Matching);
     }
 }
 
 public class HeaderDetectionTests
 {
-    [Fact]
-    public void HeaderAboveNumericData()
+    [Test]
+    public async Task HeaderAboveNumericData()
     {
         var inspection = CsvInspector.InspectString("Id,Amount\n1,10.5\n2,11.0\n");
-        Assert.True(inspection.Dialect.HasHeaders);
-        Assert.Equal(["Id", "Amount"], inspection.Columns.Select(c => c.Name));
+        await Assert.That(inspection.Dialect.HasHeaders).IsTrue();
+        await Assert.That(inspection.Columns.Select(c => c.Name)).IsEquivalentTo(["Id", "Amount"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void NoHeader()
+    [Test]
+    public async Task NoHeader()
     {
         var inspection = CsvInspector.InspectString("1,10.5\n2,11.0\n");
-        Assert.False(inspection.Dialect.HasHeaders);
-        Assert.Equal(["Column0", "Column1"], inspection.Columns.Select(c => c.Name));
+        await Assert.That(inspection.Dialect.HasHeaders).IsFalse();
+        await Assert.That(inspection.Columns.Select(c => c.Name)).IsEquivalentTo(["Column0", "Column1"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void AllTextWithRepeatedFirstValue_HasNoHeader()
+    [Test]
+    public async Task AllTextWithRepeatedFirstValue_HasNoHeader()
     {
         var inspection = CsvInspector.InspectString("a,b\nc,d\na,e\n");
-        Assert.Equal((false, Confidence.Medium), (inspection.Dialect.HasHeaders, inspection.HeaderConfidence));
+        await Assert.That((inspection.Dialect.HasHeaders, inspection.HeaderConfidence)).IsEqualTo((false, Confidence.Medium));
     }
 
-    [Fact]
-    public void SingleLine_HasNoHeader()
+    [Test]
+    public async Task SingleLine_HasNoHeader()
     {
         var inspection = CsvInspector.InspectString("a,b\n");
-        Assert.Equal((false, Confidence.Low), (inspection.Dialect.HasHeaders, inspection.HeaderConfidence));
+        await Assert.That((inspection.Dialect.HasHeaders, inspection.HeaderConfidence)).IsEqualTo((false, Confidence.Low));
     }
 }
 
 public class InspectOverrideTests
 {
-    [Fact]
-    public void FixedDelimiter()
+    [Test]
+    public async Task FixedDelimiter()
     {
         var inspection = CsvInspector.InspectString("a|b\n1|2\n", new InspectOptions { Delimiter = '|' });
-        Assert.Equal(('|', Confidence.Given), (inspection.Dialect.Delimiter, inspection.DelimiterConfidence));
-        Assert.All(inspection.Columns, c => Assert.Equal(typeof(int), c.Type));
-        Assert.Equal(2, inspection.Columns.Count);
+        await Assert.That((inspection.Dialect.Delimiter, inspection.DelimiterConfidence)).IsEqualTo(('|', Confidence.Given));
+        await Assert.That(inspection.Columns).All(c => c.Type == typeof(int));
+        await Assert.That(inspection.Columns.Count).IsEqualTo(2);
     }
 
-    [Fact]
-    public void FixedHeader()
+    [Test]
+    public async Task FixedHeader()
     {
         var inspection = CsvInspector.InspectString("1,10.5\n2,11.0\n", new InspectOptions { HasHeaders = true });
-        Assert.Equal((true, Confidence.Given), (inspection.Dialect.HasHeaders, inspection.HeaderConfidence));
-        Assert.Equal("1", inspection.Columns[0].Name);
-        Assert.Equal(1, inspection.RowsSampled);
+        await Assert.That((inspection.Dialect.HasHeaders, inspection.HeaderConfidence)).IsEqualTo((true, Confidence.Given));
+        await Assert.That(inspection.Columns[0].Name).IsEqualTo("1");
+        await Assert.That(inspection.RowsSampled).IsEqualTo(1);
     }
 
-    [Fact]
-    public void FixedEncoding()
+    [Test]
+    public async Task FixedEncoding()
     {
         var latin1 = Encoding.GetEncoding("iso-8859-1");
         var inspection = CsvInspector.InspectStream(new MemoryStream(latin1.GetBytes("Stad\nLiège\nGent\n")), new InspectOptions { Encoding = latin1 });
-        Assert.Equal(Confidence.Given, inspection.EncodingConfidence);
-        Assert.Equal("Liège", inspection.Columns[0].Examples[0]);
+        await Assert.That(inspection.EncodingConfidence).IsEqualTo(Confidence.Given);
+        await Assert.That(inspection.Columns[0].Examples[0]).IsEqualTo("Liège");
     }
 
-    [Fact]
-    public void NonUtf8Stream_WithoutEncoding_IsDecodedByGuess()
+    [Test]
+    public async Task NonUtf8Stream_WithoutEncoding_IsDecodedByGuess()
     {
         // The guessed encoding depends on whether code pages are registered; 'è' is the same byte in both candidates.
         var text = "Stad;Opmerking\n" + string.Join("\n", Enumerable.Range(1, 50).Select(i => $"Liège;très belle ville, café numéro {i} à côté"));
         var inspection = CsvInspector.InspectStream(new MemoryStream(Encoding.GetEncoding("iso-8859-1").GetBytes(text + "\n")));
-        Assert.NotEqual(Confidence.High, inspection.EncodingConfidence);
-        Assert.Equal("Liège", inspection.Columns[0].Examples[0]);
+        await Assert.That(inspection.EncodingConfidence).IsNotEqualTo(Confidence.High);
+        await Assert.That(inspection.Columns[0].Examples[0]).IsEqualTo("Liège");
     }
 }
 
 public class AnomalyTests
 {
-    [Fact]
-    public void LineWithAnExtraField()
+    [Test]
+    public async Task LineWithAnExtraField()
     {
-        var anomaly = Assert.Single(CsvInspector.InspectString("a;b\n1;2\n3;4;5\n6;7\n").Anomalies);
-        Assert.Equal((CsvAnomalyKind.FieldCount, 3L), (anomaly.Kind, anomaly.LineNumber));
-        Assert.Equal("3 fields, expected 2", anomaly.Message);
+        var anomaly = await Assert.That(CsvInspector.InspectString("a;b\n1;2\n3;4;5\n6;7\n").Anomalies).HasSingleItem();
+        await Assert.That((anomaly.Kind, anomaly.LineNumber)).IsEqualTo((CsvAnomalyKind.FieldCount, 3L));
+        await Assert.That(anomaly.Message).IsEqualTo("3 fields, expected 2");
     }
 
-    [Fact]
-    public void OneValueBreaksANumericColumn()
+    [Test]
+    public async Task OneValueBreaksANumericColumn()
     {
         var input = Samples.IntColumnWithOutliers(99, i => i == 56 ? "n/a" : $"{i}");
         var inspection = CsvInspector.InspectString(input);
-        Assert.Equal(typeof(int), inspection.Columns[1].Type);
-        var anomaly = Assert.Single(inspection.Anomalies);
-        Assert.Equal((CsvAnomalyKind.TypeMismatch, 57L, (int?)1, "n/a"), (anomaly.Kind, anomaly.LineNumber, anomaly.ColumnIndex, anomaly.Value));
+        await Assert.That(inspection.Columns[1].Type).IsEqualTo(typeof(int));
+        var anomaly = await Assert.That(inspection.Anomalies).HasSingleItem();
+        await Assert.That((anomaly.Kind, anomaly.LineNumber, anomaly.ColumnIndex, anomaly.Value)).IsEqualTo((CsvAnomalyKind.TypeMismatch, 57L, (int?)1, "n/a"));
     }
 
-    [Fact]
-    public void MalformedQuote_IsReportedAndDoesNotThrow()
+    [Test]
+    public async Task MalformedQuote_IsReportedAndDoesNotThrow()
     {
         var inspection = CsvInspector.InspectString("a,b\n\"x\"y\",1\n2,3\n");
-        var anomaly = Assert.Single(inspection.Anomalies);
-        Assert.Equal((CsvAnomalyKind.MalformedQuote, 2L), (anomaly.Kind, anomaly.LineNumber));
+        var anomaly = await Assert.That(inspection.Anomalies).HasSingleItem();
+        await Assert.That((anomaly.Kind, anomaly.LineNumber)).IsEqualTo((CsvAnomalyKind.MalformedQuote, 2L));
     }
 
-    [Fact]
-    public void ShortLine_IsReportedAndDoesNotThrow()
+    [Test]
+    public async Task ShortLine_IsReportedAndDoesNotThrow()
     {
         var inspection = CsvInspector.InspectString("a,b,c\n1,2,3\n4\n5,6,7\n");
-        Assert.Equal(3, inspection.Columns.Count);
-        Assert.Equal("1 fields, expected 3", Assert.Single(inspection.Anomalies).Message);
+        await Assert.That(inspection.Columns.Count).IsEqualTo(3);
+        await Assert.That((await Assert.That(inspection.Anomalies).HasSingleItem()).Message).IsEqualTo("1 fields, expected 3");
     }
 
-    [Fact]
-    public void ManyAnomalies_AreCappedAtTwenty_WithTotal()
+    [Test]
+    public async Task ManyAnomalies_AreCappedAtTwenty_WithTotal()
     {
         var input = Samples.IntColumnWithOutliers(1000, i => i % 25 == 0 ? "n/a" : $"{i}");
         var inspection = CsvInspector.InspectString(input);
-        Assert.Equal(40, inspection.AnomalyCount);
-        Assert.Equal(20, inspection.Anomalies.Count);
-        Assert.Equal(26L, inspection.Anomalies[0].LineNumber);
+        await Assert.That(inspection.AnomalyCount).IsEqualTo(40);
+        await Assert.That(inspection.Anomalies.Count).IsEqualTo(20);
+        await Assert.That(inspection.Anomalies[0].LineNumber).IsEqualTo(26L);
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("\n\n")]
-    [InlineData("\"unterminated")]
-    [InlineData("a,\"b\nc")]
-    [InlineData("#only a comment\n")]
-    public void OddInput_NeverThrows(string input)
+    [Test]
+    [Arguments("")]
+    [Arguments("\n\n")]
+    [Arguments("\"unterminated")]
+    [Arguments("a,\"b\nc")]
+    [Arguments("#only a comment\n")]
+    public async Task OddInput_NeverThrows(string input)
     {
         var inspection = CsvInspector.InspectString(input);
-        Assert.NotNull(inspection.ToString());
+        await Assert.That(inspection.ToString()).IsNotNull();
     }
 }
 
 public class InspectorApiTests
 {
-    [Fact]
-    public void SameInput_GivesTheSameResultTwice()
+    [Test]
+    public async Task SameInput_GivesTheSameResultTwice()
     {
         var input = Samples.IntColumnWithOutliers(500, i => i % 50 == 0 ? "n/a" : $"{i}");
-        Assert.Equal(CsvInspector.InspectString(input).ToString(), CsvInspector.InspectString(input).ToString());
+        await Assert.That(CsvInspector.InspectString(input).ToString()).IsEqualTo(CsvInspector.InspectString(input).ToString());
     }
 
-    [Fact]
-    public void InspectFile_MatchesInspectString()
+    [Test]
+    public async Task InspectFile_MatchesInspectString()
     {
         var path = Path.GetTempFileName();
         try
@@ -518,9 +519,9 @@ public class InspectorApiTests
             File.WriteAllText(path, Samples.SemicolonDecimalComma);
             var fromFile = CsvInspector.InspectFile(path);
             var fromString = CsvInspector.InspectString(Samples.SemicolonDecimalComma);
-            Assert.Equal(fromString.Columns, fromFile.Columns, ColumnComparer.Instance);
-            Assert.Equal(fromString.Dialect.Delimiter, fromFile.Dialect.Delimiter);
-            Assert.Equal("utf-8", fromFile.Dialect.Encoding.WebName);
+            await Assert.That(fromFile.Columns).IsEquivalentTo(fromString.Columns, ColumnComparer.Instance, CollectionOrdering.Matching);
+            await Assert.That(fromFile.Dialect.Delimiter).IsEqualTo(fromString.Dialect.Delimiter);
+            await Assert.That(fromFile.Dialect.Encoding.WebName).IsEqualTo("utf-8");
         }
         finally
         {
@@ -528,22 +529,22 @@ public class InspectorApiTests
         }
     }
 
-    [Fact]
-    public void RoundTrip()
+    [Test]
+    public async Task RoundTrip()
     {
         const string input = "Name;Amount\nJan;1.234,56\n";
         var inspection = CsvInspector.InspectString(input);
         var row = ReadCsv.FromString<Row>(inspection.Dialect, input).First();
-        Assert.Equal(new Row("Jan", 1234.56m), row);
+        await Assert.That(row).IsEqualTo(new Row("Jan", 1234.56m));
     }
 
-    [Fact]
-    public void RoundTrip_AfterAnInvariantReadOfTheSameType()
+    [Test]
+    public async Task RoundTrip_AfterAnInvariantReadOfTheSameType()
     {
         _ = ReadCsv.FromString<Row2>("Name;Amount\nJan;1.5\n", delimiter: ';', hasHeaders: true).Single();
         const string input = "Name;Amount\nJan;1.234,56\n";
         var inspection = CsvInspector.InspectString(input);
-        Assert.Equal(1234.56m, ReadCsv.FromString<Row2>(inspection.Dialect, input).Single().Amount);
+        await Assert.That(ReadCsv.FromString<Row2>(inspection.Dialect, input).Single().Amount).IsEqualTo(1234.56m);
     }
 
     private record Row(string Name, decimal Amount);
@@ -561,12 +562,11 @@ public class InspectorApiTests
 
 public class InspectionReportTests
 {
-    [Fact]
-    public void ReportContent()
+    [Test]
+    public async Task ReportContent()
     {
         var report = CsvInspector.InspectString(Samples.SemicolonDecimalComma).ToString();
-        Assert.Equal(
-            """
+        await Assert.That(report).IsEqualTo("""
             rows       2 read, end of input reached
             encoding   n/a (text input)
             delimiter  ';' (high)
@@ -577,17 +577,16 @@ public class InspectionReportTests
               Amount  Decimal; e.g. 1.234,56 | 12,00
             anomalies  none
 
-            """.Replace("\r\n", "\n"),
-            report);
+            """.Replace("\r\n", "\n"));
     }
 
-    [Fact]
-    public void FiftyColumns_WithManyAnomalies_FitInEightyLines()
+    [Test]
+    public async Task FiftyColumns_WithManyAnomalies_FitInEightyLines()
     {
         var header = string.Join(",", Enumerable.Range(0, 50).Select(i => $"C{i}"));
         var rows = Enumerable.Range(1, 200).Select(r => string.Join(",", Enumerable.Range(0, 50).Select(c => r % 20 == 0 ? "x" : $"{r}")));
         var report = CsvInspector.InspectString(header + "\n" + string.Join("\n", rows) + "\n").ToString();
-        Assert.InRange(report.Split('\n').Length - 1, 1, 80);
-        Assert.Contains("... and", report);
+        await Assert.That(report.Split('\n').Length - 1).IsBetween(1, 80);
+        await Assert.That(report).Contains("... and");
     }
 }

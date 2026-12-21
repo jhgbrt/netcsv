@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+
 namespace Net.Code.Csv.Tests.Unit.Csv;
 
 /// <summary>
@@ -11,7 +13,7 @@ public class WriteCsvFormattingEquivalenceTests
 
     static readonly string[] CultureNames = ["", "nl-BE", "en-US", "fr-FR", "de-CH", "sv-SE", "nb-NO", "ar-SA", "fa-IR", "hi-IN", "ja-JP"];
 
-    static void AssertSame<T>(IEnumerable<T> values)
+    static async Task AssertSame<T>(IEnumerable<T> values)
     {
         foreach (var name in CultureNames)
         {
@@ -21,9 +23,9 @@ public class WriteCsvFormattingEquivalenceTests
             {
                 var expected = new StringBuilder(converter.ToString(value, null)).QuoteIfNecessary('"', ',', '"').ToString() + Environment.NewLine;
                 var actual = WriteCsv.ToString([new Holder<T>(value)], cultureInfo: culture);
-                Assert.True(expected == actual, $"{typeof(T).Name} {value} [{name}]: expected '{expected}' but got '{actual}'");
+                await Assert.That(expected == actual).IsTrue().Because($"{typeof(T).Name} {value} [{name}]: expected '{expected}' but got '{actual}'");
                 var boxed = WriteCsv.ToString([new Holder<object>(value)], cultureInfo: culture);
-                Assert.Equal(expected, boxed);
+                await Assert.That(boxed).IsEqualTo(expected);
             }
         }
     }
@@ -52,45 +54,45 @@ public class WriteCsvFormattingEquivalenceTests
         for (var i = 0; i < 200; i++) yield return new decimal(rnd.Next(), rnd.Next(), rnd.Next(), rnd.Next(2) == 0, (byte)rnd.Next(0, 29));
     }
 
-    [Fact] public void Int32() => AssertSame(Longs().Select(v => (int)v));
-    [Fact] public void NullableInt32() => AssertSame(Longs().Select(v => (int?)v).Append(null));
-    [Fact] public void Int64() => AssertSame(Longs());
-    [Fact] public void NullableInt64() => AssertSame(Longs().Select(v => (long?)v).Append(null));
-    [Fact] public void Int16() => AssertSame(Longs().Select(v => (short)v));
-    [Fact] public void SByte() => AssertSame(Longs().Select(v => (sbyte)v));
-    [Fact] public void Byte() => AssertSame(Longs().Select(v => (byte)v));
-    [Fact] public void UInt16() => AssertSame(Longs().Select(v => (ushort)v));
-    [Fact] public void UInt32() => AssertSame(Longs().Select(v => (uint)v));
-    [Fact] public void UInt64() => AssertSame(Longs().Select(v => (ulong)v));
-    [Fact] public void Double() => AssertSame(Doubles());
-    [Fact] public void NullableDouble() => AssertSame(Doubles().Select(v => (double?)v).Append(null));
-    [Fact] public void Single() => AssertSame(Doubles().Select(v => (float)v));
-    [Fact] public void NullableSingle() => AssertSame(Doubles().Select(v => (float?)v).Append(null));
-    [Fact] public void Decimal() => AssertSame(Decimals());
-    [Fact] public void NullableDecimal() => AssertSame(Decimals().Select(v => (decimal?)v).Append(null));
-    [Fact] public void Char() => AssertSame(new[] { 'a', '\0', ',', '"', '\n', '\r', ' ', 'é', '￿' });
-    [Fact] public void NullableChar() => AssertSame(new char?[] { 'a', '\0', ',', null });
-    [Fact] public void Boolean() => AssertSame(new[] { true, false });
-    [Fact] public void NullableBoolean() => AssertSame(new bool?[] { true, false, null });
-    [Fact] public void Guid() => AssertSame(new System.Guid?[] { System.Guid.Empty, new System.Guid("0f8fad5b-d9cb-469f-a165-70867728950e"), null });
-    [Fact] public void String() => AssertSame(new[] { null, "", "a", "a,b", "a\"b", "\"", "\r\n", "x\ny", "∞" });
+    [Test] public Task Int32() => AssertSame(Longs().Select(v => (int)v));
+    [Test] public Task NullableInt32() => AssertSame(Longs().Select(v => (int?)v).Append(null));
+    [Test] public Task Int64() => AssertSame(Longs());
+    [Test] public Task NullableInt64() => AssertSame(Longs().Select(v => (long?)v).Append(null));
+    [Test] public Task Int16() => AssertSame(Longs().Select(v => (short)v));
+    [Test] public Task SByte() => AssertSame(Longs().Select(v => (sbyte)v));
+    [Test] public Task Byte() => AssertSame(Longs().Select(v => (byte)v));
+    [Test] public Task UInt16() => AssertSame(Longs().Select(v => (ushort)v));
+    [Test] public Task UInt32() => AssertSame(Longs().Select(v => (uint)v));
+    [Test] public Task UInt64() => AssertSame(Longs().Select(v => (ulong)v));
+    [Test] public Task Double() => AssertSame(Doubles());
+    [Test] public Task NullableDouble() => AssertSame(Doubles().Select(v => (double?)v).Append(null));
+    [Test] public Task Single() => AssertSame(Doubles().Select(v => (float)v));
+    [Test] public Task NullableSingle() => AssertSame(Doubles().Select(v => (float?)v).Append(null));
+    [Test] public Task Decimal() => AssertSame(Decimals());
+    [Test] public Task NullableDecimal() => AssertSame(Decimals().Select(v => (decimal?)v).Append(null));
+    [Test] public Task Char() => AssertSame(new[] { 'a', '\0', ',', '"', '\n', '\r', ' ', 'é', '￿' });
+    [Test] public Task NullableChar() => AssertSame(new char?[] { 'a', '\0', ',', null });
+    [Test] public Task Boolean() => AssertSame(new[] { true, false });
+    [Test] public Task NullableBoolean() => AssertSame(new bool?[] { true, false, null });
+    [Test] public Task Guid() => AssertSame(new System.Guid?[] { System.Guid.Empty, new System.Guid("0f8fad5b-d9cb-469f-a165-70867728950e"), null });
+    [Test] public Task String() => AssertSame(new[] { null, "", "a", "a,b", "a\"b", "\"", "\r\n", "x\ny", "∞" });
 
-    [Fact]
-    public void DateTime() => AssertSame(new System.DateTime?[]
+    [Test]
+    public Task DateTime() => AssertSame(new System.DateTime?[]
     {
         System.DateTime.MinValue, System.DateTime.MaxValue, new System.DateTime(2021, 3, 4, 5, 6, 7, 890, DateTimeKind.Utc),
         new System.DateTime(2021, 3, 4, 5, 6, 7, DateTimeKind.Local), new System.DateTime(637_500_000_000_123_456), null
     });
 
-    [Fact]
-    public void DateTimeOffset() => AssertSame(new System.DateTimeOffset?[]
+    [Test]
+    public Task DateTimeOffset() => AssertSame(new System.DateTimeOffset?[]
     {
         System.DateTimeOffset.MinValue, System.DateTimeOffset.MaxValue,
         new System.DateTimeOffset(2020, 11, 13, 10, 20, 30, System.TimeSpan.FromMinutes(-330)), null
     });
 
-    [Fact]
-    public void TimeSpan() => AssertSame(new System.TimeSpan?[]
+    [Test]
+    public Task TimeSpan() => AssertSame(new System.TimeSpan?[]
     {
         System.TimeSpan.Zero, System.TimeSpan.MinValue, System.TimeSpan.MaxValue, new System.TimeSpan(-1, -2, -3, -4, -5),
         System.TimeSpan.FromTicks(1), null

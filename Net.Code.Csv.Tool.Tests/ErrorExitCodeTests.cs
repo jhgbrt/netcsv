@@ -1,3 +1,6 @@
+using System.IO;
+using System.Threading.Tasks;
+
 namespace Net.Code.Csv.Tool.Tests;
 
 public class ErrorExitCodeTests : IDisposable
@@ -5,131 +8,131 @@ public class ErrorExitCodeTests : IDisposable
     private readonly TempFolder _folder = new();
     public void Dispose() => _folder.Dispose();
 
-    private static void AssertCouldNotRun(CliResult result, string expected)
+    private static async Task AssertCouldNotRun(CliResult result, string expected)
     {
-        Assert.Equal(2, result.ExitCode);
-        Assert.Equal("", result.Out);
-        Assert.Contains(expected, result.Err);
-        Assert.StartsWith("netcsv: ", result.Err);
-        Assert.Single(result.Err.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        await Assert.That(result.ExitCode).IsEqualTo(2);
+        await Assert.That(result.Out).IsEqualTo("");
+        await Assert.That(result.Err).Contains(expected);
+        await Assert.That(result.Err).StartsWith("netcsv: ");
+        await Assert.That(result.Err.Split('\n', StringSplitOptions.RemoveEmptyEntries)).HasSingleItem();
     }
 
-    [Fact]
-    public void MissingFile_NamesThePath()
+    [Test]
+    public async Task MissingFile_NamesThePath()
     {
         var path = _folder.Combine("missing.csv");
 
-        AssertCouldNotRun(Netcsv.Run("inspect", path), path);
+        await AssertCouldNotRun(Netcsv.Run("inspect", path), path);
     }
 
-    [Fact]
-    public void MissingFile_Schema_NamesThePath()
+    [Test]
+    public async Task MissingFile_Schema_NamesThePath()
     {
-        AssertCouldNotRun(Netcsv.Run("schema", "missing.csv"), "'missing.csv'");
+        await AssertCouldNotRun(Netcsv.Run("schema", "missing.csv"), "'missing.csv'");
     }
 
-    [Fact]
-    public void Directory_IsNotAFile()
+    [Test]
+    public async Task Directory_IsNotAFile()
     {
-        AssertCouldNotRun(Netcsv.Run("inspect", _folder.Path), "is a directory");
+        await AssertCouldNotRun(Netcsv.Run("inspect", _folder.Path), "is a directory");
     }
 
-    [Fact]
-    public void NoCommand_IsAUsageError()
+    [Test]
+    public async Task NoCommand_IsAUsageError()
     {
-        AssertCouldNotRun(Netcsv.Run(), "Required command was not provided.");
+        await AssertCouldNotRun(Netcsv.Run(), "Required command was not provided.");
     }
 
-    [Fact]
-    public void UnknownCommand_IsAUsageError()
+    [Test]
+    public async Task UnknownCommand_IsAUsageError()
     {
-        AssertCouldNotRun(Netcsv.Run("convert", "x.csv"), "'convert'");
+        await AssertCouldNotRun(Netcsv.Run("convert", "x.csv"), "'convert'");
     }
 
-    [Fact]
-    public void UnknownOption_IsAUsageError()
+    [Test]
+    public async Task UnknownOption_IsAUsageError()
     {
-        AssertCouldNotRun(Netcsv.Run("inspect", "x.csv", "--colour"), "'--colour'");
+        await AssertCouldNotRun(Netcsv.Run("inspect", "x.csv", "--colour"), "'--colour'");
     }
 
-    [Fact]
-    public void MissingFileArgument_IsAUsageError()
+    [Test]
+    public async Task MissingFileArgument_IsAUsageError()
     {
-        AssertCouldNotRun(Netcsv.Run("inspect"), "'file'");
+        await AssertCouldNotRun(Netcsv.Run("inspect"), "'file'");
     }
 
 
-    [Theory]
-    [InlineData(";;")]
-    [InlineData("")]
-    public void InvalidDelimiter_IsAUsageError(string delimiter)
-    {
-        var path = _folder.File("orders.csv", TempFolder.Orders);
-
-        AssertCouldNotRun(Netcsv.Run("inspect", path, "--delimiter", delimiter), "The delimiter must be one character or 'tab'");
-    }
-
-    [Fact]
-    public void NonNumericMaxRows_IsAUsageError()
-    {
-        AssertCouldNotRun(Netcsv.Run("inspect", "x.csv", "--max-rows", "abc"), "'abc'");
-    }
-
-    [Fact]
-    public void ZeroMaxRows_CannotRun()
+    [Test]
+    [Arguments(";;")]
+    [Arguments("")]
+    public async Task InvalidDelimiter_IsAUsageError(string delimiter)
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
-        AssertCouldNotRun(Netcsv.Run("inspect", path, "--max-rows", "0"), "at least 1");
+        await AssertCouldNotRun(Netcsv.Run("inspect", path, "--delimiter", delimiter), "The delimiter must be one character or 'tab'");
     }
 
-    [Fact]
-    public void UnknownEncoding_CannotRun()
+    [Test]
+    public async Task NonNumericMaxRows_IsAUsageError()
+    {
+        await AssertCouldNotRun(Netcsv.Run("inspect", "x.csv", "--max-rows", "abc"), "'abc'");
+    }
+
+    [Test]
+    public async Task ZeroMaxRows_CannotRun()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
-        AssertCouldNotRun(Netcsv.Run("inspect", path, "--encoding", "klingon"), "Unknown encoding 'klingon'.");
+        await AssertCouldNotRun(Netcsv.Run("inspect", path, "--max-rows", "0"), "at least 1");
     }
 
-    [Fact]
-    public void UnwritableOut_CannotRun_AndWritesNothing()
+    [Test]
+    public async Task UnknownEncoding_CannotRun()
+    {
+        var path = _folder.File("orders.csv", TempFolder.Orders);
+
+        await AssertCouldNotRun(Netcsv.Run("inspect", path, "--encoding", "klingon"), "Unknown encoding 'klingon'.");
+    }
+
+    [Test]
+    public async Task UnwritableOut_CannotRun_AndWritesNothing()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
         var output = Path.Combine(_folder.Path, "no-such-folder", "s.json");
 
-        AssertCouldNotRun(Netcsv.Run("schema", path, "--out", output), $"Cannot write '{output}'");
-        Assert.False(File.Exists(output));
+        await AssertCouldNotRun(Netcsv.Run("schema", path, "--out", output), $"Cannot write '{output}'");
+        await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    [Fact]
-    public void FailedSchema_DoesNotCreateTheOutFile()
+    [Test]
+    public async Task FailedSchema_DoesNotCreateTheOutFile()
     {
         var output = _folder.Combine("s.json");
 
-        AssertCouldNotRun(Netcsv.Run("schema", "missing.csv", "--out", output), "missing.csv");
-        Assert.False(File.Exists(output));
+        await AssertCouldNotRun(Netcsv.Run("schema", "missing.csv", "--out", output), "missing.csv");
+        await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    [Fact]
-    public void Help_ExitsWith0()
+    [Test]
+    public async Task Help_ExitsWith0()
     {
         var result = Netcsv.Run("--help");
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Contains("inspect", result.Out);
-        Assert.Contains("schema", result.Out);
-        Assert.Equal("", result.Err);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.Out).Contains("inspect");
+        await Assert.That(result.Out).Contains("schema");
+        await Assert.That(result.Err).IsEqualTo("");
     }
 
-    [Fact]
-    public void CommandHelp_ListsTheOverrides()
+    [Test]
+    public async Task CommandHelp_ListsTheOverrides()
     {
         var result = Netcsv.Run("inspect", "--help");
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Contains("--delimiter", result.Out);
-        Assert.Contains("--encoding", result.Out);
-        Assert.Contains("--has-headers", result.Out);
-        Assert.Contains("--max-rows", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.Out).Contains("--delimiter");
+        await Assert.That(result.Out).Contains("--encoding");
+        await Assert.That(result.Out).Contains("--has-headers");
+        await Assert.That(result.Out).Contains("--max-rows");
     }
 }

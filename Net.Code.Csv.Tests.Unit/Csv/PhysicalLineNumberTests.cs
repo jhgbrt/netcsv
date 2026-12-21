@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.Tasks;
 using Net.Code.Csv.Impl;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
@@ -26,85 +27,85 @@ public class PhysicalLineNumberTests
 
     // GetLineNumber
 
-    [Fact]
-    public void GetLineNumber_QuotedLineBreak_IsCounted()
-        => Assert.Equal([1, 2, 4], Lines("1,x\n2,\"two\nlines\"\n3,y\n"));
+    [Test]
+    public async Task GetLineNumber_QuotedLineBreak_IsCounted()
+        => await Assert.That(Lines("1,x\n2,\"two\nlines\"\n3,y\n")).IsEquivalentTo([1L, 2L, 4L], CollectionOrdering.Matching);
 
-    [Fact]
-    public void GetLineNumber_QuotedCrLf_IsCountedOnce()
-        => Assert.Equal([1, 3, 4], Lines("1,\"a\r\nb\"\r\n2,c\r\n3,d\r\n"));
+    [Test]
+    public async Task GetLineNumber_QuotedCrLf_IsCountedOnce()
+        => await Assert.That(Lines("1,\"a\r\nb\"\r\n2,c\r\n3,d\r\n")).IsEquivalentTo([1L, 3L, 4L], CollectionOrdering.Matching);
 
-    [Fact]
-    public void GetLineNumber_SeveralLineBreaksInSeveralFields_AreCounted()
-        => Assert.Equal([1, 6], Lines("\"a\n\nb\",\"c\nd\",\"e\nf\"\n2,x,y\n"));
+    [Test]
+    public async Task GetLineNumber_SeveralLineBreaksInSeveralFields_AreCounted()
+        => await Assert.That(Lines("\"a\n\nb\",\"c\nd\",\"e\nf\"\n2,x,y\n")).IsEquivalentTo([1L, 6L], CollectionOrdering.Matching);
 
-    [Fact]
-    public void GetLineNumber_EscapedLineBreak_IsCounted()
-        => Assert.Equal([1, 3], Lines("1,\"a\\\nb\"\n2,c\n", escape: '\\'));
+    [Test]
+    public async Task GetLineNumber_EscapedLineBreak_IsCounted()
+        => await Assert.That(Lines("1,\"a\\\nb\"\n2,c\n", escape: '\\')).IsEquivalentTo([1L, 3L], CollectionOrdering.Matching);
 
-    [Fact]
-    public void GetLineNumber_QuotedLineBreakInHeader_IsCounted()
-        => Assert.Equal([3, 4], Lines("\"a\nb\",c\n1,2\n3,4\n", hasHeaders: true));
+    [Test]
+    public async Task GetLineNumber_QuotedLineBreakInHeader_IsCounted()
+        => await Assert.That(Lines("\"a\nb\",c\n1,2\n3,4\n", hasHeaders: true)).IsEquivalentTo([3L, 4L], CollectionOrdering.Matching);
 
-    [Fact]
-    public void GetLineNumber_WithCommentsAndEmptyLines_CountsEveryPhysicalLine()
+    [Test]
+    public async Task GetLineNumber_WithCommentsAndEmptyLines_CountsEveryPhysicalLine()
         // Lines: 1 a,b  2-3 record  4 (empty)  5 comment  6-7 record  8 record
-        => Assert.Equal([2, 6, 8], Lines("a,b\n1,\"x\ny\"\n\n# note\n2,\"p\nq\"\n3,z\n", hasHeaders: true));
+        => await Assert.That(Lines("a,b\n1,\"x\ny\"\n\n# note\n2,\"p\nq\"\n3,z\n", hasHeaders: true)).IsEquivalentTo([2L, 6L, 8L], CollectionOrdering.Matching);
 
-    [Fact]
-    public void GetLineNumber_SecondResultSet_CountsQuotedLineBreaksOfTheFirst()
+    [Test]
+    public async Task GetLineNumber_SecondResultSet_CountsQuotedLineBreaksOfTheFirst()
         // Lines: 1 a,b  2-3 "1\n1",2  4 (empty)  5 c  6 "3\n3"  8 4
-        => Assert.Equal([2, 6, 8], Lines("a,b\n\"1\n1\",2\n\nc\n\"3\n3\"\n4\n", hasHeaders: true, emptyLineAction: EmptyLineAction.NextResult));
+        => await Assert.That(Lines("a,b\n\"1\n1\",2\n\nc\n\"3\n3\"\n4\n", hasHeaders: true, emptyLineAction: EmptyLineAction.NextResult)).IsEquivalentTo([2L, 6L, 8L], CollectionOrdering.Matching);
 
     // Errors
 
-    [Fact]
-    public void ConversionException_AfterQuotedLineBreak_HasThePhysicalLine()
+    [Test]
+    public async Task ConversionException_AfterQuotedLineBreak_HasThePhysicalLine()
     {
-        var e = Assert.Throws<CsvConversionException>(() =>
+        var e = Assert.ThrowsExactly<CsvConversionException>(() =>
             ReadCsv.FromString<Row>("Id,Note,Age\n1,\"x\ny\",42\n2,z,abc\n", hasHeaders: true).ToList());
-        Assert.Equal(4, e.LineNumber);
+        await Assert.That(e.LineNumber).IsEqualTo(4);
     }
 
-    [Fact]
-    public void ConversionException_InARecordWithAQuotedLineBreak_HasTheLineWhereTheRecordStarts()
+    [Test]
+    public async Task ConversionException_InARecordWithAQuotedLineBreak_HasTheLineWhereTheRecordStarts()
     {
-        var e = Assert.Throws<CsvConversionException>(() =>
+        var e = Assert.ThrowsExactly<CsvConversionException>(() =>
             ReadCsv.FromString<Row>("Id,Note,Age\n1,\"x\ny\",abc\n", hasHeaders: true).ToList());
-        Assert.Equal(2, e.LineNumber);
+        await Assert.That(e.LineNumber).IsEqualTo(2);
     }
 
-    [Fact]
-    public void ConversionException_DataReaderGetter_HasThePhysicalLine()
+    [Test]
+    public async Task ConversionException_DataReaderGetter_HasThePhysicalLine()
     {
         using var reader = ReadCsv.FromString("Id,Note,Age\n1,\"x\ny\",42\n2,z,abc\n", hasHeaders: true);
-        Assert.True(reader.Read());
-        Assert.True(reader.Read());
-        var e = Assert.Throws<CsvConversionException>(() => reader.GetInt32(2));
-        Assert.Equal(4, e.LineNumber);
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.Read()).IsTrue();
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.GetInt32(2));
+        await Assert.That(e.LineNumber).IsEqualTo(4);
     }
 
-    [Fact]
-    public void MalformedCsvException_AfterQuotedLineBreak_HasThePhysicalLine()
+    [Test]
+    public async Task MalformedCsvException_AfterQuotedLineBreak_HasThePhysicalLine()
     {
-        var e = Assert.Throws<MalformedCsvException>(() => ReadAll(
+        var e = Assert.ThrowsExactly<MalformedCsvException>(() => ReadAll(
             "a,b\n\"x\ny\",1\n\"bad\"q,2\n", QuotesInsideQuotedFieldAction.ThrowException));
-        Assert.Equal(4, e.LineNumber);
+        await Assert.That(e.LineNumber).IsEqualTo(4);
     }
 
-    [Fact]
-    public void MalformedCsvException_InARecordWithAQuotedLineBreak_HasTheLineWhereTheRecordStarts()
+    [Test]
+    public async Task MalformedCsvException_InARecordWithAQuotedLineBreak_HasTheLineWhereTheRecordStarts()
     {
-        var e = Assert.Throws<MalformedCsvException>(() => ReadAll(
+        var e = Assert.ThrowsExactly<MalformedCsvException>(() => ReadAll(
             "a,b\n1,\"x\ny\"q\n", QuotesInsideQuotedFieldAction.ThrowException));
-        Assert.Equal(2, e.LineNumber);
+        await Assert.That(e.LineNumber).IsEqualTo(2);
     }
 
-    [Fact]
-    public void MissingFieldCsvException_AfterQuotedLineBreak_HasThePhysicalLine()
+    [Test]
+    public async Task MissingFieldCsvException_AfterQuotedLineBreak_HasThePhysicalLine()
     {
-        var e = Assert.Throws<MissingFieldCsvException>(() => ReadAll("a,b\n\"x\ny\",1\n3\n", QuotesInsideQuotedFieldAction.Ignore));
-        Assert.Equal(4, e.LineNumber);
+        var e = Assert.ThrowsExactly<MissingFieldCsvException>(() => ReadAll("a,b\n\"x\ny\",1\n3\n", QuotesInsideQuotedFieldAction.Ignore));
+        await Assert.That(e.LineNumber).IsEqualTo(4);
     }
 
     private static void ReadAll(string input, QuotesInsideQuotedFieldAction action)
@@ -118,8 +119,8 @@ public class PhysicalLineNumberTests
 
     // Read report
 
-    [Fact]
-    public void ReadReport_Rejections_HaveThePhysicalLines()
+    [Test]
+    public async Task ReadReport_Rejections_HaveThePhysicalLines()
     {
         // Lines: 1 header, 2-3 Id 1, 4 missing field, 5-6 Id 3 (bad Age), 7 Id 4.
         const string input = "Id,Note,Age\n1,\"x\ny\",42\n2\n3,\"p\nq\",abc\n4,z,7\n";
@@ -130,23 +131,23 @@ public class PhysicalLineNumberTests
             while (reader.Read()) { }
         }
 
-        Assert.Equal([4L], report.Rejections.Single(r => r.Reason == CsvRejectionReason.MissingField).Lines);
-        Assert.Equal([5L], report.Rejections.Single(r => r.Reason == CsvRejectionReason.Conversion).Lines);
+        await Assert.That(report.Rejections.Single(r => r.Reason == CsvRejectionReason.MissingField).Lines).IsEquivalentTo([4L], CollectionOrdering.Matching);
+        await Assert.That(report.Rejections.Single(r => r.Reason == CsvRejectionReason.Conversion).Lines).IsEquivalentTo([5L], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void ReadReport_TypedReading_RejectionHasThePhysicalLine()
+    [Test]
+    public async Task ReadReport_TypedReading_RejectionHasThePhysicalLine()
     {
         var report = new CsvReadReport();
         var rows = ReadCsv.FromString<Row>(new CsvDialect(HasHeaders: true), "Id,Note,Age\n1,\"x\ny\",42\n2,z,abc\n3,w,7\n", report,
             CsvBehaviour.Default with { InvalidRowAction = InvalidRowAction.Skip }).ToList();
 
-        Assert.Equal(2, rows.Count);
-        Assert.Equal([4L], Assert.Single(report.Rejections).Lines);
+        await Assert.That(rows.Count).IsEqualTo(2);
+        await Assert.That((await Assert.That(report.Rejections).HasSingleItem()).Lines).IsEquivalentTo([4L], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void ReadReport_SecondResultSet_RejectionHasThePhysicalLine()
+    [Test]
+    public async Task ReadReport_SecondResultSet_RejectionHasThePhysicalLine()
     {
         // Lines: 1 a,b  2-3 "1\n1",2  4 (empty)  5 c,d  6 missing field.
         var report = new CsvReadReport();
@@ -161,11 +162,11 @@ public class PhysicalLineNumberTests
             do { while (reader.Read()) { } } while (reader.NextResult());
         }
 
-        Assert.Equal([6L], Assert.Single(report.Rejections).Lines);
+        await Assert.That((await Assert.That(report.Rejections).HasSingleItem()).Lines).IsEquivalentTo([6L], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void ReadReport_AfterASkippedMalformedLine_CountsItsQuotedLineBreaks()
+    [Test]
+    public async Task ReadReport_AfterASkippedMalformedLine_CountsItsQuotedLineBreaks()
     {
         // Lines: 1 a,b  2-3 1,"x\ny"q (malformed: skipped up to the line break after q)  4-5 2,"p\nq"  6 3 (missing
         // field)  7 4,5.
@@ -182,13 +183,13 @@ public class PhysicalLineNumberTests
             while (reader.Read()) lines.Add(reader.GetLineNumber());
         }
 
-        Assert.Equal([4L, 7L], lines);
-        Assert.Equal([2L], report.Rejections.Single(r => r.Reason == CsvRejectionReason.MalformedQuote).Lines);
-        Assert.Equal([6L], report.Rejections.Single(r => r.Reason == CsvRejectionReason.MissingField).Lines);
+        await Assert.That(lines).IsEquivalentTo([4L, 7L], CollectionOrdering.Matching);
+        await Assert.That(report.Rejections.Single(r => r.Reason == CsvRejectionReason.MalformedQuote).Lines).IsEquivalentTo([2L], CollectionOrdering.Matching);
+        await Assert.That(report.Rejections.Single(r => r.Reason == CsvRejectionReason.MissingField).Lines).IsEquivalentTo([6L], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void GetLineNumber_AfterALineSkippedWithAdvanceToNextLine_CountsItsQuotedLineBreaks()
+    [Test]
+    public async Task GetLineNumber_AfterALineSkippedWithAdvanceToNextLine_CountsItsQuotedLineBreaks()
     {
         // Lines: 1 a,b  2-3 1,"x\ny"q (skipped up to the line break after q)  4-5 2,"p\nq"  6 4,5.
         using var reader = ReadCsv.FromString("a,b\n1,\"x\ny\"q\n2,\"p\nq\"\n4,5\n", hasHeaders: true,
@@ -196,48 +197,48 @@ public class PhysicalLineNumberTests
         var lines = new List<long>();
         while (reader.Read()) lines.Add(reader.GetLineNumber());
 
-        Assert.Equal([4L, 6L], lines);
+        await Assert.That(lines).IsEquivalentTo([4L, 6L], CollectionOrdering.Matching);
     }
 
     // Inspector
 
-    [Fact]
-    public void Inspector_Anomalies_HaveThePhysicalLines()
+    [Test]
+    public async Task Inspector_Anomalies_HaveThePhysicalLines()
     {
         // Lines: 1 header, 2-3 a quoted line break, 4 a short line, 5 a type mismatch.
         var text = "Id,Note,Age\n1,\"x\ny\",42\n2,z\n3,w,abc\n" + string.Concat(Enumerable.Range(4, 40).Select(i => $"{i},n,{i}\n"));
         var inspection = CsvInspector.InspectString(text, new InspectOptions { HasHeaders = true });
 
-        Assert.Equal(4, inspection.Anomalies.Single(a => a.Kind == CsvAnomalyKind.FieldCount).LineNumber);
-        Assert.Equal(5, inspection.Anomalies.Single(a => a.Kind == CsvAnomalyKind.TypeMismatch).LineNumber);
+        await Assert.That(inspection.Anomalies.Single(a => a.Kind == CsvAnomalyKind.FieldCount).LineNumber).IsEqualTo(4);
+        await Assert.That(inspection.Anomalies.Single(a => a.Kind == CsvAnomalyKind.TypeMismatch).LineNumber).IsEqualTo(5);
     }
 
-    [Fact]
-    public void Inspector_MalformedQuote_HasThePhysicalLine()
+    [Test]
+    public async Task Inspector_MalformedQuote_HasThePhysicalLine()
     {
         var text = "Id,Note\n1,\"x\ny\"\n2,\"bad\"q\n3,z\n";
         var inspection = CsvInspector.InspectString(text, new InspectOptions { HasHeaders = true });
 
-        Assert.Equal(4, inspection.Anomalies.Single(a => a.Kind == CsvAnomalyKind.MalformedQuote).LineNumber);
+        await Assert.That(inspection.Anomalies.Single(a => a.Kind == CsvAnomalyKind.MalformedQuote).LineNumber).IsEqualTo(4);
     }
 
     // An oracle independent of the parser: records whose start lines are known by construction, placed so that
     // quoted line breaks fall around the reader's buffer refills (16384 characters).
 
-    public static TheoryData<int, bool> Oracle()
+    public static IEnumerable<(int, bool)> Oracle()
     {
-        var data = new TheoryData<int, bool>();
+        var data = new List<(int, bool)>();
         foreach (var prefix in new[] { 0, 16384 - 40, 16384 - 7, 16384 - 3, 16384 - 1, 16384, 16384 + 5, 2 * 16384 - 20 })
         {
-            data.Add(prefix, false);
-            data.Add(prefix, true);
+            data.Add((prefix, false));
+            data.Add((prefix, true));
         }
         return data;
     }
 
-    [Theory]
-    [MemberData(nameof(Oracle))]
-    public void GetLineNumber_MatchesTheLinesTheInputWasBuiltWith(int prefixLength, bool crlf)
+    [Test]
+    [MethodDataSource(nameof(Oracle))]
+    public async Task GetLineNumber_MatchesTheLinesTheInputWasBuiltWith(int prefixLength, bool crlf)
     {
         var random = new Random(prefixLength * 2 + (crlf ? 1 : 0));
         var newline = crlf ? "\r\n" : "\n";
@@ -289,6 +290,6 @@ public class PhysicalLineNumberTests
             line++;
         }
 
-        Assert.Equal(expected, Lines(sb.ToString()));
+        await Assert.That(Lines(sb.ToString())).IsEquivalentTo(expected, CollectionOrdering.Matching);
     }
 }

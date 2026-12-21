@@ -2,6 +2,7 @@
 
 using System.IO;
 using System.Reflection;
+using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -78,104 +79,100 @@ internal static class GeneratedSource
 
 public class SchemaExportTests
 {
-    [Fact]
-    public void ToSchema_ReadsInferredTypes()
+    [Test]
+    public async Task ToSchema_ReadsInferredTypes()
     {
         var inspection = CsvInspector.InspectString(ExportSamples.Orders);
 
         using var reader = ReadCsv.FromString(inspection.Dialect, ExportSamples.Orders, inspection.ToSchema());
 
-        Assert.True(reader.Read());
-        Assert.Equal(1, reader.GetValue(0));
-        Assert.IsType<int>(reader.GetValue(0));
-        Assert.Equal(1234.56m, reader.GetValue(1));
-        Assert.Equal(new DateTime(2026, 12, 25), reader.GetValue(2));
-        Assert.True(reader.Read());
-        Assert.True(reader.IsDBNull(1));
-        Assert.Equal(new DateTime(2026, 4, 3), reader.GetValue(2));
-        Assert.False(reader.Read());
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetValue(0)).IsEqualTo(1);
+        await Assert.That(reader.GetValue(0)).IsTypeOf<int>();
+        await Assert.That(reader.GetValue(1)).IsEqualTo(1234.56m);
+        await Assert.That(reader.GetValue(2)).IsEqualTo(new DateTime(2026, 12, 25));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.IsDBNull(1)).IsTrue();
+        await Assert.That(reader.GetValue(2)).IsEqualTo(new DateTime(2026, 4, 3));
+        await Assert.That(reader.Read()).IsFalse();
     }
 
-    [Fact]
-    public void ToSchema_HasOneColumnPerProfile_WithTypeNullabilityAndFormat()
+    [Test]
+    public async Task ToSchema_HasOneColumnPerProfile_WithTypeNullabilityAndFormat()
     {
         var inspection = CsvInspector.InspectString(ExportSamples.AllTypes);
 
         var schema = inspection.ToSchema();
 
-        Assert.Equal(inspection.Columns.Select(c => c.Name), schema.Columns.Select(c => c.Name));
-        Assert.Equal(
-            [typeof(int), typeof(bool), typeof(long), typeof(decimal), typeof(double), typeof(DateTime), typeof(Guid), typeof(string),
-             typeof(int), typeof(bool), typeof(long), typeof(decimal), typeof(double), typeof(DateTime), typeof(Guid), typeof(string)],
-            schema.Columns.Select(c => c.Type));
-        Assert.Equal(Enumerable.Repeat(false, 8).Concat(Enumerable.Repeat(true, 8)), schema.Columns.Select(c => c.AllowNull));
-        Assert.Equal("dd/MM/yyyy", schema.Columns[5].Format);
-        Assert.Equal("dd/MM/yyyy", schema.Columns[13].Format);
+        await Assert.That(schema.Columns.Select(c => c.Name)).IsEquivalentTo(inspection.Columns.Select(c => c.Name), CollectionOrdering.Matching);
+        await Assert.That(schema.Columns.Select(c => c.Type)).IsEquivalentTo([typeof(int), typeof(bool), typeof(long), typeof(decimal), typeof(double), typeof(DateTime), typeof(Guid), typeof(string),
+             typeof(int), typeof(bool), typeof(long), typeof(decimal), typeof(double), typeof(DateTime), typeof(Guid), typeof(string)], CollectionOrdering.Matching);
+        await Assert.That(schema.Columns.Select(c => c.AllowNull)).IsEquivalentTo(Enumerable.Repeat(false, 8).Concat(Enumerable.Repeat(true, 8)), CollectionOrdering.Matching);
+        await Assert.That(schema.Columns[5].Format).IsEqualTo("dd/MM/yyyy");
+        await Assert.That(schema.Columns[13].Format).IsEqualTo("dd/MM/yyyy");
     }
 
-    [Fact]
-    public void ToSchema_ReadsEveryInferredType_InTheDialectCulture()
+    [Test]
+    public async Task ToSchema_ReadsEveryInferredType_InTheDialectCulture()
     {
         var inspection = CsvInspector.InspectString(ExportSamples.AllTypes);
 
         using var reader = ReadCsv.FromString(inspection.Dialect, ExportSamples.AllTypes, inspection.ToSchema());
 
-        Assert.True(reader.Read());
-        Assert.Equal(
-            [1, true, 3000000000L, 1234.56m, 1500d, new DateTime(2026, 12, 25), Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e"), "Jan"],
-            Enumerable.Range(0, 8).Select(reader.GetValue));
-        Assert.True(reader.Read());
-        Assert.All(Enumerable.Range(8, 8), i => Assert.True(reader.IsDBNull(i)));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(Enumerable.Range(0, 8).Select(reader.GetValue)).IsEquivalentTo(new object[] { 1, true, 3000000000L, 1234.56m, 1500d, new DateTime(2026, 12, 25), Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e"), "Jan" }, CollectionOrdering.Matching);
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(Enumerable.Range(8, 8)).All(i => reader.IsDBNull(i));
     }
 
-    [Fact]
-    public void ToSchema_ReadsDateColumnsWithDifferentSeparators()
+    [Test]
+    public async Task ToSchema_ReadsDateColumnsWithDifferentSeparators()
     {
         // The dialect culture takes '.' as its date separator from the first column; '/' in the second column's
         // format still reads '/'.
         var csv = "A;B\n13.01.2026;13/01/2026\n14.02.2026;14/02/2026\n";
         var inspection = CsvInspector.InspectString(csv);
-        Assert.Equal(["dd.MM.yyyy", "dd/MM/yyyy"], inspection.Columns.Select(c => c.Format));
+        await Assert.That(inspection.Columns.Select(c => c.Format)).IsEquivalentTo(["dd.MM.yyyy", "dd/MM/yyyy"], CollectionOrdering.Matching);
 
         using var reader = ReadCsv.FromString(inspection.Dialect, csv, inspection.ToSchema());
 
-        Assert.True(reader.Read());
-        Assert.Equal(new DateTime(2026, 1, 13), reader.GetValue(0));
-        Assert.Equal(new DateTime(2026, 1, 13), reader.GetValue(1));
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader.GetValue(0)).IsEqualTo(new DateTime(2026, 1, 13));
+        await Assert.That(reader.GetValue(1)).IsEqualTo(new DateTime(2026, 1, 13));
     }
 
-    [Fact]
-    public void ToSchema_StringColumnWithoutEmptiesInTheSample_ReadsALaterEmptyValueAsNull()
+    [Test]
+    public async Task ToSchema_StringColumnWithoutEmptiesInTheSample_ReadsALaterEmptyValueAsNull()
     {
         // The sample has no empty Name, so the schema column does not allow null and the record property is string.
         var inspection = CsvInspector.InspectString("Id,Name\n1,a\n2,b\n");
-        Assert.False(inspection.Columns[1].AllowNull);
-        Assert.Contains("string Name", inspection.ToCSharp("Row"));
+        await Assert.That(inspection.Columns[1].AllowNull).IsFalse();
+        await Assert.That(inspection.ToCSharp("Row")).Contains("string Name");
 
         using var reader = ReadCsv.FromString(inspection.Dialect, "Id,Name\n1,a\n2,\n", inspection.ToSchema());
         reader.Read();
         reader.Read();
 
-        Assert.True(reader.IsDBNull(1));
-        Assert.Null(ReadCsv.FromString<NamedRow>(inspection.Dialect, "Id,Name\n1,a\n2,\n").Last().Name);
+        await Assert.That(reader.IsDBNull(1)).IsTrue();
+        await Assert.That(ReadCsv.FromString<NamedRow>(inspection.Dialect, "Id,Name\n1,a\n2,\n").Last().Name).IsNull();
     }
 
     private record NamedRow(int Id, string Name);
 
-    [Fact]
-    public void ToSchema_UsesInferredType_EvenWhenSomeValuesDidNotFit()
+    [Test]
+    public async Task ToSchema_UsesInferredType_EvenWhenSomeValuesDidNotFit()
     {
         var csv = Samples.IntColumnWithOutliers(100, i => i == 56 ? "n/a" : i.ToString(CultureInfo.InvariantCulture));
         var inspection = CsvInspector.InspectString(csv);
 
-        Assert.Equal(typeof(int), inspection.ToSchema().Columns[1].Type);
+        await Assert.That(inspection.ToSchema().Columns[1].Type).IsEqualTo(typeof(int));
     }
 }
 
 public class FirstNonFittingLineTests
 {
-    [Fact]
-    public void Inspector_RecordsTheFirstNonFittingLine_BeyondTheAnomalyCap()
+    [Test]
+    public async Task Inspector_RecordsTheFirstNonFittingLine_BeyondTheAnomalyCap()
     {
         // 30 outliers in column A fill the 20 anomalies before the one in column B is reached.
         var lines = Enumerable.Range(1, 1000).Select(i =>
@@ -186,18 +183,18 @@ public class FirstNonFittingLineTests
         });
         var inspection = CsvInspector.InspectString("A,B\n" + string.Join("\n", lines) + "\n");
 
-        Assert.Equal(20, inspection.Anomalies.Count);
-        Assert.DoesNotContain(inspection.Anomalies, a => a.ColumnIndex == 1);
-        Assert.Equal(2, inspection.Columns[0].FirstNonFittingLine);
-        Assert.Equal(901, inspection.Columns[1].FirstNonFittingLine);
+        await Assert.That(inspection.Anomalies.Count).IsEqualTo(20);
+        await Assert.That(inspection.Anomalies).DoesNotContain(a => a.ColumnIndex == 1);
+        await Assert.That(inspection.Columns[0].FirstNonFittingLine).IsEqualTo(2);
+        await Assert.That(inspection.Columns[1].FirstNonFittingLine).IsEqualTo(901);
     }
 
-    [Fact]
-    public void Inspector_LeavesFirstNonFittingLineNull_WhenAllValuesFit()
+    [Test]
+    public async Task Inspector_LeavesFirstNonFittingLineNull_WhenAllValuesFit()
     {
         var inspection = CsvInspector.InspectString(ExportSamples.Orders);
 
-        Assert.All(inspection.Columns, c => Assert.Null(c.FirstNonFittingLine));
+        await Assert.That(inspection.Columns).All(c => c.FirstNonFittingLine == null);
     }
 }
 
@@ -205,61 +202,59 @@ public class IdentifierTests
 {
     private static IReadOnlyList<string> Names(params string[] columns) => Net.Code.Csv.Impl.Identifiers.ForColumns(columns, "Row");
 
-    [Fact]
-    public void NameWithSpace_BecomesPascalCase() => Assert.Equal(["OrderDate"], Names("Order date"));
+    [Test]
+    public async Task NameWithSpace_BecomesPascalCase() => await Assert.That(Names("Order date")).IsEquivalentTo(["OrderDate"], CollectionOrdering.Matching);
 
-    [Fact]
-    public void NameStartingWithDigit_IsPrefixedWithUnderscore() => Assert.Equal(["_2ndValue"], Names("2nd value"));
+    [Test]
+    public async Task NameStartingWithDigit_IsPrefixedWithUnderscore() => await Assert.That(Names("2nd value")).IsEquivalentTo(["_2ndValue"], CollectionOrdering.Matching);
 
-    [Fact]
-    public void Collision_AppendsANumber() => Assert.Equal(["AB", "AB2"], Names("a b", "a_b"));
+    [Test]
+    public async Task Collision_AppendsANumber() => await Assert.That(Names("a b", "a_b")).IsEquivalentTo(["AB", "AB2"], CollectionOrdering.Matching);
 
-    [Fact]
-    public void MissingHeader_IsNamedAfterTheIndex()
+    [Test]
+    public async Task MissingHeader_IsNamedAfterTheIndex()
     {
         // The inspector names a column without a header Column<index>; that name is kept.
         var inspection = CsvInspector.InspectString("Id,,Name\n1,2,x\n3,4,y\n");
-        Assert.Equal("Column1", inspection.Columns[1].Name);
-        Assert.Equal(["Id", "Column1", "Name"], Names([.. inspection.Columns.Select(c => c.Name)]));
+        await Assert.That(inspection.Columns[1].Name).IsEqualTo("Column1");
+        await Assert.That(Names([.. inspection.Columns.Select(c => c.Name)])).IsEquivalentTo(["Id", "Column1", "Name"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void NameWithoutLettersOrDigits_IsNamedAfterTheIndex() => Assert.Equal(["Id", "Column1"], Names("Id", "---"));
+    [Test]
+    public async Task NameWithoutLettersOrDigits_IsNamedAfterTheIndex() => await Assert.That(Names("Id", "---")).IsEquivalentTo(["Id", "Column1"], CollectionOrdering.Matching);
 
-    [Fact]
-    public void PlainName_IsKeptAsItIs() => Assert.Equal(["id", "Größe", "x2"], Names("id", "Größe", "x2"));
+    [Test]
+    public async Task PlainName_IsKeptAsItIs() => await Assert.That(Names("id", "Größe", "x2")).IsEquivalentTo(["id", "Größe", "x2"], CollectionOrdering.Matching);
 
-    [Fact]
-    public void Keyword_BecomesPascalCase() => Assert.Equal(["Class", "Int"], Names("class", "int"));
+    [Test]
+    public async Task Keyword_BecomesPascalCase() => await Assert.That(Names("class", "int")).IsEquivalentTo(["Class", "Int"], CollectionOrdering.Matching);
 
-    [Fact]
-    public void PlainName_TakesPrecedenceOverAGeneratedOne() => Assert.Equal(["AB2", "AB"], Names("a b", "AB"));
+    [Test]
+    public async Task PlainName_TakesPrecedenceOverAGeneratedOne() => await Assert.That(Names("a b", "AB")).IsEquivalentTo(["AB2", "AB"], CollectionOrdering.Matching);
 
-    [Fact]
-    public void TypeNameAndRecordMembers_AreNotUsed()
-        => Assert.Equal(["Row2", "Equals2", "ToString2"], Names("Row", "Equals", "ToString"));
+    [Test]
+    public async Task TypeNameAndRecordMembers_AreNotUsed()
+        => await Assert.That(Names("Row", "Equals", "ToString")).IsEquivalentTo(["Row2", "Equals2", "ToString2"], CollectionOrdering.Matching);
 }
 
 public class ToCSharpTests
 {
     private static string Normalize(string text) => text.ReplaceLineEndings("\n");
 
-    [Fact]
-    public void GeneratedRecord_MatchesTheSpec()
+    [Test]
+    public async Task GeneratedRecord_MatchesTheSpec()
     {
         var source = CsvInspector.InspectString(ExportSamples.Orders).ToCSharp("Order");
 
-        Assert.Contains(
-            "public record Order(int Id, decimal? Amount, [property: CsvFormat(\"dd/MM/yyyy\")] DateTime Date);\n",
-            source);
+        await Assert.That(source).Contains("public record Order(int Id, decimal? Amount, [property: CsvFormat(\"dd/MM/yyyy\")] DateTime Date);\n");
     }
 
-    [Fact]
-    public void GeneratedSource_Snapshot()
+    [Test]
+    public async Task GeneratedSource_Snapshot()
     {
         var source = CsvInspector.InspectString(ExportSamples.Orders).ToCSharp("Order", "Shop.Imports");
 
-        Assert.Equal(Normalize("""
+        await Assert.That(source).IsEqualTo(Normalize("""
             #nullable enable
 
             using System;
@@ -271,85 +266,83 @@ public class ToCSharpTests
 
             // Read with the inspected dialect: delimiter ';', header line, decimal separator ',', group separator '.'.
 
-            """), source);
+            """));
     }
 
-    [Fact]
-    public void WithoutNamespace_NoNamespaceIsDeclared()
+    [Test]
+    public async Task WithoutNamespace_NoNamespaceIsDeclared()
     {
         var source = CsvInspector.InspectString("a,b\nx,y\n").ToCSharp("Row");
 
-        Assert.DoesNotContain("namespace", source);
-        Assert.StartsWith("#nullable enable\n\npublic record Row(", source);
+        await Assert.That(source).DoesNotContain("namespace");
+        await Assert.That(source).StartsWith("#nullable enable\n\npublic record Row(");
     }
 
-    [Fact]
-    public void NameWithSpace_GetsAColumnAttribute()
+    [Test]
+    public async Task NameWithSpace_GetsAColumnAttribute()
     {
         var source = CsvInspector.InspectString("Id,Order date\n1,2026-12-25\n2,2026-01-13\n").ToCSharp("Order");
 
-        Assert.Contains("[property: Column(\"Order date\"), CsvFormat(\"yyyy-MM-dd\")] DateTime OrderDate", source);
-        Assert.Contains("using System.ComponentModel.DataAnnotations.Schema;\n", source);
+        await Assert.That(source).Contains("[property: Column(\"Order date\"), CsvFormat(\"yyyy-MM-dd\")] DateTime OrderDate");
+        await Assert.That(source).Contains("using System.ComponentModel.DataAnnotations.Schema;\n");
     }
 
-    [Fact]
-    public void NameWithSpace_WithoutFormat()
+    [Test]
+    public async Task NameWithSpace_WithoutFormat()
     {
         var source = CsvInspector.InspectString("Id,Order date\n1,a\n2,b\n").ToCSharp("Order");
 
-        Assert.Contains("[property: Column(\"Order date\")] string OrderDate", source);
+        await Assert.That(source).Contains("[property: Column(\"Order date\")] string OrderDate");
     }
 
-    [Fact]
-    public void Collision_BothPropertiesGetAColumnAttribute()
+    [Test]
+    public async Task Collision_BothPropertiesGetAColumnAttribute()
     {
         var source = CsvInspector.InspectString("a b,a_b\nx,y\n", new InspectOptions { HasHeaders = true }).ToCSharp("Row");
 
-        Assert.Contains("[property: Column(\"a b\")] string AB, [property: Column(\"a_b\")] string AB2", source);
+        await Assert.That(source).Contains("[property: Column(\"a b\")] string AB, [property: Column(\"a_b\")] string AB2");
     }
 
-    [Fact]
-    public void ColumnWithOutlier_IsMarked()
+    [Test]
+    public async Task ColumnWithOutlier_IsMarked()
     {
         var csv = Samples.IntColumnWithOutliers(100, i => i == 56 ? "n/a" : i.ToString(CultureInfo.InvariantCulture));
         var inspection = CsvInspector.InspectString(csv);
-        Assert.Equal(57, inspection.Anomalies.Single().LineNumber);
+        await Assert.That(inspection.Anomalies.Single().LineNumber).IsEqualTo(57);
 
         var source = inspection.ToCSharp("Person");
 
-        Assert.Contains("    int Age // check: 1 value did not fit (first on line 57)\n);", source);
+        await Assert.That(source).Contains("    int Age // check: 1 value did not fit (first on line 57)\n);");
     }
 
-    [Fact]
-    public void SeveralOutliers_AreCounted()
+    [Test]
+    public async Task SeveralOutliers_AreCounted()
     {
         var csv = Samples.IntColumnWithOutliers(100, i => i is 10 or 20 ? "n/a" : i.ToString(CultureInfo.InvariantCulture));
 
         var source = CsvInspector.InspectString(csv).ToCSharp("Person");
 
-        Assert.Contains("int Age // check: 2 values did not fit (first on line 11)", source);
+        await Assert.That(source).Contains("int Age // check: 2 values did not fit (first on line 11)");
     }
 
-    [Fact]
-    public void DuplicateColumnName_IsMarked()
+    [Test]
+    public async Task DuplicateColumnName_IsMarked()
     {
         // Read by name, both properties get the first column's values; the reader matches the first header.
         var source = CsvInspector.InspectString(ExportSamples.Duplicates).ToCSharp("Row");
 
-        Assert.Contains("    int A,\n", source);
-        Assert.Contains("    [property: Column(\"A\")] int A2, // check: duplicate column name; reads the values of column 0\n", source);
-        Assert.Contains("    [property: Column(\"Column2\")] int Column22 // check: duplicate column name; reads the values of column 2\n", source);
-        Assert.Contains(
-            "    [property: Column(\"A\")] int A2 // check: duplicate column name; reads the values of column 0\n",
-            CsvInspector.InspectString("A,A\n1,2\n3,4\n").ToCSharp("Row"));
+        await Assert.That(source).Contains("    int A,\n");
+        await Assert.That(source).Contains("    [property: Column(\"A\")] int A2, // check: duplicate column name; reads the values of column 0\n");
+        await Assert.That(source).Contains("    [property: Column(\"Column2\")] int Column22 // check: duplicate column name; reads the values of column 2\n");
+        await Assert.That(CsvInspector.InspectString("A,A\n1,2\n3,4\n").ToCSharp("Row")).Contains("    [property: Column(\"A\")] int A2 // check: duplicate column name; reads the values of column 0\n");
     }
 
-    [Fact]
-    public void AmbiguousDate_IsMarked()
+    [Test]
+    public async Task AmbiguousDate_IsMarked()
     {
         var source = CsvInspector.InspectString("Id,Date\n1,03/04/2026\n2,05/06/2026\n").ToCSharp("Row");
 
-        Assert.Equal(Normalize("""
+        await Assert.That(source).IsEqualTo(Normalize("""
             #nullable enable
 
             using System;
@@ -362,53 +355,53 @@ public class ToCSharpTests
 
             // Read with the inspected dialect: delimiter ',', header line, decimal separator '.', group separator ','.
 
-            """), source);
+            """));
     }
 
-    [Fact]
-    public void AmbiguousSeparator_IsMarkedOnDecimalColumns()
+    [Test]
+    public async Task AmbiguousSeparator_IsMarkedOnDecimalColumns()
     {
         // 1.234 reads as one thousand two hundred thirty-four or as one point two three four.
         var inspection = CsvInspector.InspectString("Name;Amount;Count\nJan;1.234;1\nPiet;5.678;2\n");
-        Assert.Equal(Confidence.Low, inspection.NumberFormatConfidence);
+        await Assert.That(inspection.NumberFormatConfidence).IsEqualTo(Confidence.Low);
 
         var source = inspection.ToCSharp("Row");
 
-        Assert.Contains("decimal Amount, // check: decimal separator '.' or ','\n", source);
-        Assert.Contains("    int Count\n", source);
+        await Assert.That(source).Contains("decimal Amount, // check: decimal separator '.' or ','\n");
+        await Assert.That(source).Contains("    int Count\n");
     }
 
-    [Fact]
-    public void LongDeclaration_HasOneParameterPerLine()
+    [Test]
+    public async Task LongDeclaration_HasOneParameterPerLine()
     {
         var source = CsvInspector.InspectString(ExportSamples.AllTypes).ToCSharp("Row");
 
-        Assert.Contains("public record Row(\n    int Id,\n    bool Active,\n", source);
-        Assert.Contains("[property: Column(\"N Name\")] string? NName\n);\n", source);
+        await Assert.That(source).Contains("public record Row(\n    int Id,\n    bool Active,\n");
+        await Assert.That(source).Contains("[property: Column(\"N Name\")] string? NName\n);\n");
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("2Rows")]
-    [InlineData("class")]
-    [InlineData("record")]
-    [InlineData("required")]
-    [InlineData("scoped")]
-    [InlineData("file")]
-    [InlineData("My Row")]
+    [Test]
+    [Arguments("")]
+    [Arguments("2Rows")]
+    [Arguments("class")]
+    [Arguments("record")]
+    [Arguments("required")]
+    [Arguments("scoped")]
+    [Arguments("file")]
+    [Arguments("My Row")]
     public void InvalidTypeName_Throws(string typeName)
-        => Assert.Throws<ArgumentException>(() => CsvInspector.InspectString(ExportSamples.Orders).ToCSharp(typeName));
+        => Assert.ThrowsExactly<ArgumentException>(() => CsvInspector.InspectString(ExportSamples.Orders).ToCSharp(typeName));
 
-    [Theory]
-    [InlineData("Shop.")]
-    [InlineData("Shop..Imports")]
-    [InlineData("Shop-Imports")]
+    [Test]
+    [Arguments("Shop.")]
+    [Arguments("Shop..Imports")]
+    [Arguments("Shop-Imports")]
     public void InvalidNamespace_Throws(string @namespace)
-        => Assert.Throws<ArgumentException>(() => CsvInspector.InspectString(ExportSamples.Orders).ToCSharp("Order", @namespace));
+        => Assert.ThrowsExactly<ArgumentException>(() => CsvInspector.InspectString(ExportSamples.Orders).ToCSharp("Order", @namespace));
 
-    public static TheoryData<string, LanguageVersion, bool, bool> CompileCases()
+    public static IEnumerable<(string, LanguageVersion, bool, bool)> CompileCases()
     {
-        var data = new TheoryData<string, LanguageVersion, bool, bool>();
+        var data = new List<(string, LanguageVersion, bool, bool)>();
         foreach (var input in new[] { ExportSamples.Orders, ExportSamples.AllTypes, ExportSamples.HostileHeaders, ExportSamples.Duplicates, ExportSamples.ContextualKeywords })
         {
             foreach (var version in new[] { LanguageVersion.CSharp10, LanguageVersion.Latest })
@@ -417,7 +410,7 @@ public class ToCSharpTests
                 {
                     foreach (var implicitUsings in new[] { false, true })
                     {
-                        data.Add(input, version, nullable, implicitUsings);
+                        data.Add((input, version, nullable, implicitUsings));
                     }
                 }
             }
@@ -425,9 +418,9 @@ public class ToCSharpTests
         return data;
     }
 
-    [Theory]
-    [MemberData(nameof(CompileCases))]
-    public void GeneratedSource_CompilesWithoutWarnings(string input, LanguageVersion version, bool nullable, bool implicitUsings)
+    [Test]
+    [MethodDataSource(nameof(CompileCases))]
+    public async Task GeneratedSource_CompilesWithoutWarnings(string input, LanguageVersion version, bool nullable, bool implicitUsings)
     {
         foreach (var @namespace in new[] { null, "Shop.Imports" })
         {
@@ -435,25 +428,25 @@ public class ToCSharpTests
 
             var (_, problems) = GeneratedSource.Compile(version, nullable, implicitUsings, source);
 
-            Assert.True(problems.Count == 0, source + "\n" + string.Join("\n", problems));
+            await Assert.That(problems.Count == 0).IsTrue().Because(source + "\n" + string.Join("\n", problems));
         }
     }
 
-    [Fact]
-    public void HostileHeaders_GetDistinctIdentifiersAndEscapedColumnNames()
+    [Test]
+    public async Task HostileHeaders_GetDistinctIdentifiersAndEscapedColumnNames()
     {
         var inspection = CsvInspector.InspectString(ExportSamples.HostileHeaders);
-        Assert.True(inspection.Dialect.HasHeaders);
+        await Assert.That(inspection.Dialect.HasHeaders).IsTrue();
 
         var source = inspection.ToCSharp("Order");
 
-        Assert.Contains("[property: Column(\"class\")] int Class", source);
-        Assert.Contains("[property: Column(\"Order\")] int Order2", source);
-        Assert.Contains("[property: Column(\"say \\\"hi\\\"\")] int SayHi", source);
-        Assert.Contains("[property: Column(\"back\\\\slash\")] int BackSlash", source);
-        Assert.Contains("[property: Column(\"two\\nlines\")] int TwoLines", source);
-        Assert.Contains("[property: Column(\"---\")] int Column15", source);
-        Assert.Contains("int Größe", source);
+        await Assert.That(source).Contains("[property: Column(\"class\")] int Class");
+        await Assert.That(source).Contains("[property: Column(\"Order\")] int Order2");
+        await Assert.That(source).Contains("[property: Column(\"say \\\"hi\\\"\")] int SayHi");
+        await Assert.That(source).Contains("[property: Column(\"back\\\\slash\")] int BackSlash");
+        await Assert.That(source).Contains("[property: Column(\"two\\nlines\")] int TwoLines");
+        await Assert.That(source).Contains("[property: Column(\"---\")] int Column15");
+        await Assert.That(source).Contains("int Größe");
     }
 }
 
@@ -470,27 +463,27 @@ public class SchemaExportRoundTripTests
         }
         """;
 
-    public static TheoryData<string> Inputs() =>
+    public static IEnumerable<string> Inputs() =>
         [ExportSamples.Orders, ExportSamples.AllTypes, ExportSamples.HostileHeaders, ExportSamples.NoHeaderIsoDateTimes, ExportSamples.ContextualKeywords];
 
-    [Fact]
-    public void NoHeaderIsoDateTimes_IsInspectedAsExpected()
+    [Test]
+    public async Task NoHeaderIsoDateTimes_IsInspectedAsExpected()
     {
         var inspection = CsvInspector.InspectString(ExportSamples.NoHeaderIsoDateTimes);
 
-        Assert.False(inspection.Dialect.HasHeaders);
-        Assert.Contains("public record Order(int Column0, [property: CsvFormat(\"yyyy-MM-dd'T'HH:mm:ss\")] DateTime Column1, string Column2);", inspection.ToCSharp("Order"));
+        await Assert.That(inspection.Dialect.HasHeaders).IsFalse();
+        await Assert.That(inspection.ToCSharp("Order")).Contains("public record Order(int Column0, [property: CsvFormat(\"yyyy-MM-dd'T'HH:mm:ss\")] DateTime Column1, string Column2);");
     }
 
-    [Theory]
-    [MemberData(nameof(Inputs))]
-    public void GeneratedRecord_ReadsLikeTheSchema(string input)
+    [Test]
+    [MethodDataSource(nameof(Inputs))]
+    public async Task GeneratedRecord_ReadsLikeTheSchema(string input)
     {
         var inspection = CsvInspector.InspectString(input);
         var source = inspection.ToCSharp("Order");
         var (image, problems) = GeneratedSource.Compile(LanguageVersion.CSharp10, nullable: true, implicitUsings: false, source, Reader);
-        Assert.True(image != null, string.Join("\n", problems));
-        var read = Assembly.Load(image!).GetType("RoundTrip")!.GetMethod("Read")!;
+        await Assert.That(image != null).IsTrue().Because(string.Join("\n", problems));
+        var read = System.Reflection.Assembly.Load(image!).GetType("RoundTrip")!.GetMethod("Read")!;
 
         var records = (List<object>)read.Invoke(null, [inspection.Dialect, input])!;
 
@@ -505,7 +498,7 @@ public class SchemaExportRoundTripTests
         var actual = records
             .Select(r => r.GetType().GetProperties().Select(p => p.GetValue(r)).ToArray())
             .ToList();
-        Assert.NotEmpty(expected);
-        Assert.Equal(expected, actual);
+        await Assert.That(expected).IsNotEmpty();
+        await Assert.That(actual).IsEquivalentTo(expected, CollectionOrdering.Matching);
     }
 }

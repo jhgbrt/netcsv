@@ -7,42 +7,42 @@ namespace Net.Code.Csv.Tests.Unit.Playground;
 
 public class SamplesTests
 {
-    public static TheoryData<string> Names => [.. Samples.All.Select(s => s.Name)];
+    public static IEnumerable<string> Names => [.. Samples.All.Select(s => s.Name)];
 
-    [Theory]
-    [MemberData(nameof(Names))]
+    [Test]
+    [MethodDataSource(nameof(Names))]
     public async Task EverySample_LoadsWithoutError(string name)
     {
         var playground = await CsvPlayground.LoadAsync(PlaygroundInput.FromSample(name));
 
-        Assert.Null(playground.Error);
-        Assert.True(playground.Store.RowCount > 0);
-        Assert.Equal(Samples.DefaultName, Samples.All[0].Name);
+        await Assert.That(playground.Error).IsNull();
+        await Assert.That(playground.Store.RowCount > 0).IsTrue();
+        await Assert.That(Samples.All[0].Name).IsEqualTo(Samples.DefaultName);
     }
 
-    [Fact]
-    public void Samples_AreTheRepositoryFiles()
+    [Test]
+    public async Task Samples_AreTheRepositoryFiles()
     {
         var root = RepositoryRoot();
 
-        Assert.Equal(File.ReadAllBytes(Path.Combine(root, "CsvTest", "test.csv")), Samples.Read("semicolon"));
-        Assert.Equal(File.ReadAllBytes(Path.Combine(root, "Net.Code.Csv.Tests.Unit", "SampleFiles", "ansi.txt")), Samples.Read("windows-1252"));
+        await Assert.That(Samples.Read("semicolon")).IsEquivalentTo(File.ReadAllBytes(Path.Combine(root, "CsvTest", "test.csv")), CollectionOrdering.Matching);
+        await Assert.That(Samples.Read("windows-1252")).IsEquivalentTo(File.ReadAllBytes(Path.Combine(root, "Net.Code.Csv.Tests.Unit", "SampleFiles", "ansi.txt")), CollectionOrdering.Matching);
     }
 
-    [Fact]
+    [Test]
     public async Task Windows1252Sample_IsDetectedAndDecoded()
     {
         var playground = await CsvPlayground.LoadAsync(PlaygroundInput.FromSample("windows-1252"));
 
-        Assert.Equal("windows-1252", playground.Dialect!.Encoding!.WebName);
-        Assert.Equal("België", playground.Store.Text(0, 1));
+        await Assert.That(playground.Dialect!.Encoding!.WebName).IsEqualTo("windows-1252");
+        await Assert.That(playground.Store.Text(0, 1)).IsEqualTo("België");
     }
 
-    [Fact]
-    public void UnknownSample_Throws()
+    [Test]
+    public async Task UnknownSample_Throws()
     {
-        Assert.Null(Samples.Find("nope"));
-        Assert.Throws<ArgumentException>(() => Samples.Read("nope"));
+        await Assert.That(Samples.Find("nope")).IsNull();
+        Assert.ThrowsExactly<ArgumentException>(() => Samples.Read("nope"));
     }
 
     private static string RepositoryRoot()

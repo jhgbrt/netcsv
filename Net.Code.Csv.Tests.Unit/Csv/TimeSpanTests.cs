@@ -1,9 +1,11 @@
+using System.Threading.Tasks;
+
 namespace Net.Code.Csv.Tests.Unit.Csv;
 
 public class TimeSpanTests
 {
-    [Fact]
-    public void FromString_WithTimeSpanProperty_ParsesValue()
+    [Test]
+    public async Task FromString_WithTimeSpanProperty_ParsesValue()
     {
         const string csv =
             """
@@ -15,12 +17,12 @@ public class TimeSpanTests
             .FromString<TimeSpanRecord>(csv, delimiter: ';', hasHeaders: true)
             .Single();
 
-        Assert.Equal(new TimeSpan(1, 2, 3), item.Duration);
-        Assert.Null(item.Optional);
+        await Assert.That(item.Duration).IsEqualTo(new TimeSpan(1, 2, 3));
+        await Assert.That(item.Optional).IsNull();
     }
 
-    [Fact]
-    public void FromString_WithFormattedTimeSpan_UsesFormat()
+    [Test]
+    public async Task FromString_WithFormattedTimeSpan_UsesFormat()
     {
         const string csv =
             """
@@ -32,11 +34,11 @@ public class TimeSpanTests
             .FromString<TimeSpanFormatRecord>(csv, delimiter: ';', hasHeaders: true)
             .Single();
 
-        Assert.Equal(TimeSpan.FromMinutes(150), item.Duration);
+        await Assert.That(item.Duration).IsEqualTo(TimeSpan.FromMinutes(150));
     }
 
-    [Fact]
-    public void SchemaBuilder_AddTimeSpan_ParsesValue()
+    [Test]
+    public async Task SchemaBuilder_AddTimeSpan_ParsesValue()
     {
         const string csv =
             """
@@ -49,19 +51,19 @@ public class TimeSpanTests
             .Schema;
 
         using var reader = ReadCsv.FromString(csv, hasHeaders: true, schema: schema);
-        Assert.True(reader.Read());
-        Assert.Equal(TimeSpan.FromMinutes(150), reader[0]);
+        await Assert.That(reader.Read()).IsTrue();
+        await Assert.That(reader[0]).IsEqualTo(TimeSpan.FromMinutes(150));
     }
 
-    [Fact]
-    public void WriteCsv_UsesTimeSpanFormat()
+    [Test]
+    public async Task WriteCsv_UsesTimeSpanFormat()
     {
         var result = WriteCsv.ToString(
             new[] { new TimeSpanWriteItem { Duration = TimeSpan.FromMinutes(150) } },
             delimiter: ';',
             hasHeaders: true);
 
-        Assert.Equal($"Duration{Environment.NewLine}02hrs30m{Environment.NewLine}", result);
+        await Assert.That(result).IsEqualTo($"Duration{Environment.NewLine}02hrs30m{Environment.NewLine}");
     }
 
     private record TimeSpanRecord(TimeSpan Duration, TimeSpan? Optional);

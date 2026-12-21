@@ -1,5 +1,7 @@
+using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Net.Code.Csv.Tool.Commands;
 using Net.Code.Csv.Tool.Contract;
 
@@ -25,43 +27,43 @@ public class ValidateCommandTests : IDisposable
 
     private string AgesContract() => _folder.File("ages.schema.json", Contract(IdAgeColumns));
 
-    private static void AssertCouldNotRun(CliResult result, params string[] expected)
+    private static async Task AssertCouldNotRun(CliResult result, params string[] expected)
     {
-        Assert.Equal(2, result.ExitCode);
-        Assert.Equal("", result.Out);
-        Assert.StartsWith("netcsv: ", result.Err);
-        Assert.Single(result.Err.Split('\n', StringSplitOptions.RemoveEmptyEntries));
-        foreach (var text in expected) Assert.Contains(text, result.Err);
+        await Assert.That(result.ExitCode).IsEqualTo(2);
+        await Assert.That(result.Out).IsEqualTo("");
+        await Assert.That(result.Err).StartsWith("netcsv: ");
+        await Assert.That(result.Err.Split('\n', StringSplitOptions.RemoveEmptyEntries)).HasSingleItem();
+        foreach (var text in expected) await Assert.That(result.Err).Contains(text);
     }
 
-    [Fact]
-    public void Validate_CleanFile_ExitsWith0()
+    [Test]
+    public async Task Validate_CleanFile_ExitsWith0()
     {
         var path = _folder.File("ages.csv", "Id,Age\n1,42\n2,17\n3,7\n");
 
         var result = Netcsv.Run("validate", path, "--schema", AgesContract());
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Equal("", result.Err);
-        Assert.StartsWith("rows read 3, rejected 0, end of input reached\n", result.Out);
-        Assert.Contains("Age  Int32, 3 non-empty, 0 empty, min 7, max 42", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.Err).IsEqualTo("");
+        await Assert.That(result.Out).StartsWith("rows read 3, rejected 0, end of input reached\n");
+        await Assert.That(result.Out).Contains("Age  Int32, 3 non-empty, 0 empty, min 7, max 42");
     }
 
-    [Fact]
-    public void Validate_BadValue_ReportsTheRowAndExitsWith1()
+    [Test]
+    public async Task Validate_BadValue_ReportsTheRowAndExitsWith1()
     {
         var path = _folder.File("ages.csv", Ages);
 
         var result = Netcsv.Run("validate", path, "--schema", AgesContract());
 
-        Assert.Equal(1, result.ExitCode);
-        Assert.Equal("", result.Err);
-        Assert.StartsWith("rows read 2, rejected 1, end of input reached\n", result.Out);
-        Assert.Contains("conversion error, column 'Age': 1 row, line 3, value 'abc'", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(1);
+        await Assert.That(result.Err).IsEqualTo("");
+        await Assert.That(result.Out).StartsWith("rows read 2, rejected 1, end of input reached\n");
+        await Assert.That(result.Out).Contains("conversion error, column 'Age': 1 row, line 3, value 'abc'");
     }
 
-    [Fact]
-    public void Validate_BadValue_TextIsTheLibraryReport()
+    [Test]
+    public async Task Validate_BadValue_TextIsTheLibraryReport()
     {
         var path = _folder.File("ages.csv", Ages);
         var report = new CsvReadReport();
@@ -75,24 +77,24 @@ public class ValidateCommandTests : IDisposable
 
         var result = Netcsv.Run("validate", path, "--schema", AgesContract());
 
-        Assert.Equal(report.ToString(), result.Out);
+        await Assert.That(result.Out).IsEqualTo(report.ToString());
     }
 
-    [Fact]
-    public void Validate_RejectedRows_ShowLineNumbersAndHint()
+    [Test]
+    public async Task Validate_RejectedRows_ShowLineNumbersAndHint()
     {
         var path = _folder.File("dates.csv", "Id,Date\n1,12/24/2026\n2,25/12/2026\n3,01/02/2026\n4,31/01/2026\n");
         var contract = _folder.File("dates.schema.json", Contract("""{ "name": "Id", "type": "Int32" }, { "name": "Date", "type": "DateTime", "format": "MM/dd/yyyy" }"""));
 
         var result = Netcsv.Run("validate", path, "--schema", contract);
 
-        Assert.Equal(1, result.ExitCode);
-        Assert.Contains("rows read 2, rejected 2", result.Out);
-        Assert.Contains("column 'Date': 2 rows, lines 3, 5, value '25/12/2026'; The value looks day-first", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(1);
+        await Assert.That(result.Out).Contains("rows read 2, rejected 2");
+        await Assert.That(result.Out).Contains("column 'Date': 2 rows, lines 3, 5, value '25/12/2026'; The value looks day-first");
     }
 
-    [Fact]
-    public void Validate_DecimalCommaContract_ReadsTheValues()
+    [Test]
+    public async Task Validate_DecimalCommaContract_ReadsTheValues()
     {
         var path = _folder.File("orders.csv", "Name;Amount;Date\nJan;1.234,56;25/12/2026\nPiet;12,00;03/04/2026\n");
         var contract = _folder.File("orders.schema.json", Contract(
@@ -101,92 +103,86 @@ public class ValidateCommandTests : IDisposable
 
         var result = Netcsv.Run("validate", path, "--schema", contract, "--json");
 
-        Assert.Equal(0, result.ExitCode);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
         using var json = JsonDocument.Parse(result.Out);
         var amount = json.RootElement.GetProperty("columns")[1];
-        Assert.Equal("Decimal", amount.GetProperty("type").GetString());
-        Assert.Equal("12.00", amount.GetProperty("min").GetString());
-        Assert.Equal("1234.56", amount.GetProperty("max").GetString());
+        await Assert.That(amount.GetProperty("type").GetString()).IsEqualTo("Decimal");
+        await Assert.That(amount.GetProperty("min").GetString()).IsEqualTo("12.00");
+        await Assert.That(amount.GetProperty("max").GetString()).IsEqualTo("1234.56");
         var date = json.RootElement.GetProperty("columns")[2];
-        Assert.Equal("2026-04-03", date.GetProperty("min").GetString());
-        Assert.Equal("2026-12-25", date.GetProperty("max").GetString());
+        await Assert.That(date.GetProperty("min").GetString()).IsEqualTo("2026-04-03");
+        await Assert.That(date.GetProperty("max").GetString()).IsEqualTo("2026-12-25");
     }
 
-    [Fact]
-    public void Validate_SchemaOutput_ValidatesTheSameFile()
+    [Test]
+    public async Task Validate_SchemaOutput_ValidatesTheSameFile()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
         var contract = _folder.Combine("orders.schema.json");
-        Assert.Equal(0, Netcsv.Run("schema", path, "--out", contract).ExitCode);
+        await Assert.That(Netcsv.Run("schema", path, "--out", contract).ExitCode).IsEqualTo(0);
 
         var result = Netcsv.Run("validate", path, "--schema", contract);
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.StartsWith("rows read 2, rejected 0", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.Out).StartsWith("rows read 2, rejected 0");
     }
 
-    [Fact]
-    public void Validate_QuotedLineBreak_RejectionLineIsWhereTheRowStarts()
+    [Test]
+    public async Task Validate_QuotedLineBreak_RejectionLineIsWhereTheRowStarts()
     {
         var path = _folder.File("ages.csv", "Id,Age\n\"1\nb\",42\n2,abc\n");
         var contract = _folder.File("text.schema.json", Contract("""{ "name": "Id", "type": "String" }, { "name": "Age", "type": "Int32" }"""));
 
         var result = Netcsv.Run("validate", path, "--schema", contract, "--json");
 
-        Assert.Equal(1, result.ExitCode);
+        await Assert.That(result.ExitCode).IsEqualTo(1);
         using var json = JsonDocument.Parse(result.Out);
-        var rejection = Assert.Single(json.RootElement.GetProperty("rejections").EnumerateArray());
-        Assert.Equal([4L], rejection.GetProperty("lines").EnumerateArray().Select(l => l.GetInt64()));
+        var rejection = await Assert.That(json.RootElement.GetProperty("rejections").EnumerateArray()).HasSingleItem();
+        await Assert.That(rejection.GetProperty("lines").EnumerateArray().Select(l => l.GetInt64())).IsEquivalentTo([4L], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Validate_Json_HasTheDocumentedShape()
+    [Test]
+    public async Task Validate_Json_HasTheDocumentedShape()
     {
         var path = _folder.File("ages.csv", Ages);
 
         var result = Netcsv.Run("validate", path, "--schema", AgesContract(), "--json");
 
-        Assert.Equal(1, result.ExitCode);
-        Assert.Equal("", result.Err);
-        Assert.EndsWith("}\n", result.Out);
-        Assert.DoesNotContain("\r", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(1);
+        await Assert.That(result.Err).IsEqualTo("");
+        await Assert.That(result.Out).EndsWith("}\n");
+        await Assert.That(result.Out).DoesNotContain("\r");
         using var json = JsonDocument.Parse(result.Out);
         var root = json.RootElement;
-        Assert.Equal(
-            ["valid", "rowsRead", "rowsRejected", "completed", "rejections", "emptyValues", "columns"],
-            root.EnumerateObject().Select(p => p.Name));
-        Assert.False(root.GetProperty("valid").GetBoolean());
-        Assert.Equal(2, root.GetProperty("rowsRead").GetInt64());
-        Assert.Equal(1, root.GetProperty("rowsRejected").GetInt64());
-        Assert.True(root.GetProperty("completed").GetBoolean());
+        await Assert.That(root.EnumerateObject().Select(p => p.Name)).IsEquivalentTo(["valid", "rowsRead", "rowsRejected", "completed", "rejections", "emptyValues", "columns"], CollectionOrdering.Matching);
+        await Assert.That(root.GetProperty("valid").GetBoolean()).IsFalse();
+        await Assert.That(root.GetProperty("rowsRead").GetInt64()).IsEqualTo(2);
+        await Assert.That(root.GetProperty("rowsRejected").GetInt64()).IsEqualTo(1);
+        await Assert.That(root.GetProperty("completed").GetBoolean()).IsTrue();
 
-        var rejection = Assert.Single(root.GetProperty("rejections").EnumerateArray());
-        Assert.Equal(
-            ["reason", "column", "count", "lines", "value", "hint"],
-            rejection.EnumerateObject().Select(p => p.Name));
-        Assert.Equal("conversion", rejection.GetProperty("reason").GetString());
-        Assert.Equal("Age", rejection.GetProperty("column").GetString());
-        Assert.Equal(1, rejection.GetProperty("count").GetInt64());
-        Assert.Equal([3L], rejection.GetProperty("lines").EnumerateArray().Select(l => l.GetInt64()));
-        Assert.Equal("abc", rejection.GetProperty("value").GetString());
+        var rejection = await Assert.That(root.GetProperty("rejections").EnumerateArray()).HasSingleItem();
+        await Assert.That(rejection.EnumerateObject().Select(p => p.Name)).IsEquivalentTo(["reason", "column", "count", "lines", "value", "hint"], CollectionOrdering.Matching);
+        await Assert.That(rejection.GetProperty("reason").GetString()).IsEqualTo("conversion");
+        await Assert.That(rejection.GetProperty("column").GetString()).IsEqualTo("Age");
+        await Assert.That(rejection.GetProperty("count").GetInt64()).IsEqualTo(1);
+        await Assert.That(rejection.GetProperty("lines").EnumerateArray().Select(l => l.GetInt64())).IsEquivalentTo([3L], CollectionOrdering.Matching);
+        await Assert.That(rejection.GetProperty("value").GetString()).IsEqualTo("abc");
 
-        Assert.Empty(root.GetProperty("emptyValues").EnumerateArray());
+        await Assert.That(root.GetProperty("emptyValues").EnumerateArray()).IsEmpty();
 
         var age = root.GetProperty("columns")[1];
-        Assert.Equal(
-            ["name", "type", "nullable", "nonEmpty", "empty", "min", "max", "maxLength"],
-            age.EnumerateObject().Select(p => p.Name));
-        Assert.Equal("Age", age.GetProperty("name").GetString());
-        Assert.Equal("Int32", age.GetProperty("type").GetString());
-        Assert.False(age.GetProperty("nullable").GetBoolean());
-        Assert.Equal(2, age.GetProperty("nonEmpty").GetInt64());
-        Assert.Equal("7", age.GetProperty("min").GetString());
-        Assert.Equal("42", age.GetProperty("max").GetString());
-        Assert.Equal(JsonValueKind.Null, age.GetProperty("maxLength").ValueKind);
+        await Assert.That(age.EnumerateObject().Select(p => p.Name)).IsEquivalentTo(["name", "type", "nullable", "nonEmpty", "empty", "min", "max", "maxLength"], CollectionOrdering.Matching);
+        await Assert.That(age.GetProperty("name").GetString()).IsEqualTo("Age");
+        await Assert.That(age.GetProperty("type").GetString()).IsEqualTo("Int32");
+        await Assert.That(age.GetProperty("nullable").GetBoolean()).IsFalse();
+        await Assert.That(age.GetProperty("nonEmpty").GetInt64()).IsEqualTo(2);
+        await Assert.That(age.GetProperty("min").GetString()).IsEqualTo("7");
+        await Assert.That(age.GetProperty("max").GetString()).IsEqualTo("42");
+        await Assert.That(age.GetProperty("maxLength").ValueKind).IsEqualTo(JsonValueKind.Null);
     }
 
-    [Fact]
-    public void Validate_Json_IsStable()
+    [Test]
+    public async Task Validate_Json_IsStable()
     {
         var path = _folder.File("ages.csv", Ages);
         var contract = AgesContract();
@@ -194,11 +190,11 @@ public class ValidateCommandTests : IDisposable
         var first = Netcsv.Run("validate", path, "--schema", contract, "--json");
         var second = Netcsv.Run("validate", path, "--schema", contract, "--json");
 
-        Assert.Equal(first.Out, second.Out);
+        await Assert.That(second.Out).IsEqualTo(first.Out);
     }
 
-    [Fact]
-    public void Validate_InlineContract_GivesTheSameJsonAsTheCommandLine()
+    [Test]
+    public async Task Validate_InlineContract_GivesTheSameJsonAsTheCommandLine()
     {
         var path = _folder.File("ages.csv", Ages);
         var contractPath = AgesContract();
@@ -207,86 +203,86 @@ public class ValidateCommandTests : IDisposable
         var inline = ValidateCommand.Run(new ValidateRequest(path, Contract: contract));
         var cli = Netcsv.Run("validate", path, "--schema", contractPath, "--json");
 
-        Assert.Equal(cli.Out, inline.ToJson());
-        Assert.Equal(ExitCodes.RowsRejected, inline.ExitCode);
-        Assert.Equal(1, inline.Report.RowsRejected);
+        await Assert.That(inline.ToJson()).IsEqualTo(cli.Out);
+        await Assert.That(inline.ExitCode).IsEqualTo(ExitCodes.RowsRejected);
+        await Assert.That(inline.Report.RowsRejected).IsEqualTo(1);
     }
 
-    [Fact]
-    public void Validate_ContractAndPathBoth_AreRefused()
+    [Test]
+    public async Task Validate_ContractAndPathBoth_AreRefused()
     {
         var path = _folder.File("ages.csv", Ages);
         var contractPath = AgesContract();
         var contract = SchemaContractMapping.Load(contractPath);
 
-        var both = Assert.Throws<NetcsvException>(() => ValidateCommand.Run(new ValidateRequest(path, contractPath, contract)));
-        var none = Assert.Throws<NetcsvException>(() => ValidateCommand.Run(new ValidateRequest(path)));
+        var both = Assert.ThrowsExactly<NetcsvException>(() => ValidateCommand.Run(new ValidateRequest(path, contractPath, contract)));
+        var none = Assert.ThrowsExactly<NetcsvException>(() => ValidateCommand.Run(new ValidateRequest(path)));
 
-        Assert.Contains("not both", both.Message);
-        Assert.Contains("No schema contract", none.Message);
+        await Assert.That(both.Message).Contains("not both");
+        await Assert.That(none.Message).Contains("No schema contract");
     }
 
-    [Fact]
-    public void Validate_UnknownVersion_ExitsWith2()
+    [Test]
+    public async Task Validate_UnknownVersion_ExitsWith2()
     {
         var path = _folder.File("data.csv", Ages);
         var contract = _folder.File("s.json", Contract(IdAgeColumns, version: 2));
 
         var result = Netcsv.Run("validate", path, "--schema", contract);
 
-        AssertCouldNotRun(result, "Unsupported schema contract version 2");
+        await AssertCouldNotRun(result, "Unsupported schema contract version 2");
     }
 
-    [Fact]
-    public void Validate_MissingFile_ExitsWith2()
+    [Test]
+    public async Task Validate_MissingFile_ExitsWith2()
     {
         var path = _folder.Combine("missing.csv");
 
-        AssertCouldNotRun(Netcsv.Run("validate", path, "--schema", AgesContract()), path);
+        await AssertCouldNotRun(Netcsv.Run("validate", path, "--schema", AgesContract()), path);
     }
 
-    [Fact]
-    public void Validate_MissingContract_ExitsWith2()
+    [Test]
+    public async Task Validate_MissingContract_ExitsWith2()
     {
         var path = _folder.File("ages.csv", Ages);
         var contract = _folder.Combine("missing.schema.json");
 
-        AssertCouldNotRun(Netcsv.Run("validate", path, "--schema", contract), contract);
+        await AssertCouldNotRun(Netcsv.Run("validate", path, "--schema", contract), contract);
     }
 
-    [Fact]
-    public void Validate_WithoutSchemaOption_IsAUsageError()
+    [Test]
+    public async Task Validate_WithoutSchemaOption_IsAUsageError()
     {
         var path = _folder.File("ages.csv", Ages);
 
-        AssertCouldNotRun(Netcsv.Run("validate", path), "--schema");
+        await AssertCouldNotRun(Netcsv.Run("validate", path), "--schema");
     }
 
-    [Theory]
-    [InlineData("--has-headers", "true")]
-    [InlineData("--max-rows", "10")]
-    public void Validate_DetectionOnlyOptions_AreUsageErrors(string option, string value)
+    [Test]
+    [Arguments("--has-headers", "true")]
+    [Arguments("--max-rows", "10")]
+    public async Task Validate_DetectionOnlyOptions_AreUsageErrors(string option, string value)
     {
         var path = _folder.File("ages.csv", Ages);
 
-        AssertCouldNotRun(Netcsv.Run("validate", path, "--schema", AgesContract(), option, value), option);
+        await AssertCouldNotRun(Netcsv.Run("validate", path, "--schema", AgesContract(), option, value), option);
     }
 
-    [Fact]
-    public void Validate_DelimiterOverride_ReplacesTheContractDelimiter()
+    [Test]
+    public async Task Validate_DelimiterOverride_ReplacesTheContractDelimiter()
     {
         var path = _folder.File("ages.csv", "Id;Age\n1;42\n2;7\n");
 
         var withContract = Netcsv.Run("validate", path, "--schema", AgesContract());
         var overridden = Netcsv.Run("validate", path, "--schema", AgesContract(), "-d", ";");
 
-        Assert.Equal(2, withContract.ExitCode);
-        Assert.Equal(0, overridden.ExitCode);
-        Assert.StartsWith("rows read 2, rejected 0", overridden.Out);
+        await Assert.That(withContract.ExitCode).IsEqualTo(2);
+        await Assert.That(overridden.ExitCode).IsEqualTo(0);
+        await Assert.That(overridden.Out).StartsWith("rows read 2, rejected 0");
     }
 
-    [Fact]
-    public void Validate_EncodingOverride_ReplacesTheContractEncoding()
+    [Test]
+    public async Task Validate_EncodingOverride_ReplacesTheContractEncoding()
     {
         var path = _folder.File("data.csv", "Naam,Straße\nRené,Liège\n", Encoding.Latin1);
         var contract = _folder.File("data.schema.json", Contract(
@@ -296,140 +292,140 @@ public class ValidateCommandTests : IDisposable
         var withContract = Netcsv.Run("validate", path, "--schema", contract);
         var overridden = Netcsv.Run("validate", path, "--schema", contract, "--encoding", "windows-1252");
 
-        AssertCouldNotRun(withContract, "Straße");
-        Assert.Equal(0, overridden.ExitCode);
-        Assert.Contains("Naam    String, 1 non-empty, 0 empty, max length 4", overridden.Out);
+        await AssertCouldNotRun(withContract, "Straße");
+        await Assert.That(overridden.ExitCode).IsEqualTo(0);
+        await Assert.That(overridden.Out).Contains("Naam    String, 1 non-empty, 0 empty, max length 4");
     }
 
-    [Fact]
-    public void Validate_UnknownEncoding_ExitsWith2()
+    [Test]
+    public async Task Validate_UnknownEncoding_ExitsWith2()
     {
         var path = _folder.File("ages.csv", Ages);
 
-        AssertCouldNotRun(Netcsv.Run("validate", path, "--schema", AgesContract(), "--encoding", "klingon"), "klingon");
+        await AssertCouldNotRun(Netcsv.Run("validate", path, "--schema", AgesContract(), "--encoding", "klingon"), "klingon");
     }
 
-    [Fact]
-    public void Validate_HeaderWithoutAContractColumn_ExitsWith2()
+    [Test]
+    public async Task Validate_HeaderWithoutAContractColumn_ExitsWith2()
     {
         var path = _folder.File("ages.csv", "Id,Years\n1,42\n");
 
-        AssertCouldNotRun(Netcsv.Run("validate", path, "--schema", AgesContract()), "'Age'", "header");
+        await AssertCouldNotRun(Netcsv.Run("validate", path, "--schema", AgesContract()), "'Age'", "header");
     }
 
-    [Fact]
-    public void Validate_ReorderedAndExtraColumns_AreReadByName()
+    [Test]
+    public async Task Validate_ReorderedAndExtraColumns_AreReadByName()
     {
         var path = _folder.File("ages.csv", "Age,Name,Id\n42,Jan,1\n7,Piet,2\n");
 
         var result = Netcsv.Run("validate", path, "--schema", AgesContract());
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Contains("Age  Int32, 2 non-empty, 0 empty, min 7, max 42", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.Out).Contains("Age  Int32, 2 non-empty, 0 empty, min 7, max 42");
     }
 
-    [Fact]
-    public void Validate_EmptyValueInColumnThatIsNotNullable_ExitsWith1()
+    [Test]
+    public async Task Validate_EmptyValueInColumnThatIsNotNullable_ExitsWith1()
     {
         var path = _folder.File("ages.csv", "Id,Age\n1,\n2,7\n3,\n");
 
         var text = Netcsv.Run("validate", path, "--schema", AgesContract());
         var json = Netcsv.Run("validate", path, "--schema", AgesContract(), "--json");
 
-        Assert.Equal(1, text.ExitCode);
-        Assert.Contains("rows read 3, rejected 0", text.Out);
-        Assert.EndsWith("empty values in columns that are not nullable\n  column 'Age': 2 rows\n", text.Out);
+        await Assert.That(text.ExitCode).IsEqualTo(1);
+        await Assert.That(text.Out).Contains("rows read 3, rejected 0");
+        await Assert.That(text.Out).EndsWith("empty values in columns that are not nullable\n  column 'Age': 2 rows\n");
         using var document = JsonDocument.Parse(json.Out);
-        Assert.False(document.RootElement.GetProperty("valid").GetBoolean());
-        var empty = Assert.Single(document.RootElement.GetProperty("emptyValues").EnumerateArray());
-        Assert.Equal("Age", empty.GetProperty("column").GetString());
-        Assert.Equal(2, empty.GetProperty("count").GetInt64());
+        await Assert.That(document.RootElement.GetProperty("valid").GetBoolean()).IsFalse();
+        var empty = await Assert.That(document.RootElement.GetProperty("emptyValues").EnumerateArray()).HasSingleItem();
+        await Assert.That(empty.GetProperty("column").GetString()).IsEqualTo("Age");
+        await Assert.That(empty.GetProperty("count").GetInt64()).IsEqualTo(2);
     }
 
-    [Fact]
-    public void Validate_EmptyValueInNullableColumn_IsValid()
+    [Test]
+    public async Task Validate_EmptyValueInNullableColumn_IsValid()
     {
         var path = _folder.File("ages.csv", "Id,Age\n1,\n2,7\n");
         var contract = _folder.File("s.json", Contract("""{ "name": "Id", "type": "Int32" }, { "name": "Age", "type": "Int32", "nullable": true }"""));
 
         var result = Netcsv.Run("validate", path, "--schema", contract);
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Contains("Age  Int32, 1 non-empty, 1 empty", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.Out).Contains("Age  Int32, 1 non-empty, 1 empty");
     }
 
-    [Fact]
-    public void Validate_MissingField_IsARejectedRow()
+    [Test]
+    public async Task Validate_MissingField_IsARejectedRow()
     {
         var path = _folder.File("ages.csv", "Id,Age\n1,2\n3\n4,5\n");
 
         var result = Netcsv.Run("validate", path, "--schema", AgesContract(), "--json");
 
-        Assert.Equal(1, result.ExitCode);
+        await Assert.That(result.ExitCode).IsEqualTo(1);
         using var json = JsonDocument.Parse(result.Out);
-        var rejection = Assert.Single(json.RootElement.GetProperty("rejections").EnumerateArray());
-        Assert.Equal("missingField", rejection.GetProperty("reason").GetString());
-        Assert.Equal("Age", rejection.GetProperty("column").GetString());
-        Assert.Equal([3L], rejection.GetProperty("lines").EnumerateArray().Select(l => l.GetInt64()));
+        var rejection = await Assert.That(json.RootElement.GetProperty("rejections").EnumerateArray()).HasSingleItem();
+        await Assert.That(rejection.GetProperty("reason").GetString()).IsEqualTo("missingField");
+        await Assert.That(rejection.GetProperty("column").GetString()).IsEqualTo("Age");
+        await Assert.That(rejection.GetProperty("lines").EnumerateArray().Select(l => l.GetInt64())).IsEquivalentTo([3L], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Validate_HeaderOnly_IsValidWithEveryContractColumn()
+    [Test]
+    public async Task Validate_HeaderOnly_IsValidWithEveryContractColumn()
     {
         var path = _folder.File("ages.csv", "Id,Age\n");
 
         var result = Netcsv.Run("validate", path, "--schema", AgesContract(), "--json");
 
-        Assert.Equal(0, result.ExitCode);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
         using var json = JsonDocument.Parse(result.Out);
-        Assert.Equal(0, json.RootElement.GetProperty("rowsRead").GetInt64());
-        Assert.Equal(["Id", "Age"], json.RootElement.GetProperty("columns").EnumerateArray().Select(c => c.GetProperty("name").GetString()));
+        await Assert.That(json.RootElement.GetProperty("rowsRead").GetInt64()).IsEqualTo(0);
+        await Assert.That(json.RootElement.GetProperty("columns").EnumerateArray().Select(c => c.GetProperty("name").GetString())).IsEquivalentTo(new string?[] { "Id", "Age" }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Validate_ShortFirstDataLine_IsARejectedRow()
+    [Test]
+    public async Task Validate_ShortFirstDataLine_IsARejectedRow()
     {
         var path = _folder.File("ages.csv", "Id,Age\n1\n2,3\n");
 
         var result = Netcsv.Run("validate", path, "--schema", AgesContract());
 
-        Assert.Equal(1, result.ExitCode);
-        Assert.Contains("missing field, column 'Age': 1 row, line 2", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(1);
+        await Assert.That(result.Out).Contains("missing field, column 'Age': 1 row, line 2");
     }
 
-    [Fact]
-    public void Validate_ValueOutOfRange_IsARejectedRow()
+    [Test]
+    public async Task Validate_ValueOutOfRange_IsARejectedRow()
     {
         var path = _folder.File("ages.csv", "Id,Age\n1,42\n2,99999999999\n3,7\n");
 
         var result = Netcsv.Run("validate", path, "--schema", AgesContract());
 
-        Assert.Equal(1, result.ExitCode);
-        Assert.Equal("", result.Err);
-        Assert.StartsWith("rows read 2, rejected 1", result.Out);
-        Assert.Contains("column 'Age'", result.Out);
-        Assert.Contains("line 3", result.Out);
-        Assert.Contains("99999999999", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(1);
+        await Assert.That(result.Err).IsEqualTo("");
+        await Assert.That(result.Out).StartsWith("rows read 2, rejected 1");
+        await Assert.That(result.Out).Contains("column 'Age'");
+        await Assert.That(result.Out).Contains("line 3");
+        await Assert.That(result.Out).Contains("99999999999");
     }
 
-    [Fact]
-    public void Validate_ValueOutOfRange_Json()
+    [Test]
+    public async Task Validate_ValueOutOfRange_Json()
     {
         var path = _folder.File("ages.csv", "Id,Age\n1,42\n2,99999999999\n3,7\n");
 
         var result = Netcsv.Run("validate", path, "--schema", AgesContract(), "--json");
 
-        Assert.Equal(1, result.ExitCode);
+        await Assert.That(result.ExitCode).IsEqualTo(1);
         using var json = JsonDocument.Parse(result.Out);
         var rejection = json.RootElement.GetProperty("rejections")[0];
-        Assert.Equal("conversion", rejection.GetProperty("reason").GetString());
-        Assert.Equal("Age", rejection.GetProperty("column").GetString());
-        Assert.Equal(3, rejection.GetProperty("lines")[0].GetInt64());
-        Assert.Equal("99999999999", rejection.GetProperty("value").GetString());
+        await Assert.That(rejection.GetProperty("reason").GetString()).IsEqualTo("conversion");
+        await Assert.That(rejection.GetProperty("column").GetString()).IsEqualTo("Age");
+        await Assert.That(rejection.GetProperty("lines")[0].GetInt64()).IsEqualTo(3);
+        await Assert.That(rejection.GetProperty("value").GetString()).IsEqualTo("99999999999");
     }
 
-    [Fact]
-    public void Validate_LongValue_IsShortenedInJson()
+    [Test]
+    public async Task Validate_LongValue_IsShortenedInJson()
     {
         var longValue = new string('x', 150);
         var path = _folder.File("ages.csv", $"Id,Age\n1,{longValue}\n");
@@ -438,11 +434,11 @@ public class ValidateCommandTests : IDisposable
 
         using var json = JsonDocument.Parse(result.Out);
         var value = json.RootElement.GetProperty("rejections")[0].GetProperty("value").GetString();
-        Assert.Equal(new string('x', 100) + "...", value);
+        await Assert.That(value).IsEqualTo(new string('x', 100) + "...");
     }
 
-    [Fact]
-    public void Validate_LargeFile_KeepsFiveLinesPerGroup()
+    [Test]
+    public async Task Validate_LargeFile_KeepsFiveLinesPerGroup()
     {
         var path = _folder.Combine("large.csv");
         using (var writer = new StreamWriter(path))
@@ -453,9 +449,9 @@ public class ValidateCommandTests : IDisposable
 
         var result = ValidateCommand.Run(new ValidateRequest(path, AgesContract()));
 
-        Assert.Equal(10_000, result.Report.RowsRead);
-        var rejection = Assert.Single(result.Report.Rejections);
-        Assert.Equal(10_000, rejection.Count);
-        Assert.Equal([3L, 5, 7, 9, 11], rejection.Lines);
+        await Assert.That(result.Report.RowsRead).IsEqualTo(10_000);
+        var rejection = await Assert.That(result.Report.Rejections).HasSingleItem();
+        await Assert.That(rejection.Count).IsEqualTo(10_000);
+        await Assert.That(rejection.Lines).IsEquivalentTo([3L, 5, 7, 9, 11], CollectionOrdering.Matching);
     }
 }

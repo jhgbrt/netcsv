@@ -20,33 +20,33 @@ public class CsvPlaygroundTests
     private static string[] Column(CsvPlayground playground, IEnumerable<int> rows, int column)
         => [.. rows.Select(row => playground.Store.Text(row, column))];
 
-    [Fact]
+    [Test]
     public async Task PastedText_ShowsItsColumnsAndRows()
     {
         var playground = await Load("a,b\n1,2\n");
 
-        Assert.Null(playground.Error);
-        Assert.Equal(["a", "b"], playground.Store.Headers);
-        Assert.Equal(["a", "b"], playground.Columns.Select(c => c.Name));
-        Assert.Equal(1, playground.Store.RowCount);
-        Assert.Equal("1", playground.Store.Text(0, 0));
-        Assert.Equal("2", playground.Store.Text(0, 1));
+        await Assert.That(playground.Error).IsNull();
+        await Assert.That(playground.Store.Headers).IsEquivalentTo(["a", "b"], CollectionOrdering.Matching);
+        await Assert.That(playground.Columns.Select(c => c.Name)).IsEquivalentTo(["a", "b"], CollectionOrdering.Matching);
+        await Assert.That(playground.Store.RowCount).IsEqualTo(1);
+        await Assert.That(playground.Store.Text(0, 0)).IsEqualTo("1");
+        await Assert.That(playground.Store.Text(0, 1)).IsEqualTo("2");
     }
 
-    [Fact]
+    [Test]
     public async Task DroppedSemicolonFileWithHeader_ShowsHeaderNamesAndRows()
     {
         var playground = await LoadFile("people.csv", "Name;City\nJan;Gent\nPiet;Brugge\n");
 
-        Assert.Equal(';', playground.Dialect!.Delimiter);
-        Assert.True(playground.Dialect.HasHeaders);
-        Assert.Equal(["Name", "City"], playground.Store.Headers);
-        Assert.Equal(2, playground.Store.RowCount);
-        Assert.Equal("Piet", playground.Store.Text(1, 0));
-        Assert.Equal("Brugge", playground.Store.Text(1, 1));
+        await Assert.That(playground.Dialect!.Delimiter).IsEqualTo(';');
+        await Assert.That(playground.Dialect.HasHeaders).IsTrue();
+        await Assert.That(playground.Store.Headers).IsEquivalentTo(["Name", "City"], CollectionOrdering.Matching);
+        await Assert.That(playground.Store.RowCount).IsEqualTo(2);
+        await Assert.That(playground.Store.Text(1, 0)).IsEqualTo("Piet");
+        await Assert.That(playground.Store.Text(1, 1)).IsEqualTo("Brugge");
     }
 
-    [Fact]
+    [Test]
     public async Task LineNumbers_AreTheLinesTheLibraryReports()
     {
         const string text = "Id,Note\n1,\"two\nlines\"\n2,plain\n3,\"x\"\n";
@@ -61,14 +61,14 @@ public class CsvPlaygroundTests
             }
         }
 
-        Assert.Equal(3, playground.Store.RowCount);
-        Assert.Equal("two\nlines", playground.Store.Text(0, 1));
-        Assert.Equal(expected, Enumerable.Range(0, playground.Store.RowCount).Select(playground.Store.LineNumber));
+        await Assert.That(playground.Store.RowCount).IsEqualTo(3);
+        await Assert.That(playground.Store.Text(0, 1)).IsEqualTo("two\nlines");
+        await Assert.That(Enumerable.Range(0, playground.Store.RowCount).Select(playground.Store.LineNumber)).IsEquivalentTo(expected, CollectionOrdering.Matching);
         // The physical lines where the rows start: the quoted line break counts.
-        Assert.Equal([2L, 4L, 5L], expected);
+        await Assert.That(expected).IsEquivalentTo([2L, 4L, 5L], CollectionOrdering.Matching);
     }
 
-    [Fact]
+    [Test]
     public async Task FileLargerThanTheSizeLimit_LoadsWholeLinesUpToTheLimitAndSaysSo()
     {
         var text = "Id,Name\n" + string.Concat(Enumerable.Range(1, 100).Select(i => $"{i},name{i}\n"));
@@ -77,169 +77,169 @@ public class CsvPlaygroundTests
 
         var playground = await CsvPlayground.LoadAsync(input, limits: limits);
 
-        Assert.True(input.Truncated);
-        Assert.True(input.Bytes.Length <= 200);
-        Assert.Equal((byte)'\n', input.Bytes[^1]);
-        Assert.InRange(playground.Store.RowCount, 10, 30);
+        await Assert.That(input.Truncated).IsTrue();
+        await Assert.That(input.Bytes.Length <= 200).IsTrue();
+        await Assert.That(input.Bytes[^1]).IsEqualTo((byte)'\n');
+        await Assert.That(playground.Store.RowCount).IsBetween(10, 30);
         var last = playground.Store.RowCount - 1;
-        Assert.Equal($"name{last + 1}", playground.Store.Text(last, 1));
-        Assert.Contains(playground.Notices, n => n.Contains("the rest of the file is not shown", StringComparison.Ordinal));
+        await Assert.That(playground.Store.Text(last, 1)).IsEqualTo($"name{last + 1}");
+        await Assert.That(playground.Notices).Contains(n => n.Contains("the rest of the file is not shown", StringComparison.Ordinal));
     }
 
-    [Fact]
+    [Test]
     public async Task FileCutOffByTheBrowser_DropsTheLineItCutThrough()
     {
         var bytes = Encoding.UTF8.GetBytes("Id,Name\n1,one\n2,two\n3,thr");
 
         var playground = await CsvPlayground.LoadAsync(PlaygroundInput.FromFile("part.csv", bytes, totalBytes: 10_000));
 
-        Assert.Equal(2, playground.Store.RowCount);
-        Assert.Single(playground.Notices);
+        await Assert.That(playground.Store.RowCount).IsEqualTo(2);
+        await Assert.That(playground.Notices).HasSingleItem();
     }
 
-    [Fact]
+    [Test]
     public async Task MoreRowsThanTheRowLimit_LoadsTheLimitAndSaysSo()
     {
         var text = "Id\n" + string.Concat(Enumerable.Range(1, 50).Select(i => $"{i}\n"));
 
         var playground = await Load(text, limits: new PlaygroundLimits(MaxBytes: 1_000_000, MaxRows: 20));
 
-        Assert.Equal(20, playground.Store.RowCount);
-        Assert.True(playground.RowsTruncated);
-        Assert.Contains(playground.Notices, n => n.Contains("first 20 rows", StringComparison.Ordinal));
+        await Assert.That(playground.Store.RowCount).IsEqualTo(20);
+        await Assert.That(playground.RowsTruncated).IsTrue();
+        await Assert.That(playground.Notices).Contains(n => n.Contains("first 20 rows", StringComparison.Ordinal));
     }
 
-    [Fact]
+    [Test]
     public async Task UnderTheLimits_NoNotice()
     {
         var playground = await Load("a,b\n1,2\n");
 
-        Assert.Empty(playground.Notices);
+        await Assert.That(playground.Notices).IsEmpty();
     }
 
-    [Fact]
+    [Test]
     public async Task DelimiterChosenByATieBreak_HasMediumConfidence()
     {
         // Every line splits into two fields on ';' and on ','; the numbers decide.
         var playground = await Load("a;1,5\nb;2,5\nc;3,5\n");
 
-        Assert.Equal(';', playground.Dialect!.Delimiter);
-        Assert.Equal(Confidence.Medium, playground.Detected!.DelimiterConfidence);
-        Assert.Equal("medium", PlaygroundText.Confidence(playground.Detected.DelimiterConfidence));
+        await Assert.That(playground.Dialect!.Delimiter).IsEqualTo(';');
+        await Assert.That(playground.Detected!.DelimiterConfidence).IsEqualTo(Confidence.Medium);
+        await Assert.That(PlaygroundText.Confidence(playground.Detected.DelimiterConfidence)).IsEqualTo("medium");
     }
 
-    [Fact]
+    [Test]
     public async Task ChangingTheDelimiter_RebuildsTheSheetAndTheColumnProfiles()
     {
         const string text = "Name,Amount;Code\nJan,12;A\nPiet,15;B\n";
         var detected = await Load(text);
-        Assert.Equal(',', detected.Dialect!.Delimiter);
+        await Assert.That(detected.Dialect!.Delimiter).IsEqualTo(',');
 
         var changed = await Load(text, new DialectOverrides(Delimiter: ';'));
 
-        Assert.Equal(';', changed.Dialect!.Delimiter);
-        Assert.Equal(new DialectOverrides(Delimiter: ';'), changed.Overrides);
-        Assert.Equal(["Name,Amount", "Code"], changed.Store.Headers);
-        Assert.Equal(["Name,Amount", "Code"], changed.Columns.Select(c => c.Name));
-        Assert.Equal(Confidence.Given, changed.Inspection!.DelimiterConfidence);
-        Assert.Equal("Jan,12", changed.Store.Text(0, 0));
+        await Assert.That(changed.Dialect!.Delimiter).IsEqualTo(';');
+        await Assert.That(changed.Overrides).IsEqualTo(new DialectOverrides(Delimiter: ';'));
+        await Assert.That(changed.Store.Headers).IsEquivalentTo(["Name,Amount", "Code"], CollectionOrdering.Matching);
+        await Assert.That(changed.Columns.Select(c => c.Name)).IsEquivalentTo(["Name,Amount", "Code"], CollectionOrdering.Matching);
+        await Assert.That(changed.Inspection!.DelimiterConfidence).IsEqualTo(Confidence.Given);
+        await Assert.That(changed.Store.Text(0, 0)).IsEqualTo("Jan,12");
     }
 
-    [Fact]
+    [Test]
     public async Task OverridesThatEqualTheDetectedValues_AreDropped()
     {
         var playground = await Load("a;b\n1;2\n", new DialectOverrides(Delimiter: ';', Quote: "\"", DecimalSeparator: '.'));
 
-        Assert.True(playground.Overrides.IsEmpty);
+        await Assert.That(playground.Overrides.IsEmpty).IsTrue();
     }
 
-    [Fact]
+    [Test]
     public async Task SortByDecimalWithDecimalComma_OrdersByValue()
     {
         var playground = await Load("Name;Value\na;9\nb;10\nc;2,5\n");
         var value = playground.Columns.Single(c => c.Name == "Value");
-        Assert.Equal("Decimal", value.TypeName);
+        await Assert.That(value.TypeName).IsEqualTo("Decimal");
 
         var ascending = playground.Query(NoFilters, new SortOrder(value.Index));
         var descending = playground.Query(NoFilters, new SortOrder(value.Index, Descending: true));
 
-        Assert.Equal(["2,5", "9", "10"], Column(playground, ascending, value.Index));
-        Assert.Equal(["10", "9", "2,5"], Column(playground, descending, value.Index));
+        await Assert.That(Column(playground, ascending, value.Index)).IsEquivalentTo(["2,5", "9", "10"], CollectionOrdering.Matching);
+        await Assert.That(Column(playground, descending, value.Index)).IsEquivalentTo(["10", "9", "2,5"], CollectionOrdering.Matching);
     }
 
-    [Fact]
+    [Test]
     public async Task Sort_PutsValuesThenValuesThatDoNotFitThenEmptyCells()
     {
         var text = "Id;Value\n" + string.Concat(Enumerable.Range(1, 30).Select(i => $"{i};{i * 3}\n")) + "31;\n32;n/a\n";
         var playground = await Load(text);
         var value = playground.Columns.Single(c => c.Name == "Value");
-        Assert.Equal("Int32", value.TypeName);
+        await Assert.That(value.TypeName).IsEqualTo("Int32");
 
         var rows = playground.Query(NoFilters, new SortOrder(value.Index, Descending: true));
 
-        Assert.Equal(["90", "87"], Column(playground, rows.Take(2), value.Index));
-        Assert.Equal(["n/a", ""], Column(playground, rows.TakeLast(2), value.Index));
+        await Assert.That(Column(playground, rows.Take(2), value.Index)).IsEquivalentTo(["90", "87"], CollectionOrdering.Matching);
+        await Assert.That(Column(playground, rows.TakeLast(2), value.Index)).IsEquivalentTo(["n/a", ""], CollectionOrdering.Matching);
     }
 
-    [Fact]
+    [Test]
     public async Task SortText_IgnoresCaseAndKeepsTheFileOrderOfEqualValues()
     {
         var playground = await Load("Name,Id\nbob,1\nAlice,2\nBob,3\nalice,4\n");
 
         var rows = playground.Query(NoFilters, new SortOrder(0));
 
-        Assert.Equal(["Alice", "alice", "Bob", "bob"], Column(playground, rows, 0));
+        await Assert.That(Column(playground, rows, 0)).IsEquivalentTo(["Alice", "alice", "Bob", "bob"], CollectionOrdering.Matching);
     }
 
-    [Fact]
+    [Test]
     public async Task DateRangeFilter_KeepsTheRowsInTheRangeAndCountsThem()
     {
         var text = "Id;Date\n" + string.Join("\n", Enumerable.Range(0, 12).Select(m => $"{m + 1};{new DateTime(2024, m + 1, 15):dd/MM/yyyy}")) + "\n";
         var playground = await Load(text);
         var date = playground.Columns.Single(c => c.Name == "Date");
-        Assert.Equal("DateTime", date.TypeName);
+        await Assert.That(date.TypeName).IsEqualTo("DateTime");
 
         var rows = playground.Query(new Dictionary<int, ColumnFilter> { [date.Index] = new(FilterKind.Range, Min: "2024-01-01", Max: "2024-03-31") }, null);
 
-        Assert.Equal(["15/01/2024", "15/02/2024", "15/03/2024"], Column(playground, rows, date.Index));
-        Assert.Equal("3 of 12 rows", PlaygroundText.RowCount(rows.Length, playground.Store.RowCount));
+        await Assert.That(Column(playground, rows, date.Index)).IsEquivalentTo(["15/01/2024", "15/02/2024", "15/03/2024"], CollectionOrdering.Matching);
+        await Assert.That(PlaygroundText.RowCount(rows.Length, playground.Store.RowCount)).IsEqualTo("3 of 12 rows");
     }
 
-    [Fact]
+    [Test]
     public async Task DateRangeFilter_TakesInTheWholeLastDay()
     {
         var playground = await Load("Id,At\n1,2024-03-31T18:00:00\n2,2024-04-01T00:00:00\n3,2024-03-30T08:00:00\n");
-        Assert.Equal("DateTime", playground.Columns[1].TypeName);
+        await Assert.That(playground.Columns[1].TypeName).IsEqualTo("DateTime");
 
         var rows = playground.Query(new Dictionary<int, ColumnFilter> { [1] = new(FilterKind.Range, Max: "2024-03-31") }, null);
 
-        Assert.Equal(["1", "3"], Column(playground, rows, 0));
+        await Assert.That(Column(playground, rows, 0)).IsEquivalentTo(["1", "3"], CollectionOrdering.Matching);
     }
 
-    [Fact]
+    [Test]
     public async Task NumberRangeFilter_AcceptsBoundsAsInTheFile()
     {
         var playground = await Load("Name;Value\na;9\nb;10\nc;2,5\nd;7,5\n");
 
         var rows = playground.Query(new Dictionary<int, ColumnFilter> { [1] = new(FilterKind.Range, Min: "2,5", Max: "9") }, new SortOrder(1));
 
-        Assert.Equal(["2,5", "7,5", "9"], Column(playground, rows, 1));
+        await Assert.That(Column(playground, rows, 1)).IsEquivalentTo(["2,5", "7,5", "9"], CollectionOrdering.Matching);
     }
 
-    [Fact]
+    [Test]
     public async Task DoesNotFitFilter_KeepsOnlyValuesThatDoNotConvert()
     {
         var text = "Id,Count\n" + string.Concat(Enumerable.Range(1, 40).Select(i => $"{i},{i}\n")) + "41,many\n42,\n43,1x\n";
         var playground = await Load(text);
         var count = playground.Columns.Single(c => c.Name == "Count");
-        Assert.Equal("Int32", count.TypeName);
+        await Assert.That(count.TypeName).IsEqualTo("Int32");
 
         var rows = playground.Query(new Dictionary<int, ColumnFilter> { [count.Index] = new(FilterKind.DoesNotFit) }, null);
 
-        Assert.Equal(["many", "1x"], Column(playground, rows, count.Index));
+        await Assert.That(Column(playground, rows, count.Index)).IsEquivalentTo(["many", "1x"], CollectionOrdering.Matching);
     }
 
-    [Fact]
+    [Test]
     public async Task FiltersOnSeveralColumns_CombineWithAnd()
     {
         var playground = await Load("Name,Active,Note\nJan,true,x\nJanine,false,\nPiet,true,\nJanneke,true,\n");
@@ -251,33 +251,33 @@ public class CsvPlaygroundTests
             [2] = new(FilterKind.Empty),
         }, null);
 
-        Assert.Equal(["Janneke"], Column(playground, rows, 0));
-        Assert.Equal(["Jan"], Column(playground, playground.Query(new Dictionary<int, ColumnFilter> { [0] = new(FilterKind.Equals, Text: "JAN") }, null), 0));
-        Assert.Equal(["Janine"], Column(playground, playground.Query(new Dictionary<int, ColumnFilter> { [1] = new(FilterKind.False) }, null), 0));
+        await Assert.That(Column(playground, rows, 0)).IsEquivalentTo(["Janneke"], CollectionOrdering.Matching);
+        await Assert.That(Column(playground, playground.Query(new Dictionary<int, ColumnFilter> { [0] = new(FilterKind.Equals, Text: "JAN") }, null), 0)).IsEquivalentTo(["Jan"], CollectionOrdering.Matching);
+        await Assert.That(Column(playground, playground.Query(new Dictionary<int, ColumnFilter> { [1] = new(FilterKind.False) }, null), 0)).IsEquivalentTo(["Janine"], CollectionOrdering.Matching);
     }
 
-    [Fact]
+    [Test]
     public async Task Problems_ListAnomaliesAndRejectedRowsWithTheirLines()
     {
         var playground = await CsvPlayground.LoadAsync(PlaygroundInput.FromSample("orders"));
-        Assert.Null(playground.Error);
+        await Assert.That(playground.Error).IsNull();
 
         var problems = await playground.ReadProblemsAsync();
 
         var amount = problems.Items.First(p => p.Source == ProblemSource.Read && p.ColumnName == "Amount");
-        Assert.Equal("Conversion", amount.Reason);
-        Assert.Equal("n/a", amount.Value);
-        Assert.Equal(playground.Columns.Single(c => c.Name == "Amount").Index, amount.ColumnIndex);
-        Assert.Equal("n/a", playground.Store.Text(playground.Store.FindRow(amount.LineNumber), amount.ColumnIndex!.Value));
+        await Assert.That(amount.Reason).IsEqualTo("Conversion");
+        await Assert.That(amount.Value).IsEqualTo("n/a");
+        await Assert.That(amount.ColumnIndex).IsEqualTo(playground.Columns.Single(c => c.Name == "Amount").Index);
+        await Assert.That(playground.Store.Text(playground.Store.FindRow(amount.LineNumber), amount.ColumnIndex!.Value)).IsEqualTo("n/a");
 
         var missing = problems.Items.Single(p => p.Reason == "MissingField");
-        Assert.Equal("1026", playground.Store.Text(playground.Store.FindRow(missing.LineNumber), 0));
-        Assert.Contains(problems.Items, p => p.Source == ProblemSource.Inspection && p.Reason == "FieldCount");
-        Assert.True(problems.RowsRejected >= 3);
-        Assert.Equal(problems.Items.OrderBy(p => p.LineNumber).Select(p => p.LineNumber), problems.Items.Select(p => p.LineNumber));
+        await Assert.That(playground.Store.Text(playground.Store.FindRow(missing.LineNumber), 0)).IsEqualTo("1026");
+        await Assert.That(problems.Items).Contains(p => p.Source == ProblemSource.Inspection && p.Reason == "FieldCount");
+        await Assert.That(problems.RowsRejected >= 3).IsTrue();
+        await Assert.That(problems.Items.Select(p => p.LineNumber)).IsEquivalentTo(problems.Items.OrderBy(p => p.LineNumber).Select(p => p.LineNumber), CollectionOrdering.Matching);
     }
 
-    [Fact]
+    [Test]
     public async Task JumpToARejectedRow_FindsItsRowAndColumn()
     {
         var text = "Id;Amount\n" + string.Concat(Enumerable.Range(1, 1300).Select(i => i == 1203 ? $"{i};oops\n" : $"{i};{i},5\n"));
@@ -285,63 +285,63 @@ public class CsvPlaygroundTests
 
         var problem = (await playground.ReadProblemsAsync()).Items.Single(p => p.Source == ProblemSource.Read);
 
-        Assert.Equal(1204, problem.LineNumber);
+        await Assert.That(problem.LineNumber).IsEqualTo(1204);
         var row = playground.Store.FindRow(problem.LineNumber);
-        Assert.Equal(1204, playground.Store.LineNumber(row));
-        Assert.Equal(1, problem.ColumnIndex);
-        Assert.Equal("oops", playground.Store.Text(row, problem.ColumnIndex!.Value));
+        await Assert.That(playground.Store.LineNumber(row)).IsEqualTo(1204);
+        await Assert.That(problem.ColumnIndex).IsEqualTo(1);
+        await Assert.That(playground.Store.Text(row, problem.ColumnIndex!.Value)).IsEqualTo("oops");
     }
 
-    [Fact]
+    [Test]
     public async Task CellThatDoesNotConvert_ShowsRawTextNoValueAndTheDecimalCommaHint()
     {
         var text = "Id;Amount\n" + string.Concat(Enumerable.Range(1, 30).Select(i => $"{i};{i}.25\n")) + "31;12,5\n";
         var playground = await Load(text);
         var amount = playground.Columns.Single(c => c.Name == "Amount");
-        Assert.Equal("Decimal", amount.TypeName);
-        Assert.Equal(".", playground.Contract!.Dialect!.DecimalSeparator);
+        await Assert.That(amount.TypeName).IsEqualTo("Decimal");
+        await Assert.That(playground.Contract!.Dialect!.DecimalSeparator).IsEqualTo(".");
 
         var details = playground.Details(30, amount.Index);
 
-        Assert.Equal("12,5", details.Raw);
-        Assert.Equal(CellState.DoesNotFit, details.State);
-        Assert.Null(details.Value);
-        Assert.NotNull(details.Error);
-        Assert.Contains("decimal separator", details.Hint, StringComparison.Ordinal);
+        await Assert.That(details.Raw).IsEqualTo("12,5");
+        await Assert.That(details.State).IsEqualTo(CellState.DoesNotFit);
+        await Assert.That(details.Value).IsNull();
+        await Assert.That(details.Error).IsNotNull();
+        await Assert.That(details.Hint).Contains("decimal separator", StringComparison.Ordinal);
     }
 
-    [Fact]
+    [Test]
     public async Task CellThatConverts_ShowsTheValue()
     {
         var playground = await Load("Name;Value\na;9\nb;10\nc;2,5\n");
 
         var details = playground.Details(2, 1);
 
-        Assert.Equal(CellState.Value, details.State);
-        Assert.Equal("2.5", details.Value);
-        Assert.Null(details.Error);
-        Assert.Equal(4, details.LineNumber);
+        await Assert.That(details.State).IsEqualTo(CellState.Value);
+        await Assert.That(details.Value).IsEqualTo("2.5");
+        await Assert.That(details.Error).IsNull();
+        await Assert.That(details.LineNumber).IsEqualTo(4);
     }
 
-    [Fact]
+    [Test]
     public async Task DecimalOverride_ReadsTheNumbersWithTheOtherSeparator()
     {
         var detected = await CsvPlayground.LoadAsync(PlaygroundInput.FromSample("semicolon"));
         var playground = await CsvPlayground.LoadAsync(PlaygroundInput.FromSample("semicolon"), new DialectOverrides(DecimalSeparator: ','));
         var price = playground.Columns.Single(c => c.Name == "Price");
 
-        Assert.Equal(CellState.Value, detected.Details(0, price.Index).State);
-        Assert.Equal(new DialectOverrides(DecimalSeparator: ','), playground.Overrides);
-        Assert.Equal(",", playground.Contract!.Dialect!.DecimalSeparator);
-        Assert.Equal(".", playground.Contract.Dialect.GroupSeparator);
-        Assert.Equal("5.89", playground.Details(0, price.Index).Raw);
-        Assert.Equal(CellState.DoesNotFit, playground.Details(0, price.Index).State);
+        await Assert.That(detected.Details(0, price.Index).State).IsEqualTo(CellState.Value);
+        await Assert.That(playground.Overrides).IsEqualTo(new DialectOverrides(DecimalSeparator: ','));
+        await Assert.That(playground.Contract!.Dialect!.DecimalSeparator).IsEqualTo(",");
+        await Assert.That(playground.Contract.Dialect.GroupSeparator).IsEqualTo(".");
+        await Assert.That(playground.Details(0, price.Index).Raw).IsEqualTo("5.89");
+        await Assert.That(playground.Details(0, price.Index).State).IsEqualTo(CellState.DoesNotFit);
     }
 
-    [Theory]
-    [InlineData("orders")]
-    [InlineData("semicolon")]
-    [InlineData("windows-1252")]
+    [Test]
+    [Arguments("orders")]
+    [Arguments("semicolon")]
+    [Arguments("windows-1252")]
     public async Task ContractExport_IsByteForByteTheOutputOfNetcsvSchema(string sample)
     {
         var bytes = Samples.Read(sample);
@@ -353,8 +353,8 @@ public class CsvPlaygroundTests
             var exitCode = NetcsvCommandLine.Run(["schema", path], stdout, new StringWriter());
             var playground = await CsvPlayground.LoadAsync(PlaygroundInput.FromFile(Path.GetFileName(path), bytes));
 
-            Assert.Equal(0, exitCode);
-            Assert.Equal(Encoding.UTF8.GetBytes(stdout.ToString()), Encoding.UTF8.GetBytes(playground.ContractJson()));
+            await Assert.That(exitCode).IsEqualTo(0);
+            await Assert.That(Encoding.UTF8.GetBytes(playground.ContractJson())).IsEquivalentTo(Encoding.UTF8.GetBytes(stdout.ToString()), CollectionOrdering.Matching);
         }
         finally
         {
@@ -362,7 +362,7 @@ public class CsvPlaygroundTests
         }
     }
 
-    [Fact]
+    [Test]
     public async Task CSharpExport_IsTheRecordNetcsvSchemaWrites()
     {
         var bytes = Samples.Read("orders");
@@ -374,8 +374,8 @@ public class CsvPlaygroundTests
             var stdout = new StringWriter();
             NetcsvCommandLine.Run(["schema", path, "--csharp", playground.TypeName], stdout, new StringWriter());
 
-            Assert.Equal("Orders", playground.TypeName);
-            Assert.Equal(stdout.ToString(), playground.CSharp());
+            await Assert.That(playground.TypeName).IsEqualTo("Orders");
+            await Assert.That(playground.CSharp()).IsEqualTo(stdout.ToString());
         }
         finally
         {
@@ -383,22 +383,22 @@ public class CsvPlaygroundTests
         }
     }
 
-    [Fact]
+    [Test]
     public async Task ExportFilteredRows_WritesTheHeaderAndTheRowsInSortOrderWithTheDialect()
     {
         var text = "Id;Name;Group\n" + string.Concat(Enumerable.Range(1, 100).Select(i => $"{i};name {i};{(i % 8 == 0 ? "x;y" : "other")}\n"))
             .Replace("x;y", "\"x;y\"", StringComparison.Ordinal);
         var playground = await Load(text);
-        Assert.Equal(100, playground.Store.RowCount);
+        await Assert.That(playground.Store.RowCount).IsEqualTo(100);
 
         var rows = playground.Query(new Dictionary<int, ColumnFilter> { [2] = new(FilterKind.Equals, Text: "x;y") }, new SortOrder(0, Descending: true));
         var csv = playground.ExportCsv(rows);
 
         var lines = csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(13, lines.Length);
-        Assert.Equal("Id;Name;Group", lines[0]);
-        Assert.Equal("96;name 96;\"x;y\"", lines[1]);
-        Assert.Equal("8;name 8;\"x;y\"", lines[^1]);
+        await Assert.That(lines.Length).IsEqualTo(13);
+        await Assert.That(lines[0]).IsEqualTo("Id;Name;Group");
+        await Assert.That(lines[1]).IsEqualTo("96;name 96;\"x;y\"");
+        await Assert.That(lines[^1]).IsEqualTo("8;name 8;\"x;y\"");
         using var reader = ReadCsv.FromString(playground.Dialect!, csv);
         var ids = new List<string>();
         while (reader.Read())
@@ -406,28 +406,28 @@ public class CsvPlaygroundTests
             ids.Add(reader.GetString(0));
         }
 
-        Assert.Equal(Enumerable.Range(1, 12).Reverse().Select(i => (i * 8).ToString(CultureInfo.InvariantCulture)), ids);
+        await Assert.That(ids).IsEquivalentTo(Enumerable.Range(1, 12).Reverse().Select(i => (i * 8).ToString(CultureInfo.InvariantCulture)), CollectionOrdering.Matching);
     }
 
-    [Fact]
+    [Test]
     public async Task ExportWithoutHeader_WritesOnlyTheRows()
     {
         var playground = await Load("1,2\n3,4\n");
-        Assert.False(playground.Dialect!.HasHeaders);
+        await Assert.That(playground.Dialect!.HasHeaders).IsFalse();
 
-        Assert.Equal("3,4\r\n", playground.ExportCsv([1]));
+        await Assert.That(playground.ExportCsv([1])).IsEqualTo("3,4\r\n");
     }
 
-    [Fact]
+    [Test]
     public async Task EmptyInput_GivesAnEmptySheet()
     {
         var playground = await Load(string.Empty);
 
-        Assert.Equal(0, playground.Store.RowCount);
-        Assert.DoesNotContain((await playground.ReadProblemsAsync()).Items, p => p.Source == ProblemSource.Read);
+        await Assert.That(playground.Store.RowCount).IsEqualTo(0);
+        await Assert.That((await playground.ReadProblemsAsync()).Items).DoesNotContain(p => p.Source == ProblemSource.Read);
     }
 
-    [Fact]
+    [Test]
     public async Task FiveHundredThousandRows_LoadIntoTheColumnStoreInReasonableTimeAndMemory()
     {
         var builder = new StringBuilder("Id,Name,Amount,Date\n");
@@ -450,11 +450,11 @@ public class CsvPlaygroundTests
         var after = GC.GetTotalMemory(forceFullCollection: true);
         GC.KeepAlive(playground);
 
-        Assert.Equal(500_000, playground.Store.RowCount);
-        Assert.Equal(500_001, playground.Store.LineNumber(playground.Store.RowCount - 1));
-        Assert.Equal("999.25", playground.Store.Text(sorted[0], 2));
-        Assert.True(loaded < TimeSpan.FromSeconds(30), $"Loading took {loaded}.");
-        Assert.True(after - before < 200L * 1024 * 1024, $"The playground holds {(after - before) / (1024 * 1024)} MB.");
+        await Assert.That(playground.Store.RowCount).IsEqualTo(500_000);
+        await Assert.That(playground.Store.LineNumber(playground.Store.RowCount - 1)).IsEqualTo(500_001);
+        await Assert.That(playground.Store.Text(sorted[0], 2)).IsEqualTo("999.25");
+        await Assert.That(loaded < TimeSpan.FromSeconds(30)).IsTrue().Because($"Loading took {loaded}.");
+        await Assert.That(after - before < 200L * 1024 * 1024).IsTrue().Because($"The playground holds {(after - before) / (1024 * 1024)} MB.");
         Console.WriteLine($"500 000 rows ({bytes.Length / (1024 * 1024)} MB): loaded in {loaded.TotalSeconds:0.00} s, sorted by Amount after {total.TotalSeconds:0.00} s, {(after - before) / (1024 * 1024)} MB held.");
     }
 }

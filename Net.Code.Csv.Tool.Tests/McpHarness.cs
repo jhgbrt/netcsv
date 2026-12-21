@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Pipelines;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -66,14 +67,26 @@ public static class ToolResultExtensions
     /// <summary>The structured content as a JSON object.</summary>
     public static JsonObject Structured(this CallToolResult result)
     {
-        Assert.True(result.IsError is not true, "The call failed: " + result.Summary());
-        Assert.NotNull(result.StructuredContent);
-        return JsonNode.Parse(result.StructuredContent.Value.GetRawText())!.AsObject();
+        // Synchronous, so that tests can use it in expressions: Assert.Fail throws.
+        if (result.IsError is true)
+        {
+            Assert.Fail("The call failed: " + result.Summary());
+        }
+
+        if (result.StructuredContent is not { } structured)
+        {
+            Assert.Fail("The result has no structured content.");
+            throw new UnreachableException();
+        }
+
+        return JsonNode.Parse(structured.GetRawText())!.AsObject();
     }
 
     /// <summary>The first text block: the summary, or the error message.</summary>
     public static string Summary(this CallToolResult result)
-        => Assert.IsType<TextContentBlock>(result.Content[0]).Text;
+        => result.Content[0] is TextContentBlock text
+            ? text.Text
+            : throw new InvalidOperationException($"The first content block is a {result.Content[0].GetType().Name}, not text.");
 
     /// <summary>All the text the result carries, structured content included.</summary>
     public static string AllText(this CallToolResult result)

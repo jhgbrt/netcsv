@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+
 namespace Net.Code.Csv.Tests.Unit.Csv;
 
 public class ActivatorCacheKeyTests
@@ -5,8 +7,8 @@ public class ActivatorCacheKeyTests
     private record NamePair(string First, string Last);
     private record DateItem(DateTime BirthDate);
 
-    [Fact]
-    public void TypedActivator_UsesHeaderOrderInCacheKey()
+    [Test]
+    public async Task TypedActivator_UsesHeaderOrderInCacheKey()
     {
         const string csvA = """
             First;Last
@@ -27,14 +29,14 @@ public class ActivatorCacheKeyTests
             .AsEnumerable<NamePair>()
             .Single();
 
-        Assert.Equal("John", first.First);
-        Assert.Equal("Doe", first.Last);
-        Assert.Equal("John", second.First);
-        Assert.Equal("Doe", second.Last);
+        await Assert.That(first.First).IsEqualTo("John");
+        await Assert.That(first.Last).IsEqualTo("Doe");
+        await Assert.That(second.First).IsEqualTo("John");
+        await Assert.That(second.Last).IsEqualTo("Doe");
     }
 
-    [Fact]
-    public void TypedActivator_UsesSchemaSignatureInCacheKey()
+    [Test]
+    public async Task TypedActivator_UsesSchemaSignatureInCacheKey()
     {
         const string csvA = """
             BirthDate
@@ -61,7 +63,7 @@ public class ActivatorCacheKeyTests
             .AsEnumerable<DateItem>()
             .Single();
 
-        Assert.Equal(new DateTime(1970, 1, 2), first.BirthDate);
-        Assert.Equal(new DateTime(1970, 1, 2), second.BirthDate);
+        await Assert.That(first.BirthDate).IsEqualTo(new DateTime(1970, 1, 2));
+        await Assert.That(second.BirthDate).IsEqualTo(new DateTime(1970, 1, 2));
     }
 }

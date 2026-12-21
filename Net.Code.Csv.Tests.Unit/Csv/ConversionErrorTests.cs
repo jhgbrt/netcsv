@@ -1,4 +1,5 @@
 using System.Data;
+using System.Threading.Tasks;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
 
@@ -29,34 +30,34 @@ public class ConversionErrorTests
         public int Age { get; }
     }
 
-    private static void AssertAgeIsText(CsvConversionException e, long lineNumber = 3)
+    private static async Task AssertAgeIsText(CsvConversionException e, long lineNumber = 3)
     {
-        Assert.Equal(lineNumber, e.LineNumber);
-        Assert.Equal(1, e.FieldNumber);
-        Assert.Equal("Age", e.ColumnName);
-        Assert.Equal("abc", e.RawValue);
-        Assert.Equal(typeof(int), e.TargetType);
-        Assert.IsType<FormatException>(e.InnerException);
+        await Assert.That(e.LineNumber).IsEqualTo(lineNumber);
+        await Assert.That(e.FieldNumber).IsEqualTo(1);
+        await Assert.That(e.ColumnName).IsEqualTo("Age");
+        await Assert.That(e.RawValue).IsEqualTo("abc");
+        await Assert.That(e.TargetType).IsEqualTo(typeof(int));
+        await Assert.That(e.InnerException).IsTypeOf<FormatException>();
     }
 
     // Typed reading (ReadCsv.FromString<T>, no data reader)
 
-    [Fact]
-    public void IntegerColumnWithText_ThrowsWithLocation()
+    [Test]
+    public async Task IntegerColumnWithText_ThrowsWithLocation()
     {
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Row>(AgeIsText, hasHeaders: true).ToList());
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Row>(AgeIsText, hasHeaders: true).ToList());
 
-        AssertAgeIsText(e);
-        Assert.Equal("", e.Culture);
-        Assert.Null(e.Format);
-        Assert.Contains("line 3", e.Message);
-        Assert.Contains("'Age'", e.Message);
-        Assert.Contains("'abc'", e.Message);
-        Assert.Contains("Int32", e.Message);
+        await AssertAgeIsText(e);
+        await Assert.That(e.Culture).IsEqualTo("");
+        await Assert.That(e.Format).IsNull();
+        await Assert.That(e.Message).Contains("line 3");
+        await Assert.That(e.Message).Contains("'Age'");
+        await Assert.That(e.Message).Contains("'abc'");
+        await Assert.That(e.Message).Contains("Int32");
     }
 
-    [Fact]
-    public void IntegerColumnWithText_IsCaughtAsFormatException()
+    [Test]
+    public async Task IntegerColumnWithText_IsCaughtAsFormatException()
     {
         var caught = false;
         try
@@ -68,198 +69,198 @@ public class ConversionErrorTests
             caught = true;
         }
 
-        Assert.True(caught);
+        await Assert.That(caught).IsTrue();
     }
 
-    [Fact]
-    public void TypedReading_NullableProperty_ThrowsWithLocation()
+    [Test]
+    public async Task TypedReading_NullableProperty_ThrowsWithLocation()
     {
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<RowWithNullable>(AgeIsText, hasHeaders: true).ToList());
-        Assert.Equal(3, e.LineNumber);
-        Assert.Equal(typeof(int), e.TargetType);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<RowWithNullable>(AgeIsText, hasHeaders: true).ToList());
+        await Assert.That(e.LineNumber).IsEqualTo(3);
+        await Assert.That(e.TargetType).IsEqualTo(typeof(int));
     }
 
-    [Fact]
-    public void TypedReading_SettableProperties_ThrowsWithLocation()
+    [Test]
+    public async Task TypedReading_SettableProperties_ThrowsWithLocation()
     {
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<MutableRow>(AgeIsText, hasHeaders: true).ToList());
-        AssertAgeIsText(e);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<MutableRow>(AgeIsText, hasHeaders: true).ToList());
+        await AssertAgeIsText(e);
     }
 
-    [Fact]
-    public void TypedReading_WithCulture_ReportsCulture()
+    [Test]
+    public async Task TypedReading_WithCulture_ReportsCulture()
     {
-        var e = Assert.Throws<CsvConversionException>(() =>
+        var e = Assert.ThrowsExactly<CsvConversionException>(() =>
             ReadCsv.FromString<Row>(AgeIsText, hasHeaders: true, cultureInfo: CultureInfo.GetCultureInfo("nl-BE")).ToList());
-        Assert.Equal("nl-BE", e.Culture);
-        Assert.Contains("culture 'nl-BE'", e.Message);
+        await Assert.That(e.Culture).IsEqualTo("nl-BE");
+        await Assert.That(e.Message).Contains("culture 'nl-BE'");
     }
 
-    [Fact]
-    public void TypedReading_FieldNumberIsPositionInFile_NotInRecord()
+    [Test]
+    public async Task TypedReading_FieldNumberIsPositionInFile_NotInRecord()
     {
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Row>("Age,Id\nabc,1\n", hasHeaders: true).ToList());
-        Assert.Equal(0, e.FieldNumber);
-        Assert.Equal("Age", e.ColumnName);
-        Assert.Equal(2, e.LineNumber);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Row>("Age,Id\nabc,1\n", hasHeaders: true).ToList());
+        await Assert.That(e.FieldNumber).IsEqualTo(0);
+        await Assert.That(e.ColumnName).IsEqualTo("Age");
+        await Assert.That(e.LineNumber).IsEqualTo(2);
     }
 
-    [Fact]
-    public void TypedReading_ErrorFromConstructor_IsNotWrapped()
+    [Test]
+    public async Task TypedReading_ErrorFromConstructor_IsNotWrapped()
     {
-        var e = Assert.Throws<FormatException>(() => ReadCsv.FromString<Throwing>("Id,Age\n1,2\n", hasHeaders: true).ToList());
-        Assert.Equal("from the constructor", e.Message);
+        var e = Assert.ThrowsExactly<FormatException>(() => ReadCsv.FromString<Throwing>("Id,Age\n1,2\n", hasHeaders: true).ToList());
+        await Assert.That(e.Message).IsEqualTo("from the constructor");
     }
 
     // Line numbers
 
-    [Fact]
-    public void LineNumber_WithoutHeader_CountsFromFirstLine()
+    [Test]
+    public async Task LineNumber_WithoutHeader_CountsFromFirstLine()
     {
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Row>("1,42\n2,abc\n").ToList());
-        Assert.Equal(2, e.LineNumber);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Row>("1,42\n2,abc\n").ToList());
+        await Assert.That(e.LineNumber).IsEqualTo(2);
     }
 
-    [Fact]
-    public void LineNumber_FirstLineWithoutHeader_IsOne()
+    [Test]
+    public async Task LineNumber_FirstLineWithoutHeader_IsOne()
     {
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Row>("1,abc\n2,42\n").ToList());
-        Assert.Equal(1, e.LineNumber);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Row>("1,abc\n2,42\n").ToList());
+        await Assert.That(e.LineNumber).IsEqualTo(1);
     }
 
-    [Fact]
-    public void LineNumber_CountsSkippedEmptyAndCommentLines()
+    [Test]
+    public async Task LineNumber_CountsSkippedEmptyAndCommentLines()
     {
         var input = "Id,Age\n\n# comment\n1,42\n\n2,abc\n";
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Row>(input, hasHeaders: true).ToList());
-        Assert.Equal(6, e.LineNumber);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Row>(input, hasHeaders: true).ToList());
+        await Assert.That(e.LineNumber).IsEqualTo(6);
     }
 
-    [Fact]
-    public void LineNumber_DataReader_CountsSkippedEmptyAndCommentLines()
+    [Test]
+    public async Task LineNumber_DataReader_CountsSkippedEmptyAndCommentLines()
     {
         var input = "Id,Age\n\n# comment\n1,42\n\n2,abc\n";
         using var reader = ReadCsv.FromString(input, hasHeaders: true);
         reader.Read();
         reader.Read();
-        var e = Assert.Throws<CsvConversionException>(() => reader.GetInt32(1));
-        Assert.Equal(6, e.LineNumber);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.GetInt32(1));
+        await Assert.That(e.LineNumber).IsEqualTo(6);
     }
 
-    [Fact]
-    public void LineNumber_QuotedLineBreak_IsCounted()
+    [Test]
+    public async Task LineNumber_QuotedLineBreak_IsCounted()
     {
         // As in MalformedCsvException: the physical line where the record starts, counting the line break inside
         // the quoted field of the record before.
         var input = "Id,Age,Note\n1,42,\"a\nb\"\n2,abc,c\n";
-        var e = Assert.Throws<CsvConversionException>(() =>
+        var e = Assert.ThrowsExactly<CsvConversionException>(() =>
             ReadCsv.FromString<RowWithNote>(input, hasHeaders: true).ToList());
-        Assert.Equal(4, e.LineNumber);
+        await Assert.That(e.LineNumber).IsEqualTo(4);
     }
 
     private record RowWithNote(int Id, int Age, string Note);
 
-    [Fact]
-    public void LineNumber_SecondResultSet_CountsFromStartOfInput()
+    [Test]
+    public async Task LineNumber_SecondResultSet_CountsFromStartOfInput()
     {
         var input = "Id,Age\n1,42\n\nId,Age\n2,43\n3,abc\n";
         using var reader = ReadCsv.FromString(input, hasHeaders: true, emptyLineAction: EmptyLineAction.NextResult);
         while (reader.Read()) { }
-        Assert.True(reader.NextResult());
+        await Assert.That(reader.NextResult()).IsTrue();
         reader.Read();
         reader.Read();
-        var e = Assert.Throws<CsvConversionException>(() => reader.GetInt32(1));
-        Assert.Equal(6, e.LineNumber);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.GetInt32(1));
+        await Assert.That(e.LineNumber).IsEqualTo(6);
     }
 
     // IDataReader getters, indexers and GetValue
 
-    [Fact]
-    public void Getter_WithSchema_ThrowsWithLocation()
+    [Test]
+    public async Task Getter_WithSchema_ThrowsWithLocation()
     {
         using var reader = ReadCsv.FromString(AgeIsText, hasHeaders: true, schema: Schema.From<Row>());
         reader.Read();
         reader.Read();
-        var e = Assert.Throws<CsvConversionException>(() => reader.GetInt32(1));
-        AssertAgeIsText(e);
-        Assert.Equal("", e.Culture);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.GetInt32(1));
+        await AssertAgeIsText(e);
+        await Assert.That(e.Culture).IsEqualTo("");
     }
 
-    [Fact]
-    public void Getter_WithoutSchema_ThrowsWithLocation()
+    [Test]
+    public async Task Getter_WithoutSchema_ThrowsWithLocation()
     {
         using var reader = ReadCsv.FromString(AgeIsText, hasHeaders: true, cultureInfo: CultureInfo.GetCultureInfo("fr-FR"));
         reader.Read();
         reader.Read();
-        var e = Assert.Throws<CsvConversionException>(() => reader.GetInt32(1));
-        AssertAgeIsText(e);
-        Assert.Equal("fr-FR", e.Culture);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.GetInt32(1));
+        await AssertAgeIsText(e);
+        await Assert.That(e.Culture).IsEqualTo("fr-FR");
     }
 
-    [Fact]
-    public void Getter_TextColumnInSchema_UsesReaderCulture()
+    [Test]
+    public async Task Getter_TextColumnInSchema_UsesReaderCulture()
     {
         var schema = new CsvSchemaBuilder().AddInt32("Id").AddString("Age").Schema;
         using var reader = ReadCsv.FromString(AgeIsText, hasHeaders: true, schema: schema, cultureInfo: CultureInfo.GetCultureInfo("fr-FR"));
         reader.Read();
         reader.Read();
-        var e = Assert.Throws<CsvConversionException>(() => reader.GetInt32(1));
-        AssertAgeIsText(e);
-        Assert.Equal("fr-FR", e.Culture);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.GetInt32(1));
+        await AssertAgeIsText(e);
+        await Assert.That(e.Culture).IsEqualTo("fr-FR");
     }
 
-    [Fact]
+    [Test]
     public void GetValue_WithSchema_ThrowsWithLocation()
     {
         using var reader = ReadCsv.FromString(AgeIsText, hasHeaders: true, schema: Schema.From<Row>());
         reader.Read();
         reader.Read();
-        AssertAgeIsText(Assert.Throws<CsvConversionException>(() => reader.GetValue(1)));
-        AssertAgeIsText(Assert.Throws<CsvConversionException>(() => reader[1]));
-        AssertAgeIsText(Assert.Throws<CsvConversionException>(() => reader["Age"]));
-        AssertAgeIsText(Assert.Throws<CsvConversionException>(() => reader.GetValues(new object[2])));
-        AssertAgeIsText(Assert.Throws<CsvConversionException>(() => reader.IsDBNull(1)));
+        Assert.ThrowsExactly<CsvConversionException>(() => reader.GetValue(1));
+        Assert.ThrowsExactly<CsvConversionException>(() => _ = reader[1]);
+        Assert.ThrowsExactly<CsvConversionException>(() => _ = reader["Age"]);
+        Assert.ThrowsExactly<CsvConversionException>(() => reader.GetValues(new object[2]));
+        Assert.ThrowsExactly<CsvConversionException>(() => reader.IsDBNull(1));
     }
 
-    [Fact]
-    public void SchemaBuiltWithCulture_ReportsThatCulture()
+    [Test]
+    public async Task SchemaBuiltWithCulture_ReportsThatCulture()
     {
         var schema = new CsvSchemaBuilder(CultureInfo.GetCultureInfo("nl-BE")).AddInt32("Id").AddDecimal("Age").Schema;
         using var reader = ReadCsv.FromString(AgeIsText, hasHeaders: true, schema: schema);
         reader.Read();
         reader.Read();
-        var e = Assert.Throws<CsvConversionException>(() => reader.GetValue(1));
-        Assert.Equal("nl-BE", e.Culture);
-        Assert.Equal(typeof(decimal), e.TargetType);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.GetValue(1));
+        await Assert.That(e.Culture).IsEqualTo("nl-BE");
+        await Assert.That(e.TargetType).IsEqualTo(typeof(decimal));
     }
 
-    [Fact]
-    public void SchemaWithCallerConverter_ReportsNoCulture()
+    [Test]
+    public async Task SchemaWithCallerConverter_ReportsNoCulture()
     {
         var schema = new CsvSchemaBuilder().AddInt32("Id").Add("Age", s => int.Parse(s), false).Schema;
         using var reader = ReadCsv.FromString(AgeIsText, hasHeaders: true, schema: schema);
         reader.Read();
         reader.Read();
-        var e = Assert.Throws<CsvConversionException>(() => reader.GetValue(1));
-        Assert.Null(e.Culture);
-        Assert.DoesNotContain("culture", e.Message);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.GetValue(1));
+        await Assert.That(e.Culture).IsNull();
+        await Assert.That(e.Message).DoesNotContain("culture");
     }
 
-    [Fact]
-    public void SchemaWithFormat_ReportsFormat()
+    [Test]
+    public async Task SchemaWithFormat_ReportsFormat()
     {
         var schema = new CsvSchemaBuilder().AddBoolean("Value", "yes", "no").Schema;
         using var reader = ReadCsv.FromString("Value\nyes\nmaybe\n", hasHeaders: true, schema: schema);
         reader.Read();
         reader.Read();
-        var e = Assert.Throws<CsvConversionException>(() => reader.GetBoolean(0));
-        Assert.Equal("yes|no", e.Format);
-        Assert.Equal("maybe", e.RawValue);
-        Assert.Contains("format 'yes|no'", e.Message);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.GetBoolean(0));
+        await Assert.That(e.Format).IsEqualTo("yes|no");
+        await Assert.That(e.RawValue).IsEqualTo("maybe");
+        await Assert.That(e.Message).Contains("format 'yes|no'");
     }
 
-    [Fact]
-    public void Getter_SuccessPath_DoesNotAllocate()
+    [Test]
+    public async Task Getter_SuccessPath_DoesNotAllocate()
     {
         using var reader = ReadCsv.FromString("Id,Age\n1,42\n", hasHeaders: true);
         reader.Read();
@@ -274,90 +275,90 @@ public class ConversionErrorTests
         }
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        Assert.Equal(0, allocated);
+        await Assert.That(allocated).IsEqualTo(0);
     }
 
-    [Fact]
-    public void TypedReading_TypeConverterProperty_ThrowsWithLocation()
+    [Test]
+    public async Task TypedReading_TypeConverterProperty_ThrowsWithLocation()
     {
         // Enums convert through their TypeConverter, which throws a FormatException for an unknown name.
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Scheduled>("Day\nMonday\nFunday\n", hasHeaders: true).ToList());
-        Assert.Equal(3, e.LineNumber);
-        Assert.Equal("Funday", e.RawValue);
-        Assert.Equal(typeof(DayOfWeek), e.TargetType);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Scheduled>("Day\nMonday\nFunday\n", hasHeaders: true).ToList());
+        await Assert.That(e.LineNumber).IsEqualTo(3);
+        await Assert.That(e.RawValue).IsEqualTo("Funday");
+        await Assert.That(e.TargetType).IsEqualTo(typeof(DayOfWeek));
     }
 
     private record Scheduled(DayOfWeek Day);
 
     // AsEnumerable over a data reader
 
-    [Fact]
-    public void AsEnumerableOfT_WithSchema_ThrowsWithLocation()
+    [Test]
+    public async Task AsEnumerableOfT_WithSchema_ThrowsWithLocation()
     {
         using var reader = ReadCsv.FromString(AgeIsText, hasHeaders: true, schema: Schema.From<Row>());
-        var e = Assert.Throws<CsvConversionException>(() => reader.AsEnumerable<Row>().ToList());
-        AssertAgeIsText(e);
-        Assert.Equal("", e.Culture);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.AsEnumerable<Row>().ToList());
+        await AssertAgeIsText(e);
+        await Assert.That(e.Culture).IsEqualTo("");
     }
 
-    [Fact]
-    public void AsEnumerableOfT_WithoutSchema_ThrowsWithLocation()
+    [Test]
+    public async Task AsEnumerableOfT_WithoutSchema_ThrowsWithLocation()
     {
         using var reader = ReadCsv.FromString(AgeIsText, hasHeaders: true, cultureInfo: CultureInfo.GetCultureInfo("fr-FR"));
-        var e = Assert.Throws<CsvConversionException>(() => reader.AsEnumerable<Row>().ToList());
-        AssertAgeIsText(e);
-        Assert.Equal("fr-FR", e.Culture);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.AsEnumerable<Row>().ToList());
+        await AssertAgeIsText(e);
+        await Assert.That(e.Culture).IsEqualTo("fr-FR");
     }
 
-    [Fact]
-    public void AsEnumerableOfType_WithSchema_ThrowsWithLocation()
+    [Test]
+    public async Task AsEnumerableOfType_WithSchema_ThrowsWithLocation()
     {
         using var reader = ReadCsv.FromString(AgeIsText, hasHeaders: true, schema: Schema.From<Row>());
-        var e = Assert.Throws<CsvConversionException>(() => reader.AsEnumerable(typeof(Row)).ToList());
-        AssertAgeIsText(e);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.AsEnumerable(typeof(Row)).ToList());
+        await AssertAgeIsText(e);
     }
 
-    [Fact]
-    public void AsEnumerableOfType_SettableProperties_ThrowsWithLocation()
+    [Test]
+    public async Task AsEnumerableOfType_SettableProperties_ThrowsWithLocation()
     {
         using var reader = ReadCsv.FromString(AgeIsText, hasHeaders: true, schema: Schema.From<MutableRow>());
-        var e = Assert.Throws<CsvConversionException>(() => reader.AsEnumerable(typeof(MutableRow)).ToList());
-        AssertAgeIsText(e);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.AsEnumerable(typeof(MutableRow)).ToList());
+        await AssertAgeIsText(e);
     }
 
-    [Fact]
-    public void AsEnumerableDynamic_WithSchema_ThrowsWithLocation()
+    [Test]
+    public async Task AsEnumerableDynamic_WithSchema_ThrowsWithLocation()
     {
         using var reader = ReadCsv.FromString(AgeIsText, hasHeaders: true, schema: Schema.From<Row>());
-        var e = Assert.Throws<CsvConversionException>(() => reader.AsEnumerable().ToList());
-        AssertAgeIsText(e);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.AsEnumerable().ToList());
+        await AssertAgeIsText(e);
     }
 
     // An OverflowException is wrapped like a FormatException, with the overflow as inner exception
 
     private const string AgeOutOfRange = "Id,Age\n1,99999999999\n";
 
-    private static void AssertAgeOutOfRange(CsvConversionException e)
+    private static async Task AssertAgeOutOfRange(CsvConversionException e)
     {
-        Assert.IsType<OverflowException>(e.InnerException);
-        Assert.Equal(2, e.LineNumber);
-        Assert.Equal(1, e.FieldNumber);
-        Assert.Equal("Age", e.ColumnName);
-        Assert.Equal("99999999999", e.RawValue);
-        Assert.Equal(typeof(int), e.TargetType);
-        Assert.Contains("99999999999", e.Message);
-        Assert.Contains("line 2", e.Message);
+        await Assert.That(e.InnerException).IsTypeOf<OverflowException>();
+        await Assert.That(e.LineNumber).IsEqualTo(2);
+        await Assert.That(e.FieldNumber).IsEqualTo(1);
+        await Assert.That(e.ColumnName).IsEqualTo("Age");
+        await Assert.That(e.RawValue).IsEqualTo("99999999999");
+        await Assert.That(e.TargetType).IsEqualTo(typeof(int));
+        await Assert.That(e.Message).Contains("99999999999");
+        await Assert.That(e.Message).Contains("line 2");
     }
 
-    [Fact]
-    public void Overflow_TypedReading_IsWrapped()
+    [Test]
+    public async Task Overflow_TypedReading_IsWrapped()
     {
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Row>(AgeOutOfRange, hasHeaders: true).ToList());
-        AssertAgeOutOfRange(e);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Row>(AgeOutOfRange, hasHeaders: true).ToList());
+        await AssertAgeOutOfRange(e);
     }
 
-    [Fact]
-    public void Overflow_ExistingCatchBlocks_StillHandleIt()
+    [Test]
+    public async Task Overflow_ExistingCatchBlocks_StillHandleIt()
     {
         var caught = false;
         try
@@ -368,90 +369,90 @@ public class ConversionErrorTests
         {
             caught = true;
         }
-        Assert.True(caught);
+        await Assert.That(caught).IsTrue();
     }
 
-    [Fact]
+    [Test]
     public void Overflow_Getter_IsWrapped()
     {
         using var reader = ReadCsv.FromString(AgeOutOfRange, hasHeaders: true, schema: Schema.From<Row>());
         reader.Read();
-        AssertAgeOutOfRange(Assert.Throws<CsvConversionException>(() => reader.GetInt32(1)));
-        AssertAgeOutOfRange(Assert.Throws<CsvConversionException>(() => reader.GetValue(1)));
+        Assert.ThrowsExactly<CsvConversionException>(() => reader.GetInt32(1));
+        Assert.ThrowsExactly<CsvConversionException>(() => reader.GetValue(1));
     }
 
-    [Fact]
+    [Test]
     public void Overflow_GetterWithoutSchema_IsWrapped()
     {
         using var reader = ReadCsv.FromString(AgeOutOfRange, hasHeaders: true);
         reader.Read();
-        AssertAgeOutOfRange(Assert.Throws<CsvConversionException>(() => reader.GetInt32(1)));
+        Assert.ThrowsExactly<CsvConversionException>(() => reader.GetInt32(1));
     }
 
-    [Fact]
+    [Test]
     public void Overflow_AsEnumerable_IsWrapped()
     {
         using (var reader = ReadCsv.FromString(AgeOutOfRange, hasHeaders: true))
         {
-            AssertAgeOutOfRange(Assert.Throws<CsvConversionException>(() => reader.AsEnumerable<Row>().ToList()));
+            Assert.ThrowsExactly<CsvConversionException>(() => reader.AsEnumerable<Row>().ToList());
         }
         using (var reader = ReadCsv.FromString(AgeOutOfRange, hasHeaders: true, schema: Schema.From<Row>()))
         {
-            AssertAgeOutOfRange(Assert.Throws<CsvConversionException>(() => reader.AsEnumerable(typeof(Row)).ToList()));
+            Assert.ThrowsExactly<CsvConversionException>(() => reader.AsEnumerable(typeof(Row)).ToList());
         }
     }
 
     // Hints, end to end (the rules themselves are in ErrorHintsTests)
 
-    [Fact]
-    public void SemicolonFileReadWithComma_HintsSemicolon()
+    [Test]
+    public async Task SemicolonFileReadWithComma_HintsSemicolon()
     {
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<AB>("a;b\n1;2\n", hasHeaders: true).ToList());
-        Assert.Equal("1;2", e.RawValue);
-        Assert.Equal(2, e.LineNumber);
-        Assert.Contains("';'", e.Hint);
-        Assert.Contains(e.Hint, e.Message);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<AB>("a;b\n1;2\n", hasHeaders: true).ToList());
+        await Assert.That(e.RawValue).IsEqualTo("1;2");
+        await Assert.That(e.LineNumber).IsEqualTo(2);
+        await Assert.That(e.Hint).Contains("';'");
+        await Assert.That(e.Message).Contains(e.Hint);
     }
 
-    [Fact]
-    public void SemicolonFileReadWithComma_DataReader_HintsSemicolon()
+    [Test]
+    public async Task SemicolonFileReadWithComma_DataReader_HintsSemicolon()
     {
         using var reader = ReadCsv.FromString("a;b\n1;2\n", hasHeaders: true);
         reader.Read();
-        var e = Assert.Throws<CsvConversionException>(() => reader.GetInt32(0));
-        Assert.Contains("';'", e.Hint);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => reader.GetInt32(0));
+        await Assert.That(e.Hint).Contains("';'");
     }
 
-    [Fact]
-    public void DecimalCommaWithInvariantCulture_HintsDecimalSeparator()
+    [Test]
+    public async Task DecimalCommaWithInvariantCulture_HintsDecimalSeparator()
     {
-        var e = Assert.Throws<CsvConversionException>(() =>
+        var e = Assert.ThrowsExactly<CsvConversionException>(() =>
             ReadCsv.FromString<Amount>("Name;Value\nJan;1.234,56\n", delimiter: ';', hasHeaders: true, cultureInfo: CultureInfo.InvariantCulture).ToList());
-        Assert.Equal("1.234,56", e.RawValue);
-        Assert.Contains("','", e.Hint);
-        Assert.Contains("'.'", e.Hint);
-        Assert.Contains("decimal separator", e.Hint);
+        await Assert.That(e.RawValue).IsEqualTo("1.234,56");
+        await Assert.That(e.Hint).Contains("','");
+        await Assert.That(e.Hint).Contains("'.'");
+        await Assert.That(e.Hint).Contains("decimal separator");
     }
 
-    [Fact]
-    public void DayFirstDateWithMonthFirstFormat_HintsDayFirstFormat()
+    [Test]
+    public async Task DayFirstDateWithMonthFirstFormat_HintsDayFirstFormat()
     {
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Dated>("Date\n25/12/2026\n", hasHeaders: true).ToList());
-        Assert.Equal("MM/dd/yyyy", e.Format);
-        Assert.Contains("dd/MM/yyyy", e.Hint);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Dated>("Date\n25/12/2026\n", hasHeaders: true).ToList());
+        await Assert.That(e.Format).IsEqualTo("MM/dd/yyyy");
+        await Assert.That(e.Hint).Contains("dd/MM/yyyy");
     }
 
-    [Fact]
-    public void BooleanWordWithoutFormat_HintsFormat()
+    [Test]
+    public async Task BooleanWordWithoutFormat_HintsFormat()
     {
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Flag>("Value\nja\n", hasHeaders: true).ToList());
-        Assert.Contains("[CsvFormat(\"ja|nee\")]", e.Hint);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Flag>("Value\nja\n", hasHeaders: true).ToList());
+        await Assert.That(e.Hint).Contains("[CsvFormat(\"ja|nee\")]");
     }
 
-    [Fact]
-    public void PlainTextInIntegerColumn_HasNoHint()
+    [Test]
+    public async Task PlainTextInIntegerColumn_HasNoHint()
     {
-        var e = Assert.Throws<CsvConversionException>(() => ReadCsv.FromString<Row>(AgeIsText, hasHeaders: true).ToList());
-        Assert.Null(e.Hint);
+        var e = Assert.ThrowsExactly<CsvConversionException>(() => ReadCsv.FromString<Row>(AgeIsText, hasHeaders: true).ToList());
+        await Assert.That(e.Hint).IsNull();
     }
 }

@@ -23,7 +23,7 @@
 // A special thanks goes to "shriop" at CodeProject for providing many of the standard and Unicode parsing tests.
 
 using System.Diagnostics;
-using Xunit;
+using System.Threading.Tasks;
 
 namespace Net.Code.Csv.Tests.Unit.IO.Csv;
 
@@ -31,8 +31,8 @@ namespace Net.Code.Csv.Tests.Unit.IO.Csv;
 public class CsvReaderMalformedTest
 {
 
-    [Fact]
-    public void MissingFieldQuotedTest1()
+    [Test]
+    public async Task MissingFieldQuotedTest1()
     {
         const string Data = "a,b,c,d\n" +
                             "1,1,1,1\n" +
@@ -50,12 +50,12 @@ public class CsvReaderMalformedTest
         }
         catch (MissingFieldCsvException ex)
         {
-            Assert.Equal(new { LineNumber = 3L, FieldNumber = 2, ColumnNumber = 6 }, new { ex.LineNumber, ex.FieldNumber, ex.ColumnNumber });
+            await Assert.That(new { ex.LineNumber, ex.FieldNumber, ex.ColumnNumber }).IsEqualTo(new { LineNumber = 3L, FieldNumber = 2, ColumnNumber = 6 });
         }
     }
 
-    [Fact]
-    public void MissingFieldQuotedTest2()
+    [Test]
+    public async Task MissingFieldQuotedTest2()
     {
         const string Data = "a,b,c,d\n" +
                             "1,1,1,1\n" +
@@ -73,12 +73,12 @@ public class CsvReaderMalformedTest
         }
         catch (MissingFieldCsvException ex)
         {
-            Assert.Equal(new { LineNumber = 3L, FieldNumber = 3, ColumnNumber = 7 }, new { ex.LineNumber, ex.FieldNumber, ex.ColumnNumber });
+            await Assert.That(new { ex.LineNumber, ex.FieldNumber, ex.ColumnNumber }).IsEqualTo(new { LineNumber = 3L, FieldNumber = 3, ColumnNumber = 7 });
         }
     }
 
-    [Fact]
-    public void MissingFieldQuotedTest3()
+    [Test]
+    public async Task MissingFieldQuotedTest3()
     {
         const string Data = "a,b,c,d\n" +
                             "1,1,1,1\n" +
@@ -96,12 +96,12 @@ public class CsvReaderMalformedTest
         }
         catch (MissingFieldCsvException ex)
         {
-            Assert.Equal(new { LineNumber = 3L, FieldNumber = 2, ColumnNumber = 6 }, new { ex.LineNumber, ex.FieldNumber, ex.ColumnNumber });
+            await Assert.That(new { ex.LineNumber, ex.FieldNumber, ex.ColumnNumber }).IsEqualTo(new { LineNumber = 3L, FieldNumber = 2, ColumnNumber = 6 });
         }
     }
 
-    [Fact]
-    public void MissingFieldQuotedTest4()
+    [Test]
+    public async Task MissingFieldQuotedTest4()
     {
         const string Data = "a,b,c,d\n" +
                             "1,1,1,1\n" +
@@ -119,12 +119,12 @@ public class CsvReaderMalformedTest
         }
         catch (MissingFieldCsvException ex)
         {
-            Assert.Equal(new { LineNumber = 3L, FieldNumber = 3, ColumnNumber = 7 }, new { ex.LineNumber, ex.FieldNumber, ex.ColumnNumber });
+            await Assert.That(new { ex.LineNumber, ex.FieldNumber, ex.ColumnNumber }).IsEqualTo(new { LineNumber = 3L, FieldNumber = 3, ColumnNumber = 7 });
         }
     }
 
-    [Fact]
-    public void MissingDelimiterAfterQuotedFieldTest1()
+    [Test]
+    public async Task MissingDelimiterAfterQuotedFieldTest1()
     {
         const string Data = "\"111\",\"222\"\"333\"";
 
@@ -137,12 +137,12 @@ public class CsvReaderMalformedTest
         }
         catch (MalformedCsvException ex)
         {
-            Assert.Equal(new { LineNumber = 1L, FieldNumber = 1, ColumnNumber = 13 }, new { ex.LineNumber, ex.FieldNumber, ex.ColumnNumber });
+            await Assert.That(new { ex.LineNumber, ex.FieldNumber, ex.ColumnNumber }).IsEqualTo(new { LineNumber = 1L, FieldNumber = 1, ColumnNumber = 13 });
         }
     }
 
-    [Fact]
-    public void MissingDelimiterAfterQuotedFieldTest2()
+    [Test]
+    public async Task MissingDelimiterAfterQuotedFieldTest2()
     {
         const string Data = "\"111\",\"222\",\"333\"\n" +
                             "\"111\",\"222\"\"333\"";
@@ -158,19 +158,19 @@ public class CsvReaderMalformedTest
         }
         catch (MalformedCsvException ex)
         {
-            Assert.Equal(new { LineNumber = 2L, FieldNumber = 1, ColumnNumber = 13 }, new { ex.LineNumber, ex.FieldNumber, ex.ColumnNumber });
+            await Assert.That(new { ex.LineNumber, ex.FieldNumber, ex.ColumnNumber }).IsEqualTo(new { LineNumber = 2L, FieldNumber = 1, ColumnNumber = 13 });
         }
     }
 
-    [Fact]
-    public void TrailingFields_Are_Ignored()
+    [Test]
+    public async Task TrailingFields_Are_Ignored()
     {
         const string Data = "ORIGIN,DESTINATION\nPHL,FLL,kjhkj kjhkjh,eg,fhgf\nNYC,LAX";
 
         using var csv = ReadCsv.FromString(Data, hasHeaders: true);
         while (csv.Read())
         {
-            Assert.Equal(2, csv.FieldCount);
+            await Assert.That(csv.FieldCount).IsEqualTo(2);
             for (int i = 0; i < csv.FieldCount; i++)
             {
                 _ = csv.GetString(i);
@@ -178,27 +178,27 @@ public class CsvReaderMalformedTest
         }
     }
 
-    [Fact]
-    public void ParseErrorBeforeInitializeTest()
+    [Test]
+    public async Task ParseErrorBeforeInitializeTest()
     {
         const string Data = "\"0022 - SKABELON\";\"\"Tandremstrammer\";\"\";\"0,00\";\"\"\n" +
                             "\"15907\";\"\"BOLT TIL 2-05-405\";\"\";\"42,50\";\"4027816159070\"\n" +
                             "\"19324\";\"FJEDER TIL 2-05-405\";\"\";\"14,50\";\"4027816193241\"";
 
         using var csv = ReadCsv.FromString(Data, delimiter: ';', quotesInsideQuotedFieldAction: QuotesInsideQuotedFieldAction.AdvanceToNextLine);
-        Assert.True(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
 
-        Assert.Equal("19324", csv[0]);
-        Assert.Equal("FJEDER TIL 2-05-405", csv[1]);
-        Assert.Equal("", csv[2]);
-        Assert.Equal("14,50", csv[3]);
-        Assert.Equal("4027816193241", csv[4]);
+        await Assert.That(csv[0]).IsEqualTo("19324");
+        await Assert.That(csv[1]).IsEqualTo("FJEDER TIL 2-05-405");
+        await Assert.That(csv[2]).IsEqualTo("");
+        await Assert.That(csv[3]).IsEqualTo("14,50");
+        await Assert.That(csv[4]).IsEqualTo("4027816193241");
 
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsFalse();
     }
 
-    [Fact]
-    public void LastFieldEmptyFollowedByMissingFieldsOnNextRecord()
+    [Test]
+    public async Task LastFieldEmptyFollowedByMissingFieldsOnNextRecord()
     {
         const string Data = "a,b,c,d,e"
             + "\na,b,c,d,"
@@ -207,19 +207,19 @@ public class CsvReaderMalformedTest
         using var csv = ReadCsv.FromString(Data, missingFieldAction: MissingFieldAction.ReplaceByNull);
         var record = new string[5];
 
-        Assert.True(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
         csv.GetValues(record);
-        Assert.Equal(new string[] { "a", "b", "c", "d", "e" }, record);
+        await Assert.That(record).IsEquivalentTo(new string[] { "a", "b", "c", "d", "e" }, CollectionOrdering.Matching);
 
-        Assert.True(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
         csv.GetValues(record);
-        Assert.Equal(new string[] { "a", "b", "c", "d", "" }, record);
+        await Assert.That(record).IsEquivalentTo(new string[] { "a", "b", "c", "d", "" }, CollectionOrdering.Matching);
 
-        Assert.True(csv.Read());
+        await Assert.That(csv.Read()).IsTrue();
         csv.GetValues(record);
-        Assert.Equal(new string[] { "a", "b", "", null, null }, record);
+        await Assert.That(record).IsEquivalentTo(new string[] { "a", "b", "", null, null }, CollectionOrdering.Matching);
 
-        Assert.False(csv.Read());
+        await Assert.That(csv.Read()).IsFalse();
     }
 }
 
@@ -228,8 +228,8 @@ public class MultiResultSetTests
 
     public class CsvMultiResultSetTest
     {
-        [Fact]
-        public void MultiResultOrdersExample()
+        [Test]
+        public async Task MultiResultOrdersExample()
         {
             var input = """"
             Id;FirstName;LastName;OrderDate;OrderTotal
@@ -258,7 +258,7 @@ public class MultiResultSetTests
                 var customerLastName = reader.GetString(reader.GetOrdinal("LastName"));
                 var orderDate = reader.GetDateTime(reader.GetOrdinal("OrderDate"));
                 var orderTotal = reader.GetDecimal(reader.GetOrdinal("OrderTotal"));
-                Assert.Equal((orderId, customerFirstName, customerLastName, orderDate, orderTotal), expected1[i]);
+                await Assert.That(expected1[i]).IsEqualTo((orderId, customerFirstName, customerLastName, orderDate, orderTotal));
                 i++;
             }
 
@@ -278,15 +278,15 @@ public class MultiResultSetTests
                 var itemName = reader.GetString(reader.GetOrdinal("ItemName"));
                 var quantity = reader.GetInt32(reader.GetOrdinal("Quantity"));
                 var price = reader.GetDecimal(reader.GetOrdinal("Price"));
-                Assert.Equal((orderId, itemName, quantity, price), expected2[i]);
+                await Assert.That(expected2[i]).IsEqualTo((orderId, itemName, quantity, price));
                 i++;
             }
 
 
 
         }
-        [Fact]
-        public void MultiResultOrdersExampleWithSchemas()
+        [Test]
+        public async Task MultiResultOrdersExampleWithSchemas()
         {
             var input = """"
             Id;FirstName;LastName;OrderDate;OrderTotal
@@ -310,7 +310,7 @@ public class MultiResultSetTests
                 new (2, "Jane", "Doe", new DateTime(2023,1,2), 110m)
             ];
             var orders = reader.AsEnumerable<Order>().ToList();
-            Assert.Equal(orders, expectedOrders);
+            await Assert.That(orders).IsEquivalentTo(expectedOrders, CollectionOrdering.Matching);
 
             reader.NextResult();
 
@@ -322,15 +322,15 @@ public class MultiResultSetTests
                 ];
             var items = reader.AsEnumerable<OrderItem>().ToList();
 
-            Assert.Equal(2, orders.Count);
-            Assert.Equal(4, items.Count);
+            await Assert.That(orders.Count).IsEqualTo(2);
+            await Assert.That(items.Count).IsEqualTo(4);
         }
 
         record Order(int Id, string FirstName, string LastName, DateTime OrderDate, decimal OrderTotal);
         record OrderItem(int OrderId, string ItemName, int Quantity, decimal Price);
 
-        [Fact]
-        public void CanReadMultiResult()
+        [Test]
+        public async Task CanReadMultiResult()
         {
             var input = """"
             a,b,c
@@ -345,21 +345,21 @@ public class MultiResultSetTests
 
             while (reader.Read())
             {
-                Assert.Equal("1", reader["a"]);
-                Assert.Equal("2", reader["b"]);
-                Assert.Equal("3", reader["c"]);
+                await Assert.That(reader["a"]).IsEqualTo("1");
+                await Assert.That(reader["b"]).IsEqualTo("2");
+                await Assert.That(reader["c"]).IsEqualTo("3");
             }
 
-            Assert.True(reader.NextResult());
+            await Assert.That(reader.NextResult()).IsTrue();
 
             while (reader.Read())
             {
-                Assert.Equal("x", reader["d"]);
-                Assert.Equal("y", reader["e"]);
+                await Assert.That(reader["d"]).IsEqualTo("x");
+                await Assert.That(reader["e"]).IsEqualTo("y");
             }
         }
-        [Fact]
-        public void CanReadMultiResultWithSchemas()
+        [Test]
+        public async Task CanReadMultiResultWithSchemas()
         {
             var input = """"
             a,b,c
@@ -379,12 +379,12 @@ public class MultiResultSetTests
             var reader = ReadCsv.FromString(input, emptyLineAction: EmptyLineAction.NextResult, hasHeaders: true, schema: schemas);
 
             var first = reader.AsEnumerable<Part1>().Single();
-            Assert.Equal(new Part1(1, 2, 3), first);
-            Assert.True(reader.NextResult());
+            await Assert.That(first).IsEqualTo(new Part1(1, 2, 3));
+            await Assert.That(reader.NextResult()).IsTrue();
 
             var second = reader.AsEnumerable<Part2>().Single();
-            Assert.Equal(new Part2("x", "y"), second);
-            Assert.False(reader.NextResult());
+            await Assert.That(second).IsEqualTo(new Part2("x", "y"));
+            await Assert.That(reader.NextResult()).IsFalse();
         }
 
         record Part1(int a, int b, int c);

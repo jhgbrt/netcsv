@@ -215,56 +215,56 @@ public class WriteCsvCharacterizationTests
 
     static string Expected(string key) => ExpectedOutput[key].Replace("{NL}", Environment.NewLine);
 
-    [Theory]
-    [MemberData(nameof(Cases))]
-    public void Sync_AllTypes_MatchesCapturedOutput(string culture, char d, char q, char e, bool h)
+    [Test]
+    [MethodDataSource(nameof(Cases))]
+    public async Task Sync_AllTypes_MatchesCapturedOutput(string culture, char d, char q, char e, bool h)
     {
         var expected = Expected(Key("S", culture, d, q, e, h));
-        Assert.Equal(expected, WriteSync(Items(), d, q, e, h, Culture(culture)));
-        Assert.Equal(expected, WriteStream(Items(), d, q, e, h, Culture(culture)));
+        await Assert.That(WriteSync(Items(), d, q, e, h, Culture(culture))).IsEqualTo(expected);
+        await Assert.That(WriteStream(Items(), d, q, e, h, Culture(culture))).IsEqualTo(expected);
     }
 
-    [Theory]
-    [MemberData(nameof(Cases))]
+    [Test]
+    [MethodDataSource(nameof(Cases))]
     public async Task Async_AllTypes_MatchesCapturedOutput(string culture, char d, char q, char e, bool h)
     {
-        Assert.Equal(Expected(Key("A", culture, d, q, e, h)), await WriteAsync(Items(), d, q, e, h, Culture(culture)));
+        await Assert.That(await WriteAsync(Items(), d, q, e, h, Culture(culture))).IsEqualTo(Expected(Key("A", culture, d, q, e, h)));
     }
 
-    [Theory]
-    [MemberData(nameof(Cases))]
-    public void Sync_Record_MatchesCapturedOutput(string culture, char d, char q, char e, bool h)
+    [Test]
+    [MethodDataSource(nameof(Cases))]
+    public async Task Sync_Record_MatchesCapturedOutput(string culture, char d, char q, char e, bool h)
     {
-        Assert.Equal(Expected(Key("RS", culture, d, q, e, h)), WriteSync(Records(), d, q, e, h, Culture(culture)));
+        await Assert.That(WriteSync(Records(), d, q, e, h, Culture(culture))).IsEqualTo(Expected(Key("RS", culture, d, q, e, h)));
     }
 
-    [Theory]
-    [MemberData(nameof(Cases))]
+    [Test]
+    [MethodDataSource(nameof(Cases))]
     public async Task Async_Record_MatchesCapturedOutput(string culture, char d, char q, char e, bool h)
     {
-        Assert.Equal(Expected(Key("RA", culture, d, q, e, h)), await WriteAsync(Records(), d, q, e, h, Culture(culture)));
+        await Assert.That(await WriteAsync(Records(), d, q, e, h, Culture(culture))).IsEqualTo(Expected(Key("RA", culture, d, q, e, h)));
     }
 
-    [Fact]
-    public void WritingTwice_ProducesSameOutput()
+    [Test]
+    public async Task WritingTwice_ProducesSameOutput()
     {
         var first = WriteSync(Items(), ',', '"', '"', true, CultureInfo.InvariantCulture);
         var second = WriteSync(Items(), ',', '"', '"', true, CultureInfo.InvariantCulture);
-        Assert.Equal(first, second);
+        await Assert.That(second).IsEqualTo(first);
     }
 
-    [Fact]
-    public void EmptySequence_WithHeaders_WritesOnlyHeader()
+    [Test]
+    public async Task EmptySequence_WithHeaders_WritesOnlyHeader()
     {
         var result = WriteSync(Array.Empty<SmallRecord>(), ',', '"', '"', true, CultureInfo.InvariantCulture);
-        Assert.Equal($"Name,Flag,When,Value{Environment.NewLine}", result);
+        await Assert.That(result).IsEqualTo($"Name,Flag,When,Value{Environment.NewLine}");
     }
 
-    [Fact]
+    [Test]
     public void UndefinedEnumValue_Throws()
     {
         var item = new AllTypes { E = (Color)42 };
-        Assert.Throws<ArgumentException>(() => WriteSync([item], ',', '"', '"', false, CultureInfo.InvariantCulture));
+        Assert.ThrowsExactly<ArgumentException>(() => WriteSync([item], ',', '"', '"', false, CultureInfo.InvariantCulture));
     }
 
     public class InvalidBoolFormat
@@ -272,25 +272,25 @@ public class WriteCsvCharacterizationTests
         [CsvFormat("yes")] public bool? Flag { get; set; }
     }
 
-    [Fact]
-    public void InvalidBooleanFormat_OnlyThrowsWhenValueIsWritten()
+    [Test]
+    public async Task InvalidBooleanFormat_OnlyThrowsWhenValueIsWritten()
     {
-        Assert.Equal($"{Environment.NewLine}", WriteSync([new InvalidBoolFormat()], ',', '"', '"', false, CultureInfo.InvariantCulture));
-        Assert.Throws<FormatException>(() => WriteSync([new InvalidBoolFormat { Flag = true }], ',', '"', '"', false, CultureInfo.InvariantCulture));
+        await Assert.That(WriteSync([new InvalidBoolFormat()], ',', '"', '"', false, CultureInfo.InvariantCulture)).IsEqualTo($"{Environment.NewLine}");
+        Assert.ThrowsExactly<FormatException>(() => WriteSync([new InvalidBoolFormat { Flag = true }], ',', '"', '"', false, CultureInfo.InvariantCulture));
     }
 
-    [Fact]
-    public void LongString_WithManyQuotes_IsEscaped()
+    [Test]
+    public async Task LongString_WithManyQuotes_IsEscaped()
     {
         var value = string.Concat(Enumerable.Repeat("ab\"", 10_000));
         var result = WriteSync([new { Value = value }], ',', '"', '\\', false, CultureInfo.InvariantCulture);
-        Assert.Equal("\"" + value.Replace("\"", "\\\"") + "\"" + Environment.NewLine, result);
+        await Assert.That(result).IsEqualTo("\"" + value.Replace("\"", "\\\"") + "\"" + Environment.NewLine);
     }
 
-    [Fact]
-    public void NullItem_Throws()
+    [Test]
+    public async Task NullItem_Throws()
     {
-        Assert.ThrowsAny<Exception>(() => WriteSync(new SmallRecord[] { null }, ',', '"', '"', false, CultureInfo.InvariantCulture));
+        await Assert.That(() => WriteSync(new SmallRecord[] { null }, ',', '"', '"', false, CultureInfo.InvariantCulture)).Throws<Exception>();
     }
 
     public class ThrowingGetter
@@ -298,11 +298,11 @@ public class WriteCsvCharacterizationTests
         public int Value => throw new InvalidOperationException("boom");
     }
 
-    [Fact]
-    public void ThrowingGetter_ThrowsTargetInvocationException()
+    [Test]
+    public async Task ThrowingGetter_ThrowsTargetInvocationException()
     {
-        var ex = Assert.Throws<System.Reflection.TargetInvocationException>(() => WriteSync([new ThrowingGetter()], ',', '"', '"', false, CultureInfo.InvariantCulture));
-        Assert.IsType<InvalidOperationException>(ex.InnerException);
+        var ex = Assert.ThrowsExactly<System.Reflection.TargetInvocationException>(() => WriteSync([new ThrowingGetter()], ',', '"', '"', false, CultureInfo.InvariantCulture));
+        await Assert.That(ex.InnerException).IsTypeOf<InvalidOperationException>();
     }
 
     public class SetOnly
@@ -312,10 +312,10 @@ public class WriteCsvCharacterizationTests
         public int Other => _value;
     }
 
-    [Fact]
+    [Test]
     public void SetOnlyProperty_Throws()
     {
-        Assert.Throws<ArgumentException>(() => WriteSync([new SetOnly()], ',', '"', '"', false, CultureInfo.InvariantCulture));
+        Assert.ThrowsExactly<ArgumentException>(() => WriteSync([new SetOnly()], ',', '"', '"', false, CultureInfo.InvariantCulture));
     }
 
     public struct StructItem
@@ -325,21 +325,21 @@ public class WriteCsvCharacterizationTests
         public double? C { get; set; }
     }
 
-    [Fact]
+    [Test]
     public async Task StructItems_AreWritten()
     {
         StructItem[] items = [new StructItem { A = -1, B = "x;y", C = 2.5 }, default];
         var expected = $"A;B;C{Environment.NewLine}-1;'x;y';2,5{Environment.NewLine}0;;{Environment.NewLine}";
-        Assert.Equal(expected, WriteSync(items, ';', '\'', '\'', true, CultureInfo.GetCultureInfo("nl-BE")));
-        Assert.Equal(expected, await WriteAsync(items, ';', '\'', '\'', true, CultureInfo.GetCultureInfo("nl-BE")));
+        await Assert.That(WriteSync(items, ';', '\'', '\'', true, CultureInfo.GetCultureInfo("nl-BE"))).IsEqualTo(expected);
+        await Assert.That(await WriteAsync(items, ';', '\'', '\'', true, CultureInfo.GetCultureInfo("nl-BE"))).IsEqualTo(expected);
     }
 
-    [Fact]
-    public void ManyRowsAndWideValues_MatchConcatenation()
+    [Test]
+    public async Task ManyRowsAndWideValues_MatchConcatenation()
     {
         var items = Enumerable.Range(0, 2000).Select(i => new SmallRecord(new string('q', i % 700) + (i % 3 == 0 ? "\"" : ""), i % 2 == 0, new DateTime(2000, 1, 1).AddDays(i), i * -0.25)).ToArray();
         var expected = string.Concat(items.Select(r => WriteSync([r], ',', '"', '"', false, CultureInfo.InvariantCulture)));
-        Assert.Equal(expected, WriteSync(items, ',', '"', '"', false, CultureInfo.InvariantCulture));
+        await Assert.That(WriteSync(items, ',', '"', '"', false, CultureInfo.InvariantCulture)).IsEqualTo(expected);
     }
 
     static readonly Dictionary<string, string> ExpectedOutput = new()

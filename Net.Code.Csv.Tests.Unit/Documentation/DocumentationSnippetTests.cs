@@ -17,7 +17,6 @@ namespace Net.Code.Csv.Tests.Unit.Documentation;
 /// either at the end of the line that prints (<c>Console.WriteLine(x); // 42</c>) or as a run of comment lines right
 /// after a line that prints or a closing brace. A block marked <c>```csharp fragment</c> is skipped.
 /// </summary>
-[Collection(ConsoleCollection.Name)]
 public sealed partial class DocumentationSnippetTests
 {
     private static readonly string Docs = FindDocs();
@@ -38,9 +37,9 @@ public sealed partial class DocumentationSnippetTests
         global using System.Threading.Tasks;
         """;
 
-    public static TheoryData<string> Pages()
+    public static IEnumerable<string> Pages()
     {
-        var data = new TheoryData<string>();
+        var data = new List<string>();
         foreach (var page in Directory.EnumerateFiles(Docs, "*.md", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(Docs, path).Replace('\\', '/'))
             .Where(path => !path.StartsWith("design/", StringComparison.Ordinal))
@@ -53,9 +52,9 @@ public sealed partial class DocumentationSnippetTests
         return data;
     }
 
-    [Theory]
-    [MemberData(nameof(Pages))]
-    public void Every_CSharp_example_compiles_and_prints_what_it_says(string page)
+    [Test]
+    [MethodDataSource(nameof(Pages))]
+    public async Task Every_CSharp_example_compiles_and_prints_what_it_says(string page)
     {
         var markdown = File.ReadAllText(Path.Combine(Docs, page));
         var document = Markdown.Parse(markdown, new MarkdownPipelineBuilder().UseYamlFrontMatter().Build());
@@ -89,11 +88,11 @@ public sealed partial class DocumentationSnippetTests
             }
         }
 
-        Assert.True(problems.Count == 0, string.Join(Environment.NewLine + Environment.NewLine, problems));
+        await Assert.That(problems.Count == 0).IsTrue().Because(string.Join(Environment.NewLine + Environment.NewLine, problems));
     }
 
-    [Fact]
-    public void The_output_comments_are_found()
+    [Test]
+    public async Task The_output_comments_are_found()
     {
         var code = """
             Console.WriteLine(1); // one
@@ -109,7 +108,7 @@ public sealed partial class DocumentationSnippetTests
             // 4
             """;
 
-        Assert.Equal(["one", "2", "3", "4"], ExpectedOutput(code));
+        await Assert.That(ExpectedOutput(code)).IsEquivalentTo(["one", "2", "3", "4"], CollectionOrdering.Matching);
     }
 
     /// <summary>The lines an example says it prints, in order.</summary>
@@ -157,7 +156,7 @@ public sealed partial class DocumentationSnippetTests
     /// <summary>Runs a compiled program in a temporary folder and returns the lines it printed, in the invariant culture.</summary>
     internal static List<string> Run(byte[] image)
     {
-        var assembly = Assembly.Load(image);
+        var assembly = System.Reflection.Assembly.Load(image);
         var entry = assembly.EntryPoint!;
         // TypeDescriptor finds [TypeConverter] types by name; an assembly loaded from bytes must be resolved by hand.
         ResolveEventHandler resolve = (_, args) => args.Name == assembly.FullName ? assembly : null;
@@ -166,7 +165,11 @@ public sealed partial class DocumentationSnippetTests
         var directory = Environment.CurrentDirectory;
         var scratch = Directory.CreateTempSubdirectory("netcsv-docs-");
         using var output = new StringWriter(CultureInfo.InvariantCulture);
+        // What an example prints is what the test checks, so it goes to this writer, not to TUnit's: the tests in this
+        // assembly run one at a time (TestAssemblyInfo.cs) and the finally block puts TUnit's writer back.
+#pragma warning disable TUnit0055
         Console.SetOut(output);
+#pragma warning restore TUnit0055
         AppDomain.CurrentDomain.AssemblyResolve += resolve;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         Environment.CurrentDirectory = scratch.FullName;
@@ -180,7 +183,9 @@ public sealed partial class DocumentationSnippetTests
         }
         finally
         {
+#pragma warning disable TUnit0055 // TUnit's own writer, put back
             Console.SetOut(original);
+#pragma warning restore TUnit0055
             AppDomain.CurrentDomain.AssemblyResolve -= resolve;
             CultureInfo.CurrentCulture = culture;
             Environment.CurrentDirectory = directory;
@@ -215,7 +220,6 @@ public sealed partial class DocumentationSnippetTests
 }
 
 /// <summary>Tests that redirect the console or change the current folder run one at a time.</summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class ConsoleCollection
 {
     public const string Name = "Console";

@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+
 namespace Net.Code.Csv.Tests.Unit.Csv;
 
 public class CsvConversionExceptionTests
@@ -5,74 +7,74 @@ public class CsvConversionExceptionTests
     private static CsvConversionException Create(string rawValue = "abc", string format = null, string culture = "", string hint = null, Exception inner = null)
         => new(3, 1, "Age", rawValue, typeof(int), format, culture, hint, inner ?? new FormatException("inner"));
 
-    [Fact]
-    public void Properties_AreSet()
+    [Test]
+    public async Task Properties_AreSet()
     {
         var inner = new FormatException("inner");
         var e = new CsvConversionException(3, 1, "Age", "abc", typeof(int), "N0", "nl-BE", "a hint", inner);
 
-        Assert.Equal(3, e.LineNumber);
-        Assert.Equal(1, e.FieldNumber);
-        Assert.Equal("Age", e.ColumnName);
-        Assert.Equal("abc", e.RawValue);
-        Assert.Equal(typeof(int), e.TargetType);
-        Assert.Equal("N0", e.Format);
-        Assert.Equal("nl-BE", e.Culture);
-        Assert.Equal("a hint", e.Hint);
-        Assert.Same(inner, e.InnerException);
+        await Assert.That(e.LineNumber).IsEqualTo(3);
+        await Assert.That(e.FieldNumber).IsEqualTo(1);
+        await Assert.That(e.ColumnName).IsEqualTo("Age");
+        await Assert.That(e.RawValue).IsEqualTo("abc");
+        await Assert.That(e.TargetType).IsEqualTo(typeof(int));
+        await Assert.That(e.Format).IsEqualTo("N0");
+        await Assert.That(e.Culture).IsEqualTo("nl-BE");
+        await Assert.That(e.Hint).IsEqualTo("a hint");
+        await Assert.That(e.InnerException).IsSameReferenceAs(inner);
     }
 
-    [Fact]
-    public void IsFormatException()
+    [Test]
+    public async Task IsFormatException()
     {
-        Assert.IsAssignableFrom<FormatException>(Create());
+        await Assert.That(Create()).IsAssignableTo<FormatException>();
     }
 
-    [Fact]
-    public void Message_HasLineColumnValueAndType()
+    [Test]
+    public async Task Message_HasLineColumnValueAndType()
     {
         var e = Create();
-        Assert.Equal("Cannot convert 'abc' to Int32 on line 3, column 'Age' (field 1), invariant culture.", e.Message);
+        await Assert.That(e.Message).IsEqualTo("Cannot convert 'abc' to Int32 on line 3, column 'Age' (field 1), invariant culture.");
     }
 
-    [Fact]
-    public void Message_HasFormatCultureAndHint()
+    [Test]
+    public async Task Message_HasFormatCultureAndHint()
     {
         var e = Create(format: "N0", culture: "nl-BE", hint: "Try something else.");
-        Assert.Equal("Cannot convert 'abc' to Int32 on line 3, column 'Age' (field 1), format 'N0', culture 'nl-BE'. Try something else.", e.Message);
+        await Assert.That(e.Message).IsEqualTo("Cannot convert 'abc' to Int32 on line 3, column 'Age' (field 1), format 'N0', culture 'nl-BE'. Try something else.");
     }
 
-    [Fact]
-    public void Message_UnknownCulture_IsLeftOut()
+    [Test]
+    public async Task Message_UnknownCulture_IsLeftOut()
     {
         var e = Create(culture: null);
-        Assert.Equal("Cannot convert 'abc' to Int32 on line 3, column 'Age' (field 1).", e.Message);
+        await Assert.That(e.Message).IsEqualTo("Cannot convert 'abc' to Int32 on line 3, column 'Age' (field 1).");
     }
 
-    [Fact]
-    public void Message_RawValueOver100Characters_IsTruncated()
+    [Test]
+    public async Task Message_RawValueOver100Characters_IsTruncated()
     {
         var raw = new string('x', 150);
         var e = Create(rawValue: raw);
 
-        Assert.Contains($"'{new string('x', 100)}...'", e.Message);
-        Assert.DoesNotContain(new string('x', 101), e.Message);
-        Assert.Equal(raw, e.RawValue);
+        await Assert.That(e.Message).Contains($"'{new string('x', 100)}...'");
+        await Assert.That(e.Message).DoesNotContain(new string('x', 101));
+        await Assert.That(e.RawValue).IsEqualTo(raw);
     }
 
-    [Fact]
-    public void Message_RawValueOf100Characters_IsNotTruncated()
+    [Test]
+    public async Task Message_RawValueOf100Characters_IsNotTruncated()
     {
         var raw = new string('x', 100);
         var e = Create(rawValue: raw);
 
-        Assert.Contains($"'{raw}'", e.Message);
-        Assert.DoesNotContain("...", e.Message);
+        await Assert.That(e.Message).Contains($"'{raw}'");
+        await Assert.That(e.Message).DoesNotContain("...");
     }
 
-    [Fact]
-    public void RawValue_Null_BecomesEmpty()
+    [Test]
+    public async Task RawValue_Null_BecomesEmpty()
     {
-        Assert.Equal("", Create(rawValue: null).RawValue);
+        await Assert.That(Create(rawValue: null).RawValue).IsEqualTo("");
     }
 }

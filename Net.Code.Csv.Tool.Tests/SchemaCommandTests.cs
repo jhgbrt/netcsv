@@ -1,4 +1,6 @@
+using System.IO;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Net.Code.Csv.Tool.Commands;
 using Net.Code.Csv.Tool.Contract;
 
@@ -9,30 +11,30 @@ public class SchemaCommandTests : IDisposable
     private readonly TempFolder _folder = new();
     public void Dispose() => _folder.Dispose();
 
-    [Fact]
-    public void Schema_Out_WritesTheContract()
+    [Test]
+    public async Task Schema_Out_WritesTheContract()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
         var output = _folder.Combine("orders.schema.json");
 
         var result = Netcsv.Run("schema", path, "--out", output);
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Equal("", result.Out);
-        Assert.Equal("", result.Err);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.Out).IsEqualTo("");
+        await Assert.That(result.Err).IsEqualTo("");
         var text = File.ReadAllText(output);
-        Assert.Contains("\"netcsv-schema\": 1", text);
+        await Assert.That(text).Contains("\"netcsv-schema\": 1");
         using var json = JsonDocument.Parse(text);
         var dialect = json.RootElement.GetProperty("dialect");
-        Assert.Equal(";", dialect.GetProperty("delimiter").GetString());
-        Assert.Equal(",", dialect.GetProperty("decimalSeparator").GetString());
+        await Assert.That(dialect.GetProperty("delimiter").GetString()).IsEqualTo(";");
+        await Assert.That(dialect.GetProperty("decimalSeparator").GetString()).IsEqualTo(",");
         var columns = json.RootElement.GetProperty("columns").EnumerateArray()
             .Select(c => (c.GetProperty("name").GetString(), c.GetProperty("type").GetString()));
-        Assert.Equal([("Name", "String"), ("Amount", "Decimal")], columns);
+        await Assert.That(columns).IsEquivalentTo(new (string?, string?)[] { ("Name", "String"), ("Amount", "Decimal") }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Schema_WithoutOut_WritesTheContractToStandardOutput()
+    [Test]
+    public async Task Schema_WithoutOut_WritesTheContractToStandardOutput()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
         var output = _folder.Combine("orders.schema.json");
@@ -40,13 +42,13 @@ public class SchemaCommandTests : IDisposable
         var stdout = Netcsv.Run("schema", path);
         Netcsv.Run("schema", path, "-o", output);
 
-        Assert.Equal(0, stdout.ExitCode);
-        Assert.Equal(File.ReadAllText(output), stdout.Out);
-        Assert.EndsWith("}\n", stdout.Out);
+        await Assert.That(stdout.ExitCode).IsEqualTo(0);
+        await Assert.That(stdout.Out).IsEqualTo(File.ReadAllText(output));
+        await Assert.That(stdout.Out).EndsWith("}\n");
     }
 
-    [Fact]
-    public void Schema_Json_HasNoEffect()
+    [Test]
+    public async Task Schema_Json_HasNoEffect()
     {
         // schema writes JSON by default; --json is accepted because agents pass it to every command.
         var path = _folder.File("orders.csv", TempFolder.Orders);
@@ -54,119 +56,119 @@ public class SchemaCommandTests : IDisposable
         var plain = Netcsv.Run("schema", path);
         var json = Netcsv.Run("schema", path, "--json");
 
-        Assert.Equal(0, json.ExitCode);
-        Assert.Equal("", json.Err);
-        Assert.Equal(plain.Out, json.Out);
+        await Assert.That(json.ExitCode).IsEqualTo(0);
+        await Assert.That(json.Err).IsEqualTo("");
+        await Assert.That(json.Out).IsEqualTo(plain.Out);
     }
 
-    [Fact]
-    public void Schema_Json_WithCSharp_StillWritesTheRecord()
+    [Test]
+    public async Task Schema_Json_WithCSharp_StillWritesTheRecord()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
         var result = Netcsv.Run("schema", path, "--csharp", "Order", "--json");
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Equal(Netcsv.Run("schema", path, "--csharp", "Order").Out, result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.Out).IsEqualTo(Netcsv.Run("schema", path, "--csharp", "Order").Out);
     }
 
-    [Fact]
-    public void Schema_Output_IsAValidContract()
+    [Test]
+    public async Task Schema_Output_IsAValidContract()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
         var contract = SchemaContractMapping.Parse(Netcsv.Run("schema", path).Out);
 
-        Assert.Equal(';', SchemaContractMapping.ToDialect(contract).Delimiter);
+        await Assert.That(SchemaContractMapping.ToDialect(contract).Delimiter).IsEqualTo(';');
     }
 
-    [Fact]
-    public void Schema_CSharp_WritesARecord()
+    [Test]
+    public async Task Schema_CSharp_WritesARecord()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
         var result = Netcsv.Run("schema", path, "--csharp", "Order");
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Contains("public record Order(string Name, decimal Amount);", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.Out).Contains("public record Order(string Name, decimal Amount);");
     }
 
-    [Fact]
-    public void Schema_CSharp_WithNamespace()
+    [Test]
+    public async Task Schema_CSharp_WithNamespace()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
         var result = Netcsv.Run("schema", path, "--csharp", "Order", "--namespace", "Shop.Data");
 
-        Assert.Contains("namespace Shop.Data;", result.Out);
+        await Assert.That(result.Out).Contains("namespace Shop.Data;");
     }
 
-    [Fact]
-    public void Schema_CSharp_IsTheLibrarySource()
+    [Test]
+    public async Task Schema_CSharp_IsTheLibrarySource()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
         var result = Netcsv.Run("schema", path, "--csharp", "Order");
 
-        Assert.Equal(CsvInspector.InspectFile(path).ToCSharp("Order"), result.Out);
+        await Assert.That(result.Out).IsEqualTo(CsvInspector.InspectFile(path).ToCSharp("Order"));
     }
 
-    [Fact]
-    public void Schema_CSharp_Out_WritesTheFile()
+    [Test]
+    public async Task Schema_CSharp_Out_WritesTheFile()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
         var output = _folder.Combine("Order.cs");
 
         var result = Netcsv.Run("schema", path, "--csharp", "Order", "--out", output);
 
-        Assert.Equal("", result.Out);
-        Assert.Contains("public record Order(", File.ReadAllText(output));
+        await Assert.That(result.Out).IsEqualTo("");
+        await Assert.That(File.ReadAllText(output)).Contains("public record Order(");
     }
 
-    [Fact]
-    public void Schema_Overrides_ApplyToTheContract()
+    [Test]
+    public async Task Schema_Overrides_ApplyToTheContract()
     {
         var path = _folder.File("data.csv", "a|b\n1|2\n");
 
         var result = Netcsv.Run("schema", path, "--delimiter", "|", "--has-headers", "false");
 
         var contract = SchemaContractMapping.Parse(result.Out);
-        Assert.Equal("|", contract.Dialect!.Delimiter);
-        Assert.False(contract.Dialect.HasHeaders);
-        Assert.Equal(["Column0", "Column1"], contract.Columns!.Select(c => c.Name));
-        Assert.Equal(["String", "String"], contract.Columns!.Select(c => c.Type));
+        await Assert.That(contract.Dialect!.Delimiter).IsEqualTo("|");
+        await Assert.That(contract.Dialect.HasHeaders).IsFalse();
+        await Assert.That(contract.Columns!.Select(c => c.Name)).IsEquivalentTo(new string?[] { "Column0", "Column1" }, CollectionOrdering.Matching);
+        await Assert.That(contract.Columns!.Select(c => c.Type)).IsEquivalentTo(new string?[] { "String", "String" }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Schema_InvalidTypeName_ExitsWith2()
+    [Test]
+    public async Task Schema_InvalidTypeName_ExitsWith2()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
         var result = Netcsv.Run("schema", path, "--csharp", "My Row");
 
-        Assert.Equal(2, result.ExitCode);
-        Assert.Equal("", result.Out);
-        Assert.Contains("'My Row' is not a valid C# type name.", result.Err);
+        await Assert.That(result.ExitCode).IsEqualTo(2);
+        await Assert.That(result.Out).IsEqualTo("");
+        await Assert.That(result.Err).Contains("'My Row' is not a valid C# type name.");
     }
 
-    [Fact]
-    public void Schema_NamespaceWithoutCSharp_ExitsWith2()
+    [Test]
+    public async Task Schema_NamespaceWithoutCSharp_ExitsWith2()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
         var result = Netcsv.Run("schema", path, "--namespace", "Shop");
 
-        Assert.Equal(2, result.ExitCode);
-        Assert.Equal("", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(2);
+        await Assert.That(result.Out).IsEqualTo("");
     }
 
-    [Fact]
-    public void SchemaCommand_EqualsTheCommandLineOutput()
+    [Test]
+    public async Task SchemaCommand_EqualsTheCommandLineOutput()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
         var core = SchemaCommand.Run(new SchemaRequest(path)).ToText();
 
-        Assert.Equal(Netcsv.Run("schema", path).Out, core);
+        await Assert.That(core).IsEqualTo(Netcsv.Run("schema", path).Out);
     }
 }

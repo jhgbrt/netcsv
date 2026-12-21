@@ -99,48 +99,48 @@ public class CsvReaderSampleData
     #region Sample data utility methods
 
 
-    public static void CheckSampleData1(IDataReader csv, bool hasHeaders, bool nullIsEmpty)
+    public static async Task CheckSampleData1(IDataReader csv, bool hasHeaders, bool nullIsEmpty)
     {
-        Assert.Equal(CsvReaderSampleData.SampleData1FieldCount, csv.FieldCount);
+        await Assert.That(csv.FieldCount).IsEqualTo(CsvReaderSampleData.SampleData1FieldCount);
 
         if (hasHeaders)
         {
-            Assert.Equal(0, csv.GetOrdinal(SampleData1Header0));
-            Assert.Equal(1, csv.GetOrdinal(SampleData1Header1));
-            Assert.Equal(2, csv.GetOrdinal(SampleData1Header2));
-            Assert.Equal(3, csv.GetOrdinal(SampleData1Header3));
-            Assert.Equal(4, csv.GetOrdinal(SampleData1Header4));
-            Assert.Equal(5, csv.GetOrdinal(SampleData1Header5));
+            await Assert.That(csv.GetOrdinal(SampleData1Header0)).IsEqualTo(0);
+            await Assert.That(csv.GetOrdinal(SampleData1Header1)).IsEqualTo(1);
+            await Assert.That(csv.GetOrdinal(SampleData1Header2)).IsEqualTo(2);
+            await Assert.That(csv.GetOrdinal(SampleData1Header3)).IsEqualTo(3);
+            await Assert.That(csv.GetOrdinal(SampleData1Header4)).IsEqualTo(4);
+            await Assert.That(csv.GetOrdinal(SampleData1Header5)).IsEqualTo(5);
         }
 
         long recordCount = 0;
         while (csv.Read())
         {
-            CheckSampleData1(recordCount, csv, nullIsEmpty, hasHeaders);
+            await CheckSampleData1(recordCount, csv, nullIsEmpty, hasHeaders);
             recordCount++;
         }
 
         if (hasHeaders)
-            Assert.Equal(CsvReaderSampleData.SampleData1RecordCount, recordCount);
+            await Assert.That(recordCount).IsEqualTo(CsvReaderSampleData.SampleData1RecordCount);
         else
-            Assert.Equal(CsvReaderSampleData.SampleData1RecordCount + 1, recordCount);
+            await Assert.That(recordCount).IsEqualTo(CsvReaderSampleData.SampleData1RecordCount + 1);
     }
 
-    public static void CheckSampleData1(long recordIndex, IDataReader csv, bool nullIsEmpty, bool hasHeaders)
+    public static async Task CheckSampleData1(long recordIndex, IDataReader csv, bool nullIsEmpty, bool hasHeaders)
     {
         string[] fields = new string[6];
         csv.GetValues(fields);
 
-        CheckSampleData1(hasHeaders, recordIndex, fields, 0, nullIsEmpty);
+        await CheckSampleData1(hasHeaders, recordIndex, fields, 0, nullIsEmpty);
     }
-    public static void CheckSampleData1(bool hasHeaders, long recordIndex, string[] fields, bool nullIsEmpty = false)
+    public static async Task CheckSampleData1(bool hasHeaders, long recordIndex, string[] fields, bool nullIsEmpty = false)
     {
-        CheckSampleData1(hasHeaders, recordIndex, fields, 0, nullIsEmpty);
+        await CheckSampleData1(hasHeaders, recordIndex, fields, 0, nullIsEmpty);
     }
 
-    public static void CheckSampleData1(bool hasHeaders, long recordIndex, string[] fields, int startIndex, bool nullIsEmpty = false)
+    public static async Task CheckSampleData1(bool hasHeaders, long recordIndex, string[] fields, int startIndex, bool nullIsEmpty = false)
     {
-        Assert.True(fields.Length - startIndex >= 6);
+        await Assert.That(fields.Length - startIndex >= 6).IsTrue();
 
         long index = recordIndex;
 
@@ -150,68 +150,68 @@ public class CsvReaderSampleData
         switch (index)
         {
             case 0:
-                Assert.Equal(SampleData1Header0, fields[startIndex]);
-                Assert.Equal(SampleData1Header1, fields[startIndex + 1]);
-                Assert.Equal(SampleData1Header2, fields[startIndex + 2]);
-                Assert.Equal(SampleData1Header3, fields[startIndex + 3]);
-                Assert.Equal(SampleData1Header4, fields[startIndex + 4]);
-                Assert.Equal(SampleData1Header5, fields[startIndex + 5]);
+                await Assert.That(fields[startIndex]).IsEqualTo(SampleData1Header0);
+                await Assert.That(fields[startIndex + 1]).IsEqualTo(SampleData1Header1);
+                await Assert.That(fields[startIndex + 2]).IsEqualTo(SampleData1Header2);
+                await Assert.That(fields[startIndex + 3]).IsEqualTo(SampleData1Header3);
+                await Assert.That(fields[startIndex + 4]).IsEqualTo(SampleData1Header4);
+                await Assert.That(fields[startIndex + 5]).IsEqualTo(SampleData1Header5);
                 break;
 
             case 1:
-                Assert.Equal("John", fields[startIndex]);
-                Assert.Equal("Doe", fields[startIndex + 1]);
-                Assert.Equal("120 jefferson st.", fields[startIndex + 2]);
-                Assert.Equal("Riverside", fields[startIndex + 3]);
-                Assert.Equal("NJ", fields[startIndex + 4]);
-                Assert.Equal("08075", fields[startIndex + 5]);
+                await Assert.That(fields[startIndex]).IsEqualTo("John");
+                await Assert.That(fields[startIndex + 1]).IsEqualTo("Doe");
+                await Assert.That(fields[startIndex + 2]).IsEqualTo("120 jefferson st.");
+                await Assert.That(fields[startIndex + 3]).IsEqualTo("Riverside");
+                await Assert.That(fields[startIndex + 4]).IsEqualTo("NJ");
+                await Assert.That(fields[startIndex + 5]).IsEqualTo("08075");
                 break;
 
             case 2:
-                Assert.Equal("Jack", fields[startIndex]);
-                Assert.Equal("McGinnis", fields[startIndex + 1]);
-                Assert.Equal("220 hobo Av.", fields[startIndex + 2]);
-                Assert.Equal("Phila", fields[startIndex + 3]);
-                Assert.Equal("PA", fields[startIndex + 4]);
-                Assert.Equal("09119", fields[startIndex + 5]);
+                await Assert.That(fields[startIndex]).IsEqualTo("Jack");
+                await Assert.That(fields[startIndex + 1]).IsEqualTo("McGinnis");
+                await Assert.That(fields[startIndex + 2]).IsEqualTo("220 hobo Av.");
+                await Assert.That(fields[startIndex + 3]).IsEqualTo("Phila");
+                await Assert.That(fields[startIndex + 4]).IsEqualTo("PA");
+                await Assert.That(fields[startIndex + 5]).IsEqualTo("09119");
                 break;
 
             case 3:
-                Assert.Equal(@"John ""Da Man""", fields[startIndex]);
-                Assert.Equal("Repici", fields[startIndex + 1]);
-                Assert.Equal("120 Jefferson St.", fields[startIndex + 2]);
-                Assert.Equal("Riverside", fields[startIndex + 3]);
-                Assert.Equal("NJ", fields[startIndex + 4]);
-                Assert.Equal("08075", fields[startIndex + 5]);
+                await Assert.That(fields[startIndex]).IsEqualTo(@"John ""Da Man""");
+                await Assert.That(fields[startIndex + 1]).IsEqualTo("Repici");
+                await Assert.That(fields[startIndex + 2]).IsEqualTo("120 Jefferson St.");
+                await Assert.That(fields[startIndex + 3]).IsEqualTo("Riverside");
+                await Assert.That(fields[startIndex + 4]).IsEqualTo("NJ");
+                await Assert.That(fields[startIndex + 5]).IsEqualTo("08075");
                 break;
 
             case 4:
-                Assert.Equal("Stephen", fields[startIndex]);
-                Assert.Equal("Tyler", fields[startIndex + 1]);
-                Assert.Equal(@"7452 Terrace ""At the Plaza"" road", fields[startIndex + 2]);
-                Assert.Equal("SomeTown", fields[startIndex + 3]);
-                Assert.Equal("SD", fields[startIndex + 4]);
-                Assert.Equal("91234", fields[startIndex + 5]);
+                await Assert.That(fields[startIndex]).IsEqualTo("Stephen");
+                await Assert.That(fields[startIndex + 1]).IsEqualTo("Tyler");
+                await Assert.That(fields[startIndex + 2]).IsEqualTo(@"7452 Terrace ""At the Plaza"" road");
+                await Assert.That(fields[startIndex + 3]).IsEqualTo("SomeTown");
+                await Assert.That(fields[startIndex + 4]).IsEqualTo("SD");
+                await Assert.That(fields[startIndex + 5]).IsEqualTo("91234");
                 break;
 
             case 5:
-                if (nullIsEmpty) Assert.Equal(string.Empty, fields[startIndex]);
-                else Assert.Null(fields[startIndex]);
-                Assert.Equal("Blankman", fields[startIndex + 1]);
-                if (nullIsEmpty) Assert.Equal(string.Empty, fields[startIndex + 2]);
-                else Assert.Null(fields[startIndex + 2]);
-                Assert.Equal("SomeTown", fields[startIndex + 3]);
-                Assert.Equal("SD", fields[startIndex + 4]);
-                Assert.Equal("00298", fields[startIndex + 5]);
+                if (nullIsEmpty) await Assert.That(fields[startIndex]).IsEqualTo(string.Empty);
+                else await Assert.That(fields[startIndex]).IsNull();
+                await Assert.That(fields[startIndex + 1]).IsEqualTo("Blankman");
+                if (nullIsEmpty) await Assert.That(fields[startIndex + 2]).IsEqualTo(string.Empty);
+                else await Assert.That(fields[startIndex + 2]).IsNull();
+                await Assert.That(fields[startIndex + 3]).IsEqualTo("SomeTown");
+                await Assert.That(fields[startIndex + 4]).IsEqualTo("SD");
+                await Assert.That(fields[startIndex + 5]).IsEqualTo("00298");
                 break;
 
             case 6:
-                Assert.Equal(@"Joan ""the bone"", Anne", fields[startIndex]);
-                Assert.Equal("Jet", fields[startIndex + 1]);
-                Assert.Equal("9th, at Terrace plc", fields[startIndex + 2]);
-                Assert.Equal("Desert City", fields[startIndex + 3]);
-                Assert.Equal("CO", fields[startIndex + 4]);
-                Assert.Equal("00123", fields[startIndex + 5]);
+                await Assert.That(fields[startIndex]).IsEqualTo(@"Joan ""the bone"", Anne");
+                await Assert.That(fields[startIndex + 1]).IsEqualTo("Jet");
+                await Assert.That(fields[startIndex + 2]).IsEqualTo("9th, at Terrace plc");
+                await Assert.That(fields[startIndex + 3]).IsEqualTo("Desert City");
+                await Assert.That(fields[startIndex + 4]).IsEqualTo("CO");
+                await Assert.That(fields[startIndex + 5]).IsEqualTo("00123");
                 break;
 
             default:

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Net.Code.Csv.Tool.Commands;
 
 namespace Net.Code.Csv.Tool.Tests;
@@ -9,53 +10,53 @@ public class InspectCommandTests : IDisposable
     private readonly TempFolder _folder = new();
     public void Dispose() => _folder.Dispose();
 
-    [Fact]
-    public void Inspect_SemicolonFile_PrintsReport()
+    [Test]
+    public async Task Inspect_SemicolonFile_PrintsReport()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
         var result = Netcsv.Run("inspect", path);
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Equal("", result.Err);
-        Assert.Contains("delimiter  ';' (high)", result.Out);
-        Assert.Contains("decimal ','", result.Out);
-        Assert.Matches(@"(?m)^  Amount\s+Decimal", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.Err).IsEqualTo("");
+        await Assert.That(result.Out).Contains("delimiter  ';' (high)");
+        await Assert.That(result.Out).Contains("decimal ','");
+        await Assert.That(result.Out).Matches(@"(?m)^  Amount\s+Decimal");
     }
 
-    [Fact]
-    public void Inspect_TextOutput_IsTheLibraryReport()
+    [Test]
+    public async Task Inspect_TextOutput_IsTheLibraryReport()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
         var result = Netcsv.Run("inspect", path);
 
-        Assert.Equal(CsvInspector.InspectFile(path).ToString(), result.Out);
+        await Assert.That(result.Out).IsEqualTo(CsvInspector.InspectFile(path).ToString());
     }
 
-    [Fact]
-    public void Inspect_Json_PrintsOneObject()
+    [Test]
+    public async Task Inspect_Json_PrintsOneObject()
     {
         var path = _folder.File("orders.csv", TempFolder.Orders);
 
         var result = Netcsv.Run("inspect", path, "--json");
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Equal("", result.Err);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.Err).IsEqualTo("");
         using var json = JsonDocument.Parse(result.Out);
         var root = json.RootElement;
-        Assert.Equal(JsonValueKind.Object, root.ValueKind);
-        Assert.Equal(";", root.GetProperty("dialect").GetProperty("delimiter").GetString());
-        Assert.Equal(2, root.GetProperty("columns").GetArrayLength());
+        await Assert.That(root.ValueKind).IsEqualTo(JsonValueKind.Object);
+        await Assert.That(root.GetProperty("dialect").GetProperty("delimiter").GetString()).IsEqualTo(";");
+        await Assert.That(root.GetProperty("columns").GetArrayLength()).IsEqualTo(2);
         var amount = root.GetProperty("columns")[1];
-        Assert.Equal("Amount", amount.GetProperty("name").GetString());
-        Assert.Equal("Decimal", amount.GetProperty("type").GetString());
-        Assert.Equal(",", root.GetProperty("dialect").GetProperty("decimalSeparator").GetString());
-        Assert.Equal("high", root.GetProperty("confidence").GetProperty("delimiter").GetString());
+        await Assert.That(amount.GetProperty("name").GetString()).IsEqualTo("Amount");
+        await Assert.That(amount.GetProperty("type").GetString()).IsEqualTo("Decimal");
+        await Assert.That(root.GetProperty("dialect").GetProperty("decimalSeparator").GetString()).IsEqualTo(",");
+        await Assert.That(root.GetProperty("confidence").GetProperty("delimiter").GetString()).IsEqualTo("high");
     }
 
-    [Fact]
-    public void Inspect_Json_HasEveryDocumentedProperty()
+    [Test]
+    public async Task Inspect_Json_HasEveryDocumentedProperty()
     {
         var path = _folder.File("data.csv", "Id,When\n1,25/12/2026\n2,\n3,x\n");
 
@@ -63,22 +64,14 @@ public class InspectCommandTests : IDisposable
 
         using var json = JsonDocument.Parse(result.Out);
         var root = json.RootElement;
-        Assert.Equal(
-            ["rowsSampled", "reachedEnd", "estimatedRows", "dialect", "confidence", "ambiguousNumbers", "columns", "anomalyCount", "anomalies"],
-            root.EnumerateObject().Select(p => p.Name));
-        Assert.Equal(
-            ["delimiter", "quote", "escape", "comment", "hasHeaders", "encoding", "decimalSeparator", "groupSeparator"],
-            root.GetProperty("dialect").EnumerateObject().Select(p => p.Name));
-        Assert.Equal(
-            ["encoding", "delimiter", "header", "numberFormat"],
-            root.GetProperty("confidence").EnumerateObject().Select(p => p.Name));
-        Assert.Equal(
-            ["index", "name", "type", "nullable", "format", "formatConfidence", "formatAlternatives", "emptyCount", "nonFittingCount", "firstNonFittingLine", "examples"],
-            root.GetProperty("columns")[0].EnumerateObject().Select(p => p.Name));
+        await Assert.That(root.EnumerateObject().Select(p => p.Name)).IsEquivalentTo(["rowsSampled", "reachedEnd", "estimatedRows", "dialect", "confidence", "ambiguousNumbers", "columns", "anomalyCount", "anomalies"], CollectionOrdering.Matching);
+        await Assert.That(root.GetProperty("dialect").EnumerateObject().Select(p => p.Name)).IsEquivalentTo(["delimiter", "quote", "escape", "comment", "hasHeaders", "encoding", "decimalSeparator", "groupSeparator"], CollectionOrdering.Matching);
+        await Assert.That(root.GetProperty("confidence").EnumerateObject().Select(p => p.Name)).IsEquivalentTo(["encoding", "delimiter", "header", "numberFormat"], CollectionOrdering.Matching);
+        await Assert.That(root.GetProperty("columns")[0].EnumerateObject().Select(p => p.Name)).IsEquivalentTo(["index", "name", "type", "nullable", "format", "formatConfidence", "formatAlternatives", "emptyCount", "nonFittingCount", "firstNonFittingLine", "examples"], CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Inspect_Json_ReportsAnomalies()
+    [Test]
+    public async Task Inspect_Json_ReportsAnomalies()
     {
         var path = _folder.File("data.csv", "a;b\n1;2\n3;4;5\n6;7\n");
 
@@ -86,16 +79,16 @@ public class InspectCommandTests : IDisposable
 
         using var json = JsonDocument.Parse(result.Out);
         var root = json.RootElement;
-        Assert.Equal(1, root.GetProperty("anomalyCount").GetInt32());
+        await Assert.That(root.GetProperty("anomalyCount").GetInt32()).IsEqualTo(1);
         var anomaly = root.GetProperty("anomalies")[0];
-        Assert.Equal("fieldCount", anomaly.GetProperty("kind").GetString());
-        Assert.Equal(3, anomaly.GetProperty("lineNumber").GetInt64());
-        Assert.Equal(JsonValueKind.Null, anomaly.GetProperty("columnIndex").ValueKind);
-        Assert.Equal("3 fields, expected 2", anomaly.GetProperty("message").GetString());
+        await Assert.That(anomaly.GetProperty("kind").GetString()).IsEqualTo("fieldCount");
+        await Assert.That(anomaly.GetProperty("lineNumber").GetInt64()).IsEqualTo(3);
+        await Assert.That(anomaly.GetProperty("columnIndex").ValueKind).IsEqualTo(JsonValueKind.Null);
+        await Assert.That(anomaly.GetProperty("message").GetString()).IsEqualTo("3 fields, expected 2");
     }
 
-    [Fact]
-    public void Inspect_Json_NamesTheColumnOfATypeMismatch()
+    [Test]
+    public async Task Inspect_Json_NamesTheColumnOfATypeMismatch()
     {
         var lines = Enumerable.Range(1, 99).Select(i => $"{i};x").ToList();
         lines.Insert(55, "n/a;x");
@@ -105,113 +98,113 @@ public class InspectCommandTests : IDisposable
 
         using var json = JsonDocument.Parse(result.Out);
         var anomaly = json.RootElement.GetProperty("anomalies")[0];
-        Assert.Equal("typeMismatch", anomaly.GetProperty("kind").GetString());
-        Assert.Equal(57, anomaly.GetProperty("lineNumber").GetInt64());
-        Assert.Equal(0, anomaly.GetProperty("columnIndex").GetInt32());
-        Assert.Equal("Id", anomaly.GetProperty("columnName").GetString());
-        Assert.Equal("n/a", anomaly.GetProperty("value").GetString());
-        Assert.Equal(57, json.RootElement.GetProperty("columns")[0].GetProperty("firstNonFittingLine").GetInt64());
+        await Assert.That(anomaly.GetProperty("kind").GetString()).IsEqualTo("typeMismatch");
+        await Assert.That(anomaly.GetProperty("lineNumber").GetInt64()).IsEqualTo(57);
+        await Assert.That(anomaly.GetProperty("columnIndex").GetInt32()).IsEqualTo(0);
+        await Assert.That(anomaly.GetProperty("columnName").GetString()).IsEqualTo("Id");
+        await Assert.That(anomaly.GetProperty("value").GetString()).IsEqualTo("n/a");
+        await Assert.That(json.RootElement.GetProperty("columns")[0].GetProperty("firstNonFittingLine").GetInt64()).IsEqualTo(57);
     }
 
-    [Fact]
-    public void Inspect_Json_WritesNonAsciiAndQuotesReadably()
+    [Test]
+    public async Task Inspect_Json_WritesNonAsciiAndQuotesReadably()
     {
         var path = _folder.File("data.csv", "Naam;Café\n\"a\";é\n\"b\";è\n");
 
         var result = Netcsv.Run("inspect", path, "--json");
 
-        Assert.Contains("\"name\": \"Café\"", result.Out);
-        Assert.Contains("\"quote\": \"\\\"\"", result.Out);
+        await Assert.That(result.Out).Contains("\"name\": \"Café\"");
+        await Assert.That(result.Out).Contains("\"quote\": \"\\\"\"");
     }
 
-    [Fact]
-    public void Inspect_ForcedDelimiter_IsGiven()
+    [Test]
+    public async Task Inspect_ForcedDelimiter_IsGiven()
     {
         var path = _folder.File("data.csv", "a|b\n1|2\n");
 
         var result = Netcsv.Run("inspect", path, "--delimiter", "|");
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Contains("delimiter  '|' (given)", result.Out);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
+        await Assert.That(result.Out).Contains("delimiter  '|' (given)");
     }
 
-    [Fact]
-    public void Inspect_ForcedDelimiter_IsGivenInJson()
+    [Test]
+    public async Task Inspect_ForcedDelimiter_IsGivenInJson()
     {
         var path = _folder.File("data.csv", "a|b\n1|2\n");
 
         var result = Netcsv.Run("inspect", path, "-d", "|", "--json");
 
         using var json = JsonDocument.Parse(result.Out);
-        Assert.Equal("|", json.RootElement.GetProperty("dialect").GetProperty("delimiter").GetString());
-        Assert.Equal("given", json.RootElement.GetProperty("confidence").GetProperty("delimiter").GetString());
-        Assert.Equal(["Int32", "Int32"], json.RootElement.GetProperty("columns").EnumerateArray().Select(c => c.GetProperty("type").GetString()));
+        await Assert.That(json.RootElement.GetProperty("dialect").GetProperty("delimiter").GetString()).IsEqualTo("|");
+        await Assert.That(json.RootElement.GetProperty("confidence").GetProperty("delimiter").GetString()).IsEqualTo("given");
+        await Assert.That(json.RootElement.GetProperty("columns").EnumerateArray().Select(c => c.GetProperty("type").GetString())).IsEquivalentTo(new string?[] { "Int32", "Int32" }, CollectionOrdering.Matching);
     }
 
-    [Fact]
-    public void Inspect_TabDelimiter_ByName()
+    [Test]
+    public async Task Inspect_TabDelimiter_ByName()
     {
         var path = _folder.File("data.tsv", "a\tb\n1\t2\n");
 
         var result = Netcsv.Run("inspect", path, "--delimiter", "tab");
 
-        Assert.Contains("delimiter  tab (given)", result.Out);
+        await Assert.That(result.Out).Contains("delimiter  tab (given)");
     }
 
-    [Fact]
-    public void Inspect_HasHeadersOverride()
+    [Test]
+    public async Task Inspect_HasHeadersOverride()
     {
         var path = _folder.File("data.csv", "a,b\nc,d\ne,f\n");
 
         var withHeader = Netcsv.Run("inspect", path, "--has-headers", "true");
         var without = Netcsv.Run("inspect", path, "--has-headers", "false");
 
-        Assert.Contains("header     yes (given)", withHeader.Out);
-        Assert.Contains("header     no (given)", without.Out);
-        Assert.Contains("Column0", without.Out);
+        await Assert.That(withHeader.Out).Contains("header     yes (given)");
+        await Assert.That(without.Out).Contains("header     no (given)");
+        await Assert.That(without.Out).Contains("Column0");
     }
 
-    [Fact]
-    public void Inspect_HasHeadersAlone_MeansTrue()
+    [Test]
+    public async Task Inspect_HasHeadersAlone_MeansTrue()
     {
         var path = _folder.File("data.csv", "a,b\nc,d\ne,f\n");
 
         var before = Netcsv.Run("inspect", "--has-headers", path);
         var after = Netcsv.Run("inspect", path, "--has-headers");
 
-        Assert.Equal(0, before.ExitCode);
-        Assert.Contains("header     yes (given)", before.Out);
-        Assert.Contains("header     yes (given)", after.Out);
+        await Assert.That(before.ExitCode).IsEqualTo(0);
+        await Assert.That(before.Out).Contains("header     yes (given)");
+        await Assert.That(after.Out).Contains("header     yes (given)");
     }
 
-    [Fact]
-    public void Inspect_MaxRows_LimitsTheSample()
+    [Test]
+    public async Task Inspect_MaxRows_LimitsTheSample()
     {
         var path = _folder.File("data.csv", "a,b\n1,2\n3,4\n5,6\n");
 
         var result = Netcsv.Run("inspect", path, "--max-rows", "1", "--json");
 
         using var json = JsonDocument.Parse(result.Out);
-        Assert.Equal(1, json.RootElement.GetProperty("rowsSampled").GetInt32());
-        Assert.False(json.RootElement.GetProperty("reachedEnd").GetBoolean());
+        await Assert.That(json.RootElement.GetProperty("rowsSampled").GetInt32()).IsEqualTo(1);
+        await Assert.That(json.RootElement.GetProperty("reachedEnd").GetBoolean()).IsFalse();
     }
 
-    [Fact]
-    public void Inspect_EncodingOverride_DecodesTheFile()
+    [Test]
+    public async Task Inspect_EncodingOverride_DecodesTheFile()
     {
         var path = _folder.File("data.csv", "Naam;Stad\nRené;Liège\n", Encoding.Latin1);
 
         var result = Netcsv.Run("inspect", path, "--encoding", "windows-1252", "--json");
 
-        Assert.Equal(0, result.ExitCode);
+        await Assert.That(result.ExitCode).IsEqualTo(0);
         using var json = JsonDocument.Parse(result.Out);
-        Assert.Equal("windows-1252", json.RootElement.GetProperty("dialect").GetProperty("encoding").GetString());
-        Assert.Equal("given", json.RootElement.GetProperty("confidence").GetProperty("encoding").GetString());
-        Assert.Equal("René", json.RootElement.GetProperty("columns")[0].GetProperty("examples")[0].GetString());
+        await Assert.That(json.RootElement.GetProperty("dialect").GetProperty("encoding").GetString()).IsEqualTo("windows-1252");
+        await Assert.That(json.RootElement.GetProperty("confidence").GetProperty("encoding").GetString()).IsEqualTo("given");
+        await Assert.That(json.RootElement.GetProperty("columns")[0].GetProperty("examples")[0].GetString()).IsEqualTo("René");
     }
 
-    [Fact]
-    public void InspectCommand_Json_EqualsTheCommandLineOutput()
+    [Test]
+    public async Task InspectCommand_Json_EqualsTheCommandLineOutput()
     {
         // The MCP server calls InspectCommand directly; its result must equal `netcsv inspect --json`.
         var path = _folder.File("orders.csv", TempFolder.Orders);
@@ -219,6 +212,6 @@ public class InspectCommandTests : IDisposable
         var core = InspectCommand.Run(new InspectRequest(path, new DetectionOverrides(Delimiter: ';'))).ToJson();
         var cli = Netcsv.Run("inspect", path, "--json", "--delimiter", ";").Out;
 
-        Assert.Equal(cli, core);
+        await Assert.That(core).IsEqualTo(cli);
     }
 }
