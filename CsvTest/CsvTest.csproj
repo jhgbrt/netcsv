@@ -6,9 +6,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
-    <PackageReference Include="CsvHelper" Version="33.1.0" />
-    <PackageReference Include="Sep" Version="0.12.2" />
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="CsvHelper" />
+    <PackageReference Include="Sep" />
   </ItemGroup>
 
   <ItemGroup>

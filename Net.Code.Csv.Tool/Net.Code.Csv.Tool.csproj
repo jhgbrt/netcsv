@@ -24,8 +24,8 @@
     <ProjectReference Include="..\Net.Code.Csv.Contract\Net.Code.Csv.Contract.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="System.CommandLine" Version="3.0.1" />
-    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+    <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
 </Project>
