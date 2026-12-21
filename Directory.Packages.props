@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The library (netstandard2.1). -->
-    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
     <PackageVersion Include="System.ComponentModel.Annotations" Version="5.0.0" />
     <PackageVersion Include="Ude.NetStandard" Version="1.2.0" />
     <!-- The netcsv tool. -->
