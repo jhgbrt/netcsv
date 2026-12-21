@@ -33,7 +33,7 @@ A CSV reader and writer for .NET: read into an `IDataReader` or straight into yo
 - Site host: `Net.Code.Csv.Site` (`DocSite.Run`). `docs/design/` holds historical design notes: frozen, published
   but not in the navigation; new decisions are OpenSpec changes.
 - Benchmarks: `CsvTest` (BenchmarkDotNet, against CsvHelper and Sep; `CsvTest/test.csv` is also the playground's
-  "semicolon" sample). `Export-Benchmarks.ps1` turns its results into tables.
+  "semicolon" sample). `Export-Benchmarks.ps1` turns its CSV report into an Excel workbook (PowerShell module ImportExcel).
 
 ## Rules
 
