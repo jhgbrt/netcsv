@@ -2,21 +2,26 @@ schema: spec-driven
 
 # Project context, shown to agents when they create change artifacts.
 context: |
-  Net.Code.Csv: a CSV reader and writer for .NET, released on nuget.org (7.x, semantic versioning). The library
-  (Net.Code.Csv/) targets netstandard2.1; public entry points are ReadCsv and WriteCsv, internals live under Impl/.
-  There is one parser (Impl/CsvParser.cs + Impl/CsvStateMachine.cs). Tests: xUnit in Net.Code.Csv.Tests.Unit (net10.0), including ParserV2RegressionTests
+  Net.Code.Csv (repository co-creative/netcsv, one of the co-creative .NET libraries): a CSV reader and writer for
+  .NET, released on nuget.org (7.x, semantic versioning). The library (Net.Code.Csv/) targets netstandard2.1; public
+  entry points are ReadCsv and WriteCsv, internals live under Impl/. There is one parser (Impl/CsvParser.cs +
+  Impl/CsvStateMachine.cs).
+  The shared build, site builder, workflows and release come from the library kit (co-creative/library-kit, `kit`
+  run as `dotnet dnx CoCreative.LibraryKit --yes -- <command>`); kit.json describes the repository and `kit check`
+  runs in CI. Version in Directory.Build.props; package versions in Directory.Packages.props.
+  Tests: TUnit on Microsoft.Testing.Platform in Net.Code.Csv.Tests.Unit (net10.0), including ParserV2RegressionTests
   against Csv/ParserV2Golden.txt and DocumentationSnippetTests, which compile and run the C# blocks in docs/.
   The netcsv .NET tool (Net.Code.Csv.Tool, net10.0, System.CommandLine, tests in Net.Code.Csv.Tool.Tests) calls the
   library's public API only; its command logic is independent of the argument parser so that other surfaces can reuse it.
   The schema contract and its mapping live in Net.Code.Csv.Contract (net10.0), shared by the tool and the playground.
   The playground (Net.Code.Csv.Playground, Blazor WebAssembly, net10.0) runs the library in the browser and is published
   with the docs site under /playground/; its logic is in plain classes tested in Net.Code.Csv.Tests.Unit/Playground.
-  Benchmarks: CsvTest (BenchmarkDotNet). Docs site built from docs/ by Net.Code.Csv.Site; navigation in docs/site.json.
-  Rules: see AGENTS.md. Earlier design notes are in docs/design/ (history, read only; new decisions are OpenSpec changes).
-  Delivery: no branches or pull requests; commits go straight to master, and every push deploys the site and playground.
-  A release is an explicit step (tools/release.sh <version>, RELEASING.md): it dates the '## Unreleased' section of
-  docs/RELEASE_NOTES.md, tags v<version>, and release.yml publishes to nuget.org. Changes users notice go under
-  '## Unreleased'; docs write {{version}} instead of a version number.
+  Benchmarks: CsvTest (BenchmarkDotNet). Docs site: docs/ (navigation in docs/site.json), built by `kit site` with the
+  host Net.Code.Csv.Site (CoCreative.DocSite) after publishing the playground. Site: https://co-creative.github.io/netcsv/.
+  Earlier design notes are in docs/design/ (history, read only; new decisions are OpenSpec changes).
+  Rules, delivery (push to master) and release (`kit release <version>`, only when asked): see AGENTS.md, compiled by
+  APM from the harness and .apm/instructions/netcsv.instructions.md. Changes users notice go under '## Unreleased' in
+  docs/RELEASE_NOTES.md; docs write {{version}} instead of a version number.
 
 rules:
   proposal:
@@ -32,4 +37,4 @@ rules:
   tasks:
     - Test first; each task names its tests.
     - Performance work follows measure, change one thing, measure again (AGENTS.md).
-    - Include the docs tasks the change needs (docs/ pages, docs/site.json, RELEASE_NOTES.md, README if user-facing), and end with `dotnet build Net.Code.Csv.slnx -c Release` and `dotnet test -c Release`.
+    - Include the docs tasks the change needs (docs/ pages, docs/site.json, RELEASE_NOTES.md, README if user-facing), and end with `dotnet build Net.Code.Csv.slnx -c Release` and `dotnet test --solution Net.Code.Csv.slnx -c Release`.
