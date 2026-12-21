@@ -178,3 +178,7 @@
 
 # Shell scripts run in bash, also from Git Bash on Windows: LF in every checkout.
 *.sh text eol=lf
+
+# Encoding and line-ending samples: their exact bytes are what the tests read.
+Net.Code.Csv.Tests.Unit/SampleFiles/** -text
+CsvTest/test.csv -text
