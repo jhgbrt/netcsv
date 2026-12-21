@@ -20,7 +20,7 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
     <PackageVersion Include="TUnit" Version="1.95.9" />
     <!-- The documentation site host. -->
-    <PackageVersion Include="CoCreative.DocSite" Version="1.0.12" />
+    <PackageVersion Include="CoCreative.DocSite" Version="1.0.14" />
     <!-- Benchmarks (CsvTest). -->
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="CsvHelper" Version="33.1.0" />
