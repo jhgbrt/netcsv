@@ -10,5 +10,8 @@ updates:
     schedule:
       interval: weekly
     groups:
-      all:
+      # Minor and patch updates together; each major version on its own, so one breaking update doesn't hold up the
+      # rest (it stays open, with a red CI run, for a person).
+      minor-and-patch:
         patterns: ["*"]
+        update-types: [minor, patch]
