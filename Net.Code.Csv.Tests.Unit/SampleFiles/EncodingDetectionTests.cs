@@ -1,7 +1,7 @@
 using System;
 using System.IO;
-using System.Text;
 using System.Reflection;
+using System.Text;
 using Xunit;
 
 namespace Net.Code.Csv.Tests.Unit.SampleFiles;
@@ -13,55 +13,55 @@ public class EncodingDetectionTests
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
-    
+
     [Fact]
     public void DetectsUtf8EncodingAutomatically()
     {
         // Get the UTF-8 file from the embedded resources
         using var stream = GetResourceStream("utf8.txt");
         using var reader = ReadCsv.FromStream(stream, delimiter: ';', hasHeaders: true);
-        
+
         reader.Read();
         Assert.Equal("België", reader[1]);
     }
-    
+
     [Fact]
     public void DetectsAnsiEncodingAutomatically()
     {
         using var stream = GetResourceStream("ansi.txt");
         using var reader = ReadCsv.FromStream(stream, delimiter: ';', hasHeaders: true);
-        
+
         reader.Read();
-        Assert.Equal("België", reader[1]); 
+        Assert.Equal("België", reader[1]);
     }
-    
+
     [Fact]
     public void DetectsWindows1253EncodingAutomatically()
     {
         using var stream = GetResourceStream("1253.txt");
         using var reader = ReadCsv.FromStream(stream, delimiter: ';', hasHeaders: true);
-        
+
         reader.Read();
         Assert.Equal("Βέλγιο", reader[1]);
     }
-    
+
     [Fact]
     public void ExplicitEncodingOverridesDetection()
     {
         using var stream = GetResourceStream("utf8.txt");
         using var reader = ReadCsv.FromStream(stream, encoding: Encoding.ASCII, delimiter: ';', hasHeaders: true);
-        
+
         reader.Read();
         // When forcing ASCII, the ë in België will be replaced with a fallback character
         Assert.NotEqual("België", reader[1]);
     }
-    
+
     [Fact]
     public void HandlesEmptyStream()
     {
         using var emptyStream = new MemoryStream();
         using var reader = ReadCsv.FromStream(emptyStream);
-        
+
         // Should not throw, just return empty result
         Assert.False(reader.Read());
     }
@@ -70,12 +70,12 @@ public class EncodingDetectionTests
     public void HandlesTextWithMultipleEncodings()
     {
         // Comma in CSV is a delimiter, so we need to use something else as text separator
-        string mixedText = "English text| Немецкий текст| 日本語テキスト"; 
+        string mixedText = "English text| Немецкий текст| 日本語テキスト";
         byte[] bytes = Encoding.UTF8.GetBytes(mixedText);
-        
+
         using var stream = new MemoryStream(bytes);
         using var reader = ReadCsv.FromStream(stream);
-        
+
         reader.Read();
         Assert.Equal(mixedText, reader[0]);
     }
@@ -85,11 +85,11 @@ public class EncodingDetectionTests
     {
         string content = "test1,test2\nvalue1,value2";
         var bytes = Encoding.UTF8.GetBytes(content);
-        
+
         using var memoryStream = new MemoryStream(bytes);
         using var nonSeekableStream = new NonSeekableStream(memoryStream);
         using var reader = ReadCsv.FromStream(nonSeekableStream);
-        
+
         // Should default to UTF8 and read correctly without seeking
         Assert.True(reader.Read());
         Assert.Equal("test1", reader[0]);
@@ -107,10 +107,10 @@ public class EncodingDetectionTests
         string testData = "Column1,Column2\nValue1,Value2";
         var encoding = Encoding.GetEncoding(encodingName);
         var bytes = encoding.GetBytes(testData);
-        
+
         using var stream = new MemoryStream(bytes);
         using var reader = ReadCsv.FromStream(stream, hasHeaders: true);
-        
+
         reader.Read();
         Assert.Equal("Value1", reader[0]);
         Assert.Equal("Value2", reader[1]);
@@ -123,14 +123,14 @@ public class EncodingDetectionTests
         string text = "Header1,Header2\nData1,Data2";
         byte[] bomBytes = Encoding.UTF8.GetPreamble(); // Get the UTF-8 BOM
         byte[] contentBytes = Encoding.UTF8.GetBytes(text);
-        
+
         byte[] bytesWithBom = new byte[bomBytes.Length + contentBytes.Length];
         Buffer.BlockCopy(bomBytes, 0, bytesWithBom, 0, bomBytes.Length);
         Buffer.BlockCopy(contentBytes, 0, bytesWithBom, bomBytes.Length, contentBytes.Length);
-        
+
         using var stream = new MemoryStream(bytesWithBom);
         using var reader = ReadCsv.FromStream(stream, hasHeaders: true);
-        
+
         reader.Read();
         Assert.Equal("Data1", reader[0]);
         Assert.Equal("Data2", reader[1]);

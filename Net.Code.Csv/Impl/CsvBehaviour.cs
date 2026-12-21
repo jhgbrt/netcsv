@@ -1,24 +1,16 @@
-﻿namespace Net.Code.Csv.Impl;
+namespace Net.Code.Csv.Impl;
 
 /// <summary>
 /// Describes the way the CSV parser should behave
 /// </summary>
+/// <param name="TrimmingOptions">How should fields be trimmed?</param>
+/// <param name="MissingFieldAction">What should happen when a field is missing from a line?</param>
+/// <param name="EmptyLineAction">Should empty lines be skipped?</param>
+/// <param name="QuotesInsideQuotedFieldAction">What should happen when a quote is found inside a quoted field? (e.g. "123","x y "z" u","345")</param>
 public record CsvBehaviour(
-            /// <summary>
-            /// How should fields be trimmed?
-            /// </summary>
             ValueTrimmingOptions TrimmingOptions = ValueTrimmingOptions.UnquotedOnly,
-            /// <summary>
-            /// What should happen when a field is missing from a line?
-            /// </summary>
             MissingFieldAction MissingFieldAction = MissingFieldAction.ParseError,
-            /// <summary>
-            /// Should empty lines be skipped?
-            /// </summary>
             EmptyLineAction EmptyLineAction = EmptyLineAction.Skip,
-            /// <summary>
-            /// What should happen when a quote is found inside a quoted field? (e.g. "123","x y "z" u","345")
-            /// </summary>
             QuotesInsideQuotedFieldAction QuotesInsideQuotedFieldAction = QuotesInsideQuotedFieldAction.Ignore)
 {
     /// <summary>

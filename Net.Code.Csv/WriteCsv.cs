@@ -1,9 +1,10 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Threading.Tasks;
 
 namespace Net.Code.Csv;
 
+/// <summary>Writes objects as CSV to a file, a stream or a string.</summary>
 public static class WriteCsv
 {
     /// <summary>

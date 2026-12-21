@@ -3,30 +3,18 @@ namespace Net.Code.Csv.Impl;
 /// <summary>
 /// Describes a CSV file layout (quote character, delimiter, escape character, comment marker, does the CSV have headers or not)
 /// </summary>
+/// <param name="Quote">The character used as a field quote. Set to null to disable quoting.</param>
+/// <param name="Delimiter">The character that delimits the fields</param>
+/// <param name="Escape">The character to be used for escaping quotes inside a field</param>
+/// <param name="Comment">The character that marks a line as a comment. Set to null to disable comments.</param>
+/// <param name="HasHeaders">Indicates whether or not the input file has a header</param>
+/// <param name="Schema">Represents the schema of the file</param>
 internal record CsvLayout(
-            /// <summary>
-            /// The character used as a field quote. Set to null to disable quoting.
-            /// </summary>
             char? Quote = '"',
-            /// <summary>
-            /// The character that delimits the fields
-            /// </summary>
             char Delimiter = ',',
-            /// <summary>
-            /// The character to be used for escaping quotes inside a field
-            /// </summary>
             char Escape = '"',
-            /// <summary>
-            /// The character that marks a line as a comment. Set to null to disable comments.
-            /// </summary>
             char? Comment = '#',
-            /// <summary>
-            /// Indicates whether or not the input file has a header
-            /// </summary>
             bool HasHeaders = false,
-            /// <summary>
-            /// Represents the schema of the file
-            /// </summary>
             OneOf<CsvSchema, CsvSchema[]> Schema = default
     )
 

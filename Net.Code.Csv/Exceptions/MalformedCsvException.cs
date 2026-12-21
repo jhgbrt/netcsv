@@ -1,5 +1,5 @@
 //	LumenWorks.Framework.IO.Csv.MalformedCsvException
-//	Copyright (c) 2005 Sébastien Lorion
+//	Copyright (c) 2005 SÃ©bastien Lorion
 //
 //	MIT license (http://en.wikipedia.org/wiki/MIT_License)
 //
@@ -35,8 +35,7 @@ public class MalformedCsvException
     /// Initializes a new instance of the MalformedCsvException class.
     /// </summary>
     /// <param name="rawData">The raw data when the error occured.</param>
-    /// <param name="columnNumber">The current position in the raw data.</param>
-    /// <param name="lineNumber">The current record index.</param>
+    /// <param name="location">The line and the position in the line where the error is.</param>
     /// <param name="fieldNumber">The current field index.</param>
     internal MalformedCsvException(string rawData, Location location, int fieldNumber)
         : base(String.Empty)

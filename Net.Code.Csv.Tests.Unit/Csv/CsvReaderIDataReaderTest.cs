@@ -1,5 +1,5 @@
 //	LumenWorks.Framework.Tests.Unit.IO.CSV.CsvReaderIDataReaderTest
-//	Copyright (c) 2005 Sébastien Lorion
+//	Copyright (c) 2005 SÃ©bastien Lorion
 //
 //	MIT license (http://en.wikipedia.org/wiki/MIT_License)
 //
@@ -45,7 +45,7 @@ public class CsvReaderIDataReaderTest
     {
         using var reader = ReadCsv.FromString(
             CsvReaderSampleData.SampleData1, hasHeaders: true, trimmingOptions: ValueTrimmingOptions.UnquotedOnly);
-        
+
         DataTable schema = reader.GetSchemaTable();
 
         Assert.Equal(CsvReaderSampleData.SampleData1RecordCount, schema.Rows.Count);

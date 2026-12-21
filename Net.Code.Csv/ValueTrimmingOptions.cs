@@ -1,4 +1,4 @@
-﻿namespace Net.Code.Csv;
+namespace Net.Code.Csv;
 
 /// <summary>
 /// Defines the different possibilities for trimming field values

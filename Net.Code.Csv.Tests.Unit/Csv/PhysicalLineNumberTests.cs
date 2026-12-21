@@ -1,5 +1,5 @@
-using Net.Code.Csv.Impl;
 using System.Text;
+using Net.Code.Csv.Impl;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
 

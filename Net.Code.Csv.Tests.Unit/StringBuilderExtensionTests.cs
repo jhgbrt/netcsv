@@ -1,4 +1,4 @@
-﻿namespace Net.Code.Csv.Tests.Unit;
+namespace Net.Code.Csv.Tests.Unit;
 
 
 public class StringBuilderExtensionTests

@@ -1,5 +1,5 @@
 //	LumenWorks.Framework.Tests.Unit.IO.CSV.CsvReaderMalformedTest
-//	Copyright (c) 2005 Sébastien Lorion
+//	Copyright (c) 2005 SÃ©bastien Lorion
 //
 //	MIT license (http://en.wikipedia.org/wiki/MIT_License)
 //
@@ -22,9 +22,8 @@
 
 // A special thanks goes to "shriop" at CodeProject for providing many of the standard and Unicode parsing tests.
 
-using Xunit;
-
 using System.Diagnostics;
+using Xunit;
 
 namespace Net.Code.Csv.Tests.Unit.IO.Csv;
 
@@ -226,7 +225,7 @@ public class CsvReaderMalformedTest
 
 public class MultiResultSetTests
 {
-    
+
     public class CsvMultiResultSetTest
     {
         [Fact]

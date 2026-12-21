@@ -24,6 +24,7 @@ public static class NetcsvTools
     private const string EncodingDescription = "The encoding, such as utf-8 or windows-1252. Detected when omitted.";
     private const string MaxRowsDescription = "The most data lines to sample for detection (default 10000).";
 
+    /// <summary>The <c>csv_inspect</c> tool; its <see cref="DescriptionAttribute"/> is what the agent reads.</summary>
     [McpServerTool(Name = "csv_inspect", Title = "Inspect a CSV file",
         ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("Detect the dialect (delimiter, header, encoding, decimal and group separators), the column types and " +
@@ -50,6 +51,7 @@ public static class NetcsvTools
                 Shortening.Array("columns"));
         });
 
+    /// <summary>The <c>csv_schema</c> tool; its <see cref="DescriptionAttribute"/> is what the agent reads.</summary>
     [McpServerTool(Name = "csv_schema", Title = "Write a schema for a CSV file",
         ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("Inspect a CSV file and return its JSON schema contract (\"netcsv-schema\": 1), the output of " +
@@ -87,6 +89,7 @@ public static class NetcsvTools
                 new Shortening("lines", Lines, KeepLines));
         });
 
+    /// <summary>The <c>csv_validate</c> tool; its <see cref="DescriptionAttribute"/> is what the agent reads.</summary>
     [McpServerTool(Name = "csv_validate", Title = "Validate a CSV file against a schema contract",
         ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("Read a whole CSV file with a schema contract (as written by csv_schema) and report the rows that do not " +
@@ -122,6 +125,7 @@ public static class NetcsvTools
                 Shortening.Array("columns"));
         });
 
+    /// <summary>The <c>csv_preview</c> tool; its <see cref="DescriptionAttribute"/> is what the agent reads.</summary>
     [McpServerTool(Name = "csv_preview", Title = "Preview parsed rows of a CSV file",
         ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("Return parsed rows of a CSV file as arrays of field values, read with the detected dialect or the " +

@@ -1,6 +1,5 @@
-﻿using Xunit;
-
 using Net.Code.Csv.Impl;
+using Xunit;
 
 namespace Net.Code.Csv.Tests.Unit.Csv;
 

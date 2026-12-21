@@ -1,5 +1,5 @@
 //	LumenWorks.Framework.Tests.Unit.IO.CSV.CsvReaderTest
-//	Copyright (c) 2005 Sébastien Lorion
+//	Copyright (c) 2005 SÃ©bastien Lorion
 //
 //	MIT license (http://en.wikipedia.org/wiki/MIT_License)
 //
@@ -804,7 +804,7 @@ public class CsvReaderTest
     [Fact]
     public void UnicodeParsingTest2()
     {
-        var test = "München";
+        var test = "MÃ¼nchen";
         var buffer = ToByteArray(test);
         using var csv = ReadCsv.FromStream(new MemoryStream(buffer), encoding: Encoding.Unicode);
         Assert.True(csv.Read());
@@ -815,7 +815,7 @@ public class CsvReaderTest
     [Fact]
     public void UnicodeParsingTest3()
     {
-        var test = "München";
+        var test = "MÃ¼nchen";
         var buffer = ToByteArray(test);
         using var csv = ReadCsv.FromStream(new MemoryStream(buffer), encoding: Encoding.Unicode);
         Assert.True(csv.Read());

@@ -3,6 +3,7 @@ using static System.Data.Common.SchemaTableColumn;
 using static System.Data.Common.SchemaTableOptionalColumn;
 
 namespace Net.Code.Csv.Impl;
+
 interface ICsvParser
 {
     CsvHeader Header { get; }
@@ -538,7 +539,7 @@ internal class CsvDataReader : IDataReader
     public bool NextResult()
     {
         while (!_line.IsEmpty && Read())
-        {}
+        { }
         return !_eof;
     }
 

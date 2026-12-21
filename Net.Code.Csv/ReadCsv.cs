@@ -1,34 +1,35 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
-using System.IO;
-using System.Text;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text;
 using Net.Code.Csv.Impl;
 using Ude;
 
 namespace Net.Code.Csv;
 
+/// <summary>Reads CSV from a file, a stream or a string, as a data reader or as typed objects.</summary>
 public static class ReadCsv
 {
     private static Encoding DetectEncoding(Stream stream)
     {
         if (stream == null)
             throw new ArgumentNullException(nameof(stream));
-            
+
         if (!stream.CanSeek)
             return Encoding.UTF8;
 
         var detector = new CharsetDetector();
         var startPos = stream.Position;
         var buffer = new byte[16 * 1024]; // Read up to 16KB for detection
-        
+
         try
         {
             int read;
             int totalRead = 0;
-            
+
             // Only read up to buffer size to avoid loading too much data
             while ((read = stream.Read(buffer, totalRead, buffer.Length - totalRead)) > 0)
             {
@@ -36,7 +37,7 @@ public static class ReadCsv
                 if (totalRead >= buffer.Length)
                     break;
             }
-            
+
             if (totalRead > 0)
             {
                 detector.Feed(buffer, 0, totalRead);
@@ -94,7 +95,7 @@ public static class ReadCsv
         MissingFieldAction missingFieldAction = MissingFieldAction.ParseError,
         EmptyLineAction emptyLineAction = EmptyLineAction.Skip,
         QuotesInsideQuotedFieldAction quotesInsideQuotedFieldAction = QuotesInsideQuotedFieldAction.Ignore,
-        OneOf<CsvSchema,CsvSchema[]> schema = null,
+        OneOf<CsvSchema, CsvSchema[]> schema = null,
         CultureInfo cultureInfo = null,
         CsvBehaviour behaviour = null)
     {
@@ -107,11 +108,11 @@ public static class ReadCsv
             FileShare.Read,
             bufferSize: 64 * 1024,
             FileOptions.SequentialScan);
-        
+
         var effectiveEncoding = encoding;
         var detectBom = false;
-        
-        if (effectiveEncoding == null) 
+
+        if (effectiveEncoding == null)
         {
             effectiveEncoding = DetectEncoding(stream);
             detectBom = true;
@@ -120,7 +121,7 @@ public static class ReadCsv
         {
             detectBom = true;
         }
-        
+
         var reader = new StreamReader(stream, effectiveEncoding, detectBom, bufferSize: 32 * 1024);
         return FromReader(reader, layout, effectiveBehaviour, cultureInfo);
     }
@@ -156,16 +157,16 @@ public static class ReadCsv
             MissingFieldAction missingFieldAction = MissingFieldAction.ParseError,
             EmptyLineAction emptyLineAction = EmptyLineAction.Skip,
             QuotesInsideQuotedFieldAction quotesInsideQuotedFieldAction = QuotesInsideQuotedFieldAction.Ignore,
-            OneOf<CsvSchema,CsvSchema[]> schema = null,
+            OneOf<CsvSchema, CsvSchema[]> schema = null,
             CultureInfo cultureInfo = null,
             CsvBehaviour behaviour = null)
     {
         if (stream == null)
             throw new ArgumentNullException(nameof(stream));
-            
+
         var effectiveEncoding = encoding;
         var detectBom = false;
-        
+
         if (effectiveEncoding == null)
         {
             effectiveEncoding = DetectEncoding(stream);
@@ -175,7 +176,7 @@ public static class ReadCsv
         {
             detectBom = true;
         }
-        
+
         var reader = new StreamReader(stream, effectiveEncoding, detectBom, bufferSize: 32 * 1024, leaveOpen: true);
         var layout = new CsvLayout(quote, delimiter, escape, comment, hasHeaders, schema);
         var effectiveBehaviour = behaviour ?? new CsvBehaviour(trimmingOptions, missingFieldAction, emptyLineAction, quotesInsideQuotedFieldAction);
@@ -210,7 +211,7 @@ public static class ReadCsv
         MissingFieldAction missingFieldAction = MissingFieldAction.ParseError,
         EmptyLineAction emptyLineAction = EmptyLineAction.Skip,
         QuotesInsideQuotedFieldAction quotesInsideQuotedFieldAction = QuotesInsideQuotedFieldAction.Ignore,
-        OneOf<CsvSchema,CsvSchema[]> schema = default,
+        OneOf<CsvSchema, CsvSchema[]> schema = default,
         CultureInfo cultureInfo = null,
         CsvBehaviour behaviour = null)
     {
@@ -337,12 +338,11 @@ public static class ReadCsv
         return FromReader<T>(reader, layout, effectiveBehaviour, schema, cultureInfo);
     }
 
-   
+
     /// <summary>
-    /// Read a file as CSV, using specific behaviour, layout and conversion options. 
+    /// Read a string as CSV, using specific behaviour, layout and conversion options. 
     /// </summary>
-    /// <param name="path">The full or relative path name</param>
-    /// <param name="encoding">The encoding of the file.</param>
+    /// <param name="input">The CSV text.</param>
     /// <param name="quote">The quote character. Set to null to disable quoting. Default '"'</param>
     /// <param name="delimiter">Field delimiter. Default ','</param>
     /// <param name="escape">Quote escape character (for quotes inside fields). Default '"', which means quotes are doubled</param>

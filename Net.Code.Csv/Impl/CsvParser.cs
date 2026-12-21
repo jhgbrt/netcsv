@@ -10,6 +10,10 @@ internal sealed class CsvParser : ICsvParser, IEnumerable<CsvLineSlice>, IDispos
     private readonly CsvStateMachine.LineEnumerator _lineEnumerator;
     private readonly Action<MalformedCsvException, string> _onRejected;
 
+    /// <param name="textReader">The text to parse.</param>
+    /// <param name="bufferedReader">The buffer over <paramref name="textReader"/>.</param>
+    /// <param name="layOut">The layout of the file.</param>
+    /// <param name="behaviour">How to parse.</param>
     /// <param name="onRejected">
     /// With <see cref="InvalidRowAction.Skip"/>, called for each line dropped, with the name of the column where the
     /// problem is. May be null. Not called for the header line: a bad header always throws.

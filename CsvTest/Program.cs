@@ -10,8 +10,8 @@ if (args.Contains("--profile-v2", StringComparer.OrdinalIgnoreCase))
     return;
 }
 else
-{ 
-    BenchmarkSwitcher.FromAssembly(typeof(CsvReaderBenchmark).Assembly).Run(args); 
+{
+    BenchmarkSwitcher.FromAssembly(typeof(CsvReaderBenchmark).Assembly).Run(args);
 }
 
 static void RunProfilerWorkload(CsvBenchmarkParser parser)

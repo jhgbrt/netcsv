@@ -1,8 +1,9 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Reflection;
 namespace Net.Code.Csv;
 
+/// <summary>Reads typed objects and headers from data readers, such as those <see cref="ReadCsv"/> creates.</summary>
 public static class Extensions
 {
     private static readonly Dictionary<ActivatorCacheKey, Func<CsvDataReader, object>> FastActivatorCache = new();
@@ -223,6 +224,10 @@ public static class Extensions
         }
     }
 
+    /// <summary>Reads every record of <paramref name="reader"/> as a <typeparamref name="T"/>, matching columns to properties by name.</summary>
+    /// <typeparam name="T">The type of the records.</typeparam>
+    /// <param name="reader">The reader.</param>
+    /// <returns>The records, read as they are enumerated.</returns>
     public static IEnumerable<T> AsEnumerable<T>(this IDataReader reader)
     {
         if (reader is CsvDataReader csvReader)
@@ -243,6 +248,9 @@ public static class Extensions
         }
     }
 
+    /// <summary>Reads every record of <paramref name="reader"/> as a dynamic object with a property per column.</summary>
+    /// <param name="reader">The reader.</param>
+    /// <returns>The records, read as they are enumerated.</returns>
     public static IEnumerable<dynamic> AsEnumerable(this IDataReader reader)
     {
         while (reader.Read())
@@ -250,6 +258,10 @@ public static class Extensions
             yield return reader.ToExpando();
         }
     }
+    /// <summary>Reads every record of <paramref name="reader"/> as an instance of <paramref name="type"/>.</summary>
+    /// <param name="reader">The reader.</param>
+    /// <param name="type">The type of the records.</param>
+    /// <returns>The records, read as they are enumerated.</returns>
     public static IEnumerable<dynamic> AsEnumerable(this IDataReader reader, Type type)
     {
         CsvSchema schema = reader is CsvDataReader r ? r.Schema : Schema.From(type);
@@ -308,6 +320,9 @@ public static class Extensions
     {
         for (var i = 0; i < record.FieldCount; i++) yield return (record.GetName(i), record[i]);
     }
+    /// <summary>The column names of <paramref name="reader"/>, in order.</summary>
+    /// <param name="reader">The reader.</param>
+    /// <returns>The column names.</returns>
     public static string[] GetFieldHeaders(this IDataReader reader)
         => reader.GetSchemaTable().Rows.OfType<DataRow>().Select(r => r["ColumnName"]).OfType<string>().ToArray();
 

@@ -1,4 +1,4 @@
-﻿namespace Net.Code.Csv;
+namespace Net.Code.Csv;
 
 static class StringBuilderExtension
 {

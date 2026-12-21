@@ -25,8 +25,14 @@ public class SchemaContractTests
         {
             Dialect = new DialectContract
             {
-                Delimiter = "\t", Quote = null, Escape = "\\", Comment = null, HasHeaders = true, Encoding = "windows-1252",
-                DecimalSeparator = ",", GroupSeparator = " ",
+                Delimiter = "\t",
+                Quote = null,
+                Escape = "\\",
+                Comment = null,
+                HasHeaders = true,
+                Encoding = "windows-1252",
+                DecimalSeparator = ",",
+                GroupSeparator = " ",
             },
             Columns = ContractTypes.Names.Select((type, i) => new ColumnContract
             {
@@ -273,7 +279,7 @@ public class SchemaContractTests
             {
                 var values = new object[reader.FieldCount];
                 reader.GetValues(values);
-                rows.Add(string.Join("|", values.Select(v => v is IFormattable f ? f.ToString(null, CultureInfo.InvariantCulture) : v?.ToString()) .Select(v => $"{v}")));
+                rows.Add(string.Join("|", values.Select(v => v is IFormattable f ? f.ToString(null, CultureInfo.InvariantCulture) : v?.ToString()).Select(v => $"{v}")));
             }
             return rows;
         }

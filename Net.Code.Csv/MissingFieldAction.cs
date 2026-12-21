@@ -19,6 +19,7 @@ public enum MissingFieldAction
     ReplaceByNull = 2,
 }
 
+/// <summary>What to do with an empty line.</summary>
 public enum EmptyLineAction
 {
     /// <summary>

@@ -79,7 +79,7 @@ public class CsvReaderBenchmark
 
         var sr = new StreamReader(stream, Encoding.UTF8, bufferSize: 32 * 1024);
         var cultureInfo = CultureInfo.InvariantCulture;
-        return  new Net.Code.Csv.Impl.CsvDataReader(sr, layout, behaviour, cultureInfo);
+        return new Net.Code.Csv.Impl.CsvDataReader(sr, layout, behaviour, cultureInfo);
     }
 
     [Benchmark(Description = "IDataReader (no schema)")]
@@ -98,7 +98,7 @@ public class CsvReaderBenchmark
         var behaviour = new CsvBehaviour(
             TrimmingOptions: ValueTrimmingOptions.All);
         using var reader = GetReader(layout, behaviour);
-       
+
         var priceOrdinal = reader.GetOrdinal("Price");
         decimal total = 0;
         while (reader.Read())
