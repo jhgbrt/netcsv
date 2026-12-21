@@ -1,6 +1,6 @@
-[![CI](https://github.com/jhgbrt/netcsv/actions/workflows/ci.yml/badge.svg)](https://github.com/jhgbrt/netcsv/actions/workflows/ci.yml)
+[![CI](https://github.com/co-creative/netcsv/actions/workflows/ci.yml/badge.svg)](https://github.com/co-creative/netcsv/actions/workflows/ci.yml)
 [![Downloads](https://img.shields.io/nuget/dt/Net.Code.Csv.svg)](https://www.nuget.org/packages/Net.Code.Csv)
-[![Docs](https://img.shields.io/badge/docs-jhgbrt.github.io%2Fnetcsv-blue)](https://jhgbrt.github.io/netcsv/)
+[![Docs](https://img.shields.io/badge/docs-co-creative.github.io%2Fnetcsv-blue)](https://co-creative.github.io/netcsv/)
 
 This CSV parser is a from-the-ground-up rewrite of the 
 LumenWorks.Framework.IO parser. There were a few itches:
@@ -102,19 +102,19 @@ netcsv schema path/to/file.csv --csharp Row
 netcsv validate path/to/file.csv --schema file.schema.json
 ```
 
-See [The netcsv command](https://jhgbrt.github.io/netcsv/CLI.html).
+See [The netcsv command](https://co-creative.github.io/netcsv/CLI.html).
 
 For agents in hosts without a shell, `netcsv mcp` runs the same inspection, schema export and validation, plus a
 parsed preview of the rows, as read-only MCP tools, limited to the folders given with `--root`. See
-[The netcsv MCP server](https://jhgbrt.github.io/netcsv/MCP.html).
+[The netcsv MCP server](https://co-creative.github.io/netcsv/MCP.html).
 
 In the browser: the playground
 ------------------------------
 
-The [playground](https://jhgbrt.github.io/netcsv/playground/) opens a CSV file in your browser, without uploading it,
+The [playground](https://co-creative.github.io/netcsv/playground/) opens a CSV file in your browser, without uploading it,
 and shows it as a sheet: the detected dialect (editable), a type per column, sorting and filters by typed value, the
 rows that do not fit, and the schema contract, C# record or filtered rows to take away. See
-[The playground](https://jhgbrt.github.io/netcsv/PLAYGROUND.html).
+[The playground](https://co-creative.github.io/netcsv/PLAYGROUND.html).
 
 Writing
 -------
@@ -134,5 +134,5 @@ and whether the file has a header line. Behaviour parameters control trimming, m
 fields, empty lines and quotes inside quoted fields. `CsvBehaviour.Strict()` and
 `CsvBehaviour.Forgiving()` are ready-made presets.
 
-The full documentation, with installation instructions, is at [jhgbrt.github.io/netcsv](https://jhgbrt.github.io/netcsv/).
+The full documentation, with installation instructions, is at [co-creative.github.io/netcsv](https://co-creative.github.io/netcsv/).
 Background on the design is in [docs/design](docs/design/README.md).

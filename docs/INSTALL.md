@@ -62,7 +62,7 @@ Console.WriteLine(reader.GetString(0)); // John
 
 This site describes version 6.1, the version that NuGet installs by default. The [release notes](RELEASE_NOTES.md) say what changed in each version since 6.0.
 
-To build the library from source instead, clone the [repository](https://github.com/jhgbrt/netcsv) and run `dotnet build Net.Code.Csv.slnx -c Release`. You need the .NET 10 SDK or later.
+To build the library from source instead, clone the [repository](https://github.com/co-creative/netcsv) and run `dotnet build Net.Code.Csv.slnx -c Release`. You need the .NET 10 SDK or later.
 
 ## Where to go next
 

@@ -1,6 +1,6 @@
 # The playground
 
-The [playground](https://jhgbrt.github.io/netcsv/playground/) opens a CSV file in your browser and shows what Net.Code.Csv makes of it: the dialect it detects, the type of each column, the rows that do not fit, and the schema contract or C# record you can take away. Nothing is installed and nothing is uploaded: the library runs in the page, in WebAssembly, and the file never leaves your machine.
+The [playground](https://co-creative.github.io/netcsv/playground/) opens a CSV file in your browser and shows what Net.Code.Csv makes of it: the dialect it detects, the type of each column, the rows that do not fit, and the schema contract or C# record you can take away. Nothing is installed and nothing is uploaded: the library runs in the page, in WebAssembly, and the file never leaves your machine.
 
 ## Open a file
 

@@ -1,6 +1,6 @@
 # All pages
 
-The Net.Code.Csv documentation, published at [jhgbrt.github.io/netcsv](https://jhgbrt.github.io/netcsv/). The Markdown files in this folder are the source of the site; `site.json` sets the order of the navigation.
+The Net.Code.Csv documentation, published at [co-creative.github.io/netcsv](https://co-creative.github.io/netcsv/). The Markdown files in this folder are the source of the site; `site.json` sets the order of the navigation.
 
 ## Get started
 
