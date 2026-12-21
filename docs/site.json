@@ -1,13 +1,16 @@
 {
-  // The documentation website: built by Net.Code.Csv.Site from this folder, published by .github/workflows/pages.yml.
+  // The documentation website: built by Net.Code.Csv.Site (CoCreative.DocSite) from this folder; kit site publishes
+  // the playground and builds it, .github/workflows/pages.yml publishes it.
   // Every Markdown page must be listed in a section or match an "unlisted" pattern; the build fails otherwise.
   "title": "Net.Code.Csv",
   "description": "A CSV reader and writer for .NET: read into an IDataReader or straight into your own types, and write them back.",
-  "repository": "https://github.com/jhgbrt/netcsv",
+  "repository": "https://github.com/co-creative/netcsv",
   "branch": "master",
-  "siteUrl": "https://jhgbrt.github.io/netcsv/",
-  // Published separately into _site/playground by pages.yml (the Blazor app); links into it are checked when it is there.
-  "optionalFolders": [ "playground" ],
+  "siteUrl": "https://co-creative.github.io/netcsv/",
+  "nuget": "Net.Code.Csv",
+  "license": "MIT",
+  "favicon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='#5b3fd9'/><rect x='8' y='9' width='16' height='14' rx='2' fill='none' stroke='white' stroke-width='2.2'/><path d='M8 14h16M8 18.5h16M14 9v14' stroke='white' stroke-width='1.8'/></svg>",
+  "search": { "examples": ["header", "quote"] },
   "tabs": [
     { "title": "Get started", "section": "start" },
     { "title": "Guide", "section": "guide" },
@@ -54,5 +57,7 @@
       ]
     }
   ],
-  "unlisted": [ "design/*" ]
+  "unlisted": [ "design/*" ],
+  // Published by kit site, not built from docs/: a docs-only build passes without it.
+  "optionalFolders": [ "playground" ]
 }
