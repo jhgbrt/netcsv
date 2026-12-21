@@ -1,0 +1,9 @@
+<Project>
+  <Import Project="build/Kit.props" />
+
+  <PropertyGroup>
+    <!-- The version of Net.Code.Csv and of the netcsv tool (Net.Code.Csv.Tool), released together: kit release sets it
+         (RELEASING.md). -->
+    <Version>7.0.0</Version>
+  </PropertyGroup>
+</Project>

@@ -4,10 +4,7 @@
        package of its own: the tool package carries the assembly. The namespaces are the tool's, as before the move. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Net.Code.Csv.Tool</RootNamespace>
-    <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Net.Code.Csv\Net.Code.Csv.csproj" />

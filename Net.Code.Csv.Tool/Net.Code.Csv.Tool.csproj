@@ -1,30 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\Version.props" />
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Net.Code.Csv.Tool</RootNamespace>
     <AssemblyName>netcsv</AssemblyName>
+    <IsPackable>true</IsPackable>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>netcsv</ToolCommandName>
     <!-- Run on a newer .NET too: a machine with only .NET 11 has no net10.0 runtime. -->
     <RollForward>Major</RollForward>
     <PackageId>Net.Code.Csv.Tool</PackageId>
-    <Version>$(NetCsvVersion)</Version>
-    <AssemblyVersion>$(NetCsvVersion).0</AssemblyVersion>
-    <FileVersion>$(NetCsvVersion).0</FileVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Title>netcsv</Title>
     <Description>The netcsv command: inspect an unknown CSV file (delimiter, header, encoding, separators, column types, anomalies) write a JSON schema contract or a C# record for it, and validate a file against a contract. netcsv mcp runs the same operations as read-only tools for AI agents (Model Context Protocol). Built on Net.Code.Csv.</Description>
-    <Authors>Jeroen Haegebaert</Authors>
     <Copyright>Copyright 2026 Jeroen Haegebaert</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://jhgbrt.github.io/netcsv/CLI.html</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/jhgbrt/netcsv</RepositoryUrl>
+    <!-- The tool's own page on the site, rather than the site's home page. -->
+    <PackageProjectUrl>https://co-creative.github.io/netcsv/CLI.html</PackageProjectUrl>
     <PackageTags>csv;cli;dotnet-tool;mcp</PackageTags>
-    <PackageReleaseNotes>https://jhgbrt.github.io/netcsv/RELEASE_NOTES.html</PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Net.Code.Csv\Net.Code.Csv.csproj" />

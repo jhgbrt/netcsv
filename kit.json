@@ -1,0 +1,13 @@
+{
+  "repository": "co-creative/netcsv",
+  "defaultBranch": "master",
+  "solution": "Net.Code.Csv.slnx",
+  "packages": ["Net.Code.Csv", "Net.Code.Csv.Tool"],
+  "versionProject": "Net.Code.Csv/Net.Code.Csv.csproj",
+  "dotnetVersions": ["10.0.x"],
+  "site": {
+    "host": "Net.Code.Csv.Site/Net.Code.Csv.Site.csproj",
+    "playground": "Net.Code.Csv.Playground/Net.Code.Csv.Playground.csproj"
+  },
+  "formerRepositories": ["jhgbrt/netcsv"]
+}
