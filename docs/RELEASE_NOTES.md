@@ -2,7 +2,9 @@
 
 Net.Code.Csv follows semantic versioning: a minor or patch version does not break code that compiles against an earlier version with the same major number.
 
-## Unreleased
+## 7.0.1
+
+Released 2026-12-25.
 
 ### Changed
 
