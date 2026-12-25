@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>netstandard2.1</TargetFrameworks>
+    <!-- net10.0 only adds the vectorized separator search (Impl/StructuralIndex.cs); the public API is the same. -->
+    <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
     <IsPackable>true</IsPackable>
     <!-- The library predates nullable reference types and its public API is not annotated: annotating it is a change
          of its own (an OpenSpec change), not part of the move to the library kit. -->
@@ -10,6 +11,11 @@
     <Description>.net library used for csv reading and writing.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>csv</PackageTags>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <!-- The exceptions keep their serialization members, obsolete since .NET 8: they are in the public API of the
+         netstandard2.1 build, and both builds must have the same. -->
+    <NoWarn>$(NoWarn);SYSLIB0051;CS0672</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" />

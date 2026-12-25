@@ -6,6 +6,7 @@ Net.Code.Csv follows semantic versioning: a minor or patch version does not brea
 
 ### Changed
 
+- **Faster reading on .NET 10.** The package has a `net10.0` build next to `netstandard2.1`, with the same public API. It finds the delimiters, quotes and line breaks with vector instructions: in the benchmark, reading rows without converting them takes 40 to 50% less time than in 7.0.1. Files with an escape character other than the quote, and strict mode, are read as before.
 - **Faster dates and times.** Values written exactly as `yyyy-MM-dd` (in cultures with the Gregorian calendar) or `hh:mm:ss` convert several times faster when the column has no format. The values are the same as before.
 
 ## 7.0.1

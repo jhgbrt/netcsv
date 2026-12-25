@@ -37,6 +37,7 @@ internal sealed class BufferedCharReader
 
         _length = _reader.Read(_buffer.AsSpan());
         _index = 0;
+        Version++;
         return _length > 0;
     }
 
@@ -136,6 +137,9 @@ internal sealed class BufferedCharReader
     public char[] CurrentBuffer => _buffer;
 
     public int CurrentIndex => _index;
+
+    /// <summary>Changes whenever the buffer is filled again.</summary>
+    public int Version { get; private set; }
 
     public void Advance(int count)
     {

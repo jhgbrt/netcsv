@@ -11,7 +11,8 @@ A CSV reader and writer for .NET: read into an `IDataReader` or straight into yo
 
 ## Repository
 
-- Library: `Net.Code.Csv` (targets `netstandard2.1`; nullable annotations off, the public API is not annotated).
+- Library: `Net.Code.Csv` (targets `netstandard2.1`, and `net10.0` for the vectorized
+  separator search in `Impl/StructuralIndex.cs`; nullable annotations off, the public API is not annotated).
   Public entry points in `ReadCsv.cs` and `WriteCsv.cs`; the parser, layout and conversion helpers under `Impl/`.
 - Tool: `Net.Code.Csv.Tool` (`net10.0`, the `netcsv` .NET tool); command logic in `Commands/`, independent of
   System.CommandLine, which is used only in `Cli/`. `Net.Code.Csv.Contract` (`net10.0`, not packable; namespaces

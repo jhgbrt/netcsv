@@ -3,7 +3,7 @@ schema: spec-driven
 # Project context, shown to agents when they create change artifacts.
 context: |
   Net.Code.Csv (repository co-creative/netcsv, one of the co-creative .NET libraries): a CSV reader and writer for
-  .NET, released on nuget.org (7.x, semantic versioning). The library (Net.Code.Csv/) targets netstandard2.1; public
+  .NET, released on nuget.org (7.x, semantic versioning). The library (Net.Code.Csv/) targets netstandard2.1 and net10.0; public
   entry points are ReadCsv and WriteCsv, internals live under Impl/. There is one parser (Impl/CsvParser.cs +
   Impl/CsvStateMachine.cs).
   The shared build, site builder, workflows and release come from the library kit (co-creative/library-kit, `kit`

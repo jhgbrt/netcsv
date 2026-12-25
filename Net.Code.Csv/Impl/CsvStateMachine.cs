@@ -60,6 +60,18 @@ namespace Net.Code.Csv.Impl
                 && owner._behaviour.TrimmingOptions == ValueTrimmingOptions.All
                 && owner._layout.Quote.HasValue;
 
+#if NET
+            // Null when the layout needs the state machine for every line.
+            private readonly StructuralIndex _index = CanUseIndex(owner._layout, owner._behaviour)
+                ? new StructuralIndex(owner._layout.Delimiter, owner._layout.Quote ?? owner._layout.Delimiter)
+                : null;
+
+            private static bool CanUseIndex(CsvLayout layout, CsvBehaviour behaviour)
+                => (layout.Quote is null || layout.Escape == layout.Quote)
+                && layout.Delimiter is not ('\r' or '\n') && layout.Quote is not ('\r' or '\n')
+                && layout.Quote != layout.Delimiter
+                && !behaviour.StrictMode;
+#endif
             private ScanState _state = ScanState.BeginningOfLine;
             private CsvLineSlice _current;
             private bool _finished;
@@ -141,6 +153,23 @@ namespace Net.Code.Csv.Impl
                                     // - quote => start quoted field
                                     // - delimiter => empty field
                                     // - other => start unquoted field
+#if NET
+                                    // Most records are plain and complete in the buffer: read them from the index of
+                                    // separators. Any other record is read from its start by the states below.
+                                    if (_index is not null)
+                                    {
+                                        var end = _builder.TryReadSimpleLine(_index, buffer, baseIndex + i, baseIndex + span.Length, _reader.Version);
+                                        if (end >= 0)
+                                        {
+                                            var simple = _builder.ToLine(end);
+                                            owner.FieldCount = _builder.FieldCount;
+                                            _current = simple;
+                                            _returnedCurrent = false;
+                                            _reader.Advance(end - baseIndex);
+                                            return true;
+                                        }
+                                    }
+#endif
                                     var c = span[i];
                                     if (_strictQuotedWhitespace && char.IsWhiteSpace(c) && c != '\r' && c != '\n')
                                     {

@@ -2,6 +2,11 @@ namespace Net.Code.Csv.Impl;
 
 internal sealed class CsvLineSliceBuilder(CsvLayout layout, CsvBehaviour behaviour, BufferedCharReader reader)
 {
+#if NET
+    private readonly char _delimiter = layout.Delimiter;
+    // A line break is never a comment marker here: such lines are handled before it is tested.
+    private readonly char _comment = layout.Comment ?? '\n';
+#endif
     private char _currentChar;
     private char? _next;
     private bool _quoted;
@@ -209,6 +214,147 @@ internal sealed class CsvLineSliceBuilder(CsvLayout layout, CsvBehaviour behavio
         _fieldStart = _lineLength;
         return this;
     }
+
+#if NET
+    /// <summary>
+    /// Reads the record at <paramref name="start"/> when all of it is in the buffer and nothing in it needs the state
+    /// machine: every field is unquoted without a quote, or quoted with only doubled quotes inside. Returns the
+    /// position after its line feed, or -1 with nothing changed: then the state machine reads the record from its start.
+    /// </summary>
+    internal int TryReadSimpleLine(StructuralIndex index, char[] buffer, int start, int end, int version)
+    {
+        var first = buffer[start];
+        if (first is '\n' or '\r' || first == _comment)
+        {
+            return -1;
+        }
+
+        var next = index.Seek(buffer, start, end, version);
+        var count = index.Count;
+        var positions = index.Positions;
+        var delimiter = _delimiter;
+        var fieldStart = start;
+        var lineBreaks = 0;
+
+        while (next < count)
+        {
+            var position = positions[next];
+            var c = buffer[position];
+            int contentStart, contentLength;
+            var source = buffer;
+            var quoted = false;
+
+            if (c != delimiter && c != '\n' && c != '\r')
+            {
+                // A quote: only at the start of a field.
+                if (position != fieldStart)
+                {
+                    break;
+                }
+                quoted = true;
+                contentStart = position + 1;
+                var segment = contentStart;
+                var copied = -1;
+                while (true)
+                {
+                    if (++next >= count)
+                    {
+                        goto Fail;
+                    }
+                    position = positions[next];
+                    c = buffer[position];
+                    if (c == '\n')
+                    {
+                        lineBreaks++;
+                        continue;
+                    }
+                    if (c == delimiter || c == '\r')
+                    {
+                        continue;
+                    }
+                    if (position + 1 >= end)
+                    {
+                        goto Fail;
+                    }
+                    if (buffer[position + 1] != c)
+                    {
+                        break;
+                    }
+                    // A doubled quote: copy up to and including the first one, continue after the second.
+                    if (copied < 0)
+                    {
+                        copied = _lineLength;
+                    }
+                    AppendLineSpan(buffer.AsSpan(segment, position + 1 - segment));
+                    segment = position + 2;
+                    next++;
+                }
+                if (copied < 0)
+                {
+                    contentLength = position - contentStart;
+                }
+                else
+                {
+                    AppendLineSpan(buffer.AsSpan(segment, position - segment));
+                    source = _lineBuffer;
+                    contentStart = copied;
+                    contentLength = _lineLength - copied;
+                }
+                // The closing quote must be followed by the end of the field.
+                if (++next >= count || positions[next] != position + 1)
+                {
+                    break;
+                }
+                position++;
+                c = buffer[position];
+            }
+            else
+            {
+                contentStart = fieldStart;
+                contentLength = position - fieldStart;
+            }
+
+            if (c == '\r')
+            {
+                if (++next >= count || positions[next] != position + 1 || buffer[position + 1] != '\n')
+                {
+                    break;
+                }
+                position++;
+                c = '\n';
+            }
+
+            if (_trimAll || (quoted ? _trimQuoted : _trimUnquoted))
+            {
+                Trim(source, ref contentStart, ref contentLength);
+            }
+            AddField(CsvField.FromArray(source, contentStart, contentLength));
+            next++;
+
+            if (c == '\n')
+            {
+                // Empty and incomplete lines have their own rules and errors.
+                if ((_fieldCount == 1 && contentLength == 0) || _fieldCount < FieldCount.GetValueOrDefault())
+                {
+                    break;
+                }
+                index.MoveTo(next);
+                _quotedLineBreaks = lineBreaks;
+                return position + 1;
+            }
+            if (c != delimiter)
+            {
+                break;
+            }
+            fieldStart = position + 1;
+        }
+
+    Fail:
+        _fieldCount = 0;
+        _lineLength = 0;
+        return -1;
+    }
+#endif
 
     internal CsvLineSliceBuilder MarkQuoted()
     {
