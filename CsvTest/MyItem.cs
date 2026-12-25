@@ -2,7 +2,9 @@ using System;
 
 namespace CsvTest
 {
-    public record MyItem(
+    // CsvHelper generates its mapping code at compile time, for partial types with this attribute.
+    [CsvHelper.CsvRecord]
+    public partial record MyItem(
         string First,
         string Last,
         DateTime BirthDate,

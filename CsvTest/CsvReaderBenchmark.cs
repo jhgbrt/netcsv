@@ -8,7 +8,6 @@ using System.Text;
 using BenchmarkDotNet.Attributes;
 
 using CsvHelper;
-using CsvHelper.Configuration;
 
 using CsvTest;
 
@@ -180,15 +179,16 @@ public class CsvReaderBenchmark
             bufferSize: 64 * 1024,
             FileOptions.SequentialScan);
 
-        using var reader = new StreamReader(stream, Encoding.UTF8, bufferSize: 32 * 1024);
-        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
+        // CsvHelper parses UTF-8 bytes, so it reads the stream itself rather than a StreamReader.
+        var options = new CsvReaderOptions
         {
-            Delimiter = SeparatorString,
-            HasHeaderRecord = true,
-            TrimOptions = TrimOptions.Trim
+            Separator = Separator,
+            HasHeader = true,
+            TrimWhitespace = true,
+            FormatProvider = CultureInfo.InvariantCulture
         };
 
-        using var csv = new CsvReader(reader, config);
+        using var csv = CsvReader.Create(stream, options);
 
         using var dataReader = new CsvHelper.CsvDataReader(csv);
         var priceOrdinal = dataReader.GetOrdinal("Price");
@@ -232,15 +232,16 @@ public class CsvReaderBenchmark
             bufferSize: 64 * 1024,
             FileOptions.SequentialScan);
 
-        using var reader = new StreamReader(stream, Encoding.UTF8, bufferSize: 32 * 1024);
-        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
+        // CsvHelper parses UTF-8 bytes, so it reads the stream itself rather than a StreamReader.
+        var options = new CsvReaderOptions
         {
-            Delimiter = SeparatorString,
-            HasHeaderRecord = true,
-            TrimOptions = TrimOptions.Trim
+            Separator = Separator,
+            HasHeader = true,
+            TrimWhitespace = true,
+            FormatProvider = CultureInfo.InvariantCulture
         };
 
-        using var csv = new CsvReader(reader, config);
+        using var csv = CsvReader.Create(stream, options);
 
         decimal total = 0;
         foreach (var item in csv.GetRecords<MyItem>())
@@ -302,15 +303,16 @@ public class CsvReaderBenchmark
             bufferSize: 64 * 1024,
             FileOptions.SequentialScan);
 
-        using var reader = new StreamReader(stream, Encoding.UTF8, bufferSize: 32 * 1024);
-        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
+        // CsvHelper parses UTF-8 bytes, so it reads the stream itself rather than a StreamReader.
+        var options = new CsvReaderOptions
         {
-            Delimiter = SeparatorString,
-            HasHeaderRecord = false,
-            TrimOptions = TrimOptions.Trim
+            Separator = Separator,
+            HasHeader = false,
+            TrimWhitespace = true,
+            FormatProvider = CultureInfo.InvariantCulture
         };
 
-        using var csv = new CsvReader(reader, config);
+        using var csv = CsvReader.Create(stream, options);
 
         int rows = 0;
         while (csv.Read())
