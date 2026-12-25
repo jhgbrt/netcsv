@@ -4,7 +4,7 @@
   <PropertyGroup>
     <!-- The version of Net.Code.Csv and of the netcsv tool (Net.Code.Csv.Tool), released together: kit release sets it
          (RELEASING.md). -->
-    <Version>7.0.1</Version>
-    <KitPackageValidationBaseline>7.0.0</KitPackageValidationBaseline>
+    <Version>7.1.0</Version>
+    <KitPackageValidationBaseline>7.0.1</KitPackageValidationBaseline>
   </PropertyGroup>
 </Project>
