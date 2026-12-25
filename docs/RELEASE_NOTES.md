@@ -2,6 +2,12 @@
 
 Net.Code.Csv follows semantic versioning: a minor or patch version does not break code that compiles against an earlier version with the same major number.
 
+## Unreleased
+
+### Changed
+
+- **Faster dates and times.** Values written exactly as `yyyy-MM-dd` (in cultures with the Gregorian calendar) or `hh:mm:ss` convert several times faster when the column has no format. The values are the same as before.
+
 ## 7.0.1
 
 Released 2026-12-25.

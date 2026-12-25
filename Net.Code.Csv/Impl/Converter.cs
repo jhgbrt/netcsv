@@ -32,6 +32,50 @@ class Converter(CultureInfo cultureInfo)
 
     internal CultureInfo Culture => _cultureInfo;
 
+    // Other calendars read the year of an ISO date as their own.
+    private readonly bool _gregorian = (cultureInfo ?? CultureInfo.InvariantCulture).DateTimeFormat.Calendar is GregorianCalendar;
+
+    // Exactly yyyy-MM-dd and a valid date; anything else is for DateTime.Parse, which gives the same value more slowly.
+    private static bool TryIsoDate(ReadOnlySpan<char> value, out DateTime date)
+    {
+        if (value.Length == 10 && value[4] == '-' && value[7] == '-'
+            && TryTwoDigits(value, 0, out var century) && TryTwoDigits(value, 2, out var year)
+            && TryTwoDigits(value, 5, out var month) && TryTwoDigits(value, 8, out var day))
+        {
+            year += century * 100;
+            if (year >= 1 && month is >= 1 and <= 12 && day >= 1 && day <= DateTime.DaysInMonth(year, month))
+            {
+                date = new DateTime(year, month, day);
+                return true;
+            }
+        }
+        date = default;
+        return false;
+    }
+
+    // Exactly hh:mm:ss within a day; anything else is for TimeSpan.Parse.
+    private static bool TryTime(ReadOnlySpan<char> value, out TimeSpan time)
+    {
+        if (value.Length == 8 && value[2] == ':' && value[5] == ':'
+            && TryTwoDigits(value, 0, out var hours) && hours < 24
+            && TryTwoDigits(value, 3, out var minutes) && minutes < 60
+            && TryTwoDigits(value, 6, out var seconds) && seconds < 60)
+        {
+            time = new TimeSpan(hours, minutes, seconds);
+            return true;
+        }
+        time = default;
+        return false;
+    }
+
+    private static bool TryTwoDigits(ReadOnlySpan<char> value, int at, out int number)
+    {
+        var tens = (uint)(value[at] - '0');
+        var ones = (uint)(value[at + 1] - '0');
+        number = (int)(tens * 10 + ones);
+        return tens <= 9 && ones <= 9;
+    }
+
     public bool ToBoolean(ReadOnlySpan<char> value)
         => bool.Parse(value);
     public bool ToBoolean(ReadOnlySpan<char> value, string format)
@@ -78,18 +122,18 @@ class Converter(CultureInfo cultureInfo)
     public DateTime ToDateTime(ReadOnlySpan<char> value, string format) => format switch
     {
         not null => DateTime.ParseExact(value, format, _cultureInfo),
-        _ => DateTime.Parse(value, _cultureInfo)
+        _ => _gregorian && TryIsoDate(value, out var date) ? date : DateTime.Parse(value, _cultureInfo)
     };
     public DateTimeOffset ToDateTimeOffset(ReadOnlySpan<char> value, string format = null) => format switch
     {
         not null => DateTimeOffset.ParseExact(value, format, _cultureInfo),
         _ => DateTimeOffset.Parse(value, _cultureInfo)
     };
-    public TimeSpan ToTimeSpan(ReadOnlySpan<char> value) => TimeSpan.Parse(value, _cultureInfo);
+    public TimeSpan ToTimeSpan(ReadOnlySpan<char> value) => ToTimeSpan(value, null);
     public TimeSpan ToTimeSpan(ReadOnlySpan<char> value, string format) => format switch
     {
         not null => TimeSpan.ParseExact(value, format, _cultureInfo),
-        _ => TimeSpan.Parse(value, _cultureInfo)
+        _ => TryTime(value, out var time) ? time : TimeSpan.Parse(value, _cultureInfo)
     };
     public decimal ToDecimal(ReadOnlySpan<char> value)
     {
